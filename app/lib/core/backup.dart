@@ -1,0 +1,134 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+import 'db.dart';
+import 'models.dart';
+import 'prefs.dart';
+import 'version.dart';
+
+/// Tables in parent -> child order (insert order; deletes run in reverse).
+const backupTables = [
+  'categories',
+  'reminders',
+  'reminder_times',
+  'medications',
+  'reminder_logs',
+  'med_intakes',
+  'creature_bonds',
+  'achievements',
+  'progress',
+];
+
+class BackupError implements Exception {
+  final String message;
+  BackupError(this.message);
+  @override
+  String toString() => message;
+}
+
+Future<Set<String>> _tables(DatabaseExecutor db) async =>
+    (await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r['name'] as String).toSet();
+
+Future<Set<String>> _columns(DatabaseExecutor db, String table) async =>
+    (await db.rawQuery('PRAGMA table_info($table)')).map((r) => r['name'] as String).toSet();
+
+/// Everything the user owns, as one JSON document.
+Future<Map<String, Object?>> exportData(Database db, Prefs prefs, {DateTime? now}) async {
+  final have = await _tables(db);
+  return {
+    'format': 'lumi-backup',
+    'format_version': 1,
+    'app_version': kAppVersion,
+    'build': kBuildNumber,
+    'db_schema': await db.getVersion(),
+    'exported_at': (now ?? DateTime.now()).toIso8601String(),
+    'prefs': prefs.exportAll(),
+    'tables': {
+      for (final t in backupTables)
+        if (have.contains(t)) t: await db.query(t),
+    },
+  };
+}
+
+String encodeBackup(Map<String, Object?> data) => const JsonEncoder.withIndent(' ').convert(data);
+
+/// Replaces the user's data with a backup, in one transaction: if anything
+/// fails nothing changes. Backups from older versions are accepted (missing
+/// columns take their defaults, then the same backfills as the migrations
+/// run); backups from a newer schema are refused.
+Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) async {
+  if (data['format'] != 'lumi-backup' || data['tables'] is! Map) throw BackupError('這不是 LUMI 的備份檔');
+  final schema = (data['db_schema'] as num?)?.toInt() ?? 0;
+  if (schema < 1) throw BackupError('備份檔缺少資料版本');
+  if (schema > kDbVersion) throw BackupError('這份備份來自較新版本的 LUMI，請先更新 App 再匯入');
+  final tables = (data['tables'] as Map).cast<String, dynamic>();
+  if (tables['categories'] is! List || tables['reminders'] is! List) throw BackupError('備份檔內容不完整');
+
+  await db.transaction((txn) async {
+    final have = await _tables(txn);
+    for (final t in backupTables.reversed) {
+      if (have.contains(t)) await txn.delete(t);
+    }
+    for (final t in backupTables) {
+      final rows = tables[t];
+      if (!have.contains(t) || rows is! List) continue;
+      final cols = await _columns(txn, t);
+      for (final row in rows.cast<Map<String, dynamic>>()) {
+        await txn.insert(t, {
+          for (final e in row.entries)
+            if (cols.contains(e.key)) e.key: e.value,
+        });
+      }
+    }
+    // Make sure every built-in category exists even in a hand-edited file.
+    final keys = (await txn.query('categories', columns: ['key'])).map((r) => r['key']).toSet();
+    for (var i = 0; i < builtinCategories.length; i++) {
+      final c = builtinCategories[i];
+      if (keys.contains(c[0])) continue;
+      await txn.insert('categories', {
+        'key': c[0], 'name': c[1], 'icon': c[2], 'color': c[3], 'builtin': 1, 'sort': i, //
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      });
+    }
+    if (schema < 2) await backfillV2(txn);
+    if (schema < 3) await backfillV3(txn);
+  });
+  final pr = data['prefs'];
+  if (pr is Map) await prefs.importAll(pr.cast<String, dynamic>());
+}
+
+/// Daily automatic snapshot inside the app's private storage (also covered
+/// by Android Auto Backup). Keeps the newest [keep] files.
+Future<String?> autoSnapshot(Database db, Prefs prefs, String dir, {DateTime? now, int keep = 7}) async {
+  final n = now ?? DateTime.now();
+  final today = ymd(n);
+  if (prefs.lastAutoBackup == today) return null;
+  final path = await writeSnapshot(db, prefs, dir, 'auto-$today', keep: keep);
+  await prefs.setLastAutoBackup(today);
+  return path;
+}
+
+Future<String> writeSnapshot(Database db, Prefs prefs, String dir, String name, {int keep = 7}) async {
+  final d = Directory(dir);
+  await d.create(recursive: true);
+  final f = File(p.join(dir, '$name.json'));
+  final tmp = File('${f.path}.tmp');
+  await tmp.writeAsString(encodeBackup(await exportData(db, prefs)), flush: true);
+  await tmp.rename(f.path);
+  final files = d.listSync().whereType<File>().where((x) => x.path.endsWith('.json')).toList()
+    ..sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
+  for (final x in files.skip(keep)) {
+    x.deleteSync();
+  }
+  return f.path;
+}
+
+List<File> listSnapshots(String dir) {
+  final d = Directory(dir);
+  if (!d.existsSync()) return [];
+  return d.listSync().whereType<File>().where((x) => x.path.endsWith('.json')).toList()
+    ..sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
+}

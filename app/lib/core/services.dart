@@ -1,0 +1,254 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+import 'backup.dart';
+import 'db.dart';
+import 'models.dart';
+import 'prefs.dart';
+import 'scheduler.dart';
+import 'store.dart';
+
+const _channels = <String, String>{
+  'lumi_chime_v': '星光鈴・震動',
+  'lumi_chime_q': '星光鈴',
+  'lumi_bell_v': '雲朵鐘・震動',
+  'lumi_bell_q': '雲朵鐘',
+  'lumi_default_v': '手機預設音・震動',
+  'lumi_default_q': '手機預設音',
+  'lumi_none_v': '只有震動',
+  'lumi_none_q': '靜音通知',
+};
+
+/// flutter_local_notifications implementation of [NotifBackend].
+class AndroidNotifBackend implements NotifBackend {
+  final plugin = FlutterLocalNotificationsPlugin();
+  bool exact = false;
+
+  AndroidFlutterLocalNotificationsPlugin? get _android =>
+      plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  Future<void> init(void Function(NotificationResponse) onResponse) async {
+    await plugin.initialize(
+      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_lumi')),
+      onDidReceiveNotificationResponse: onResponse,
+    );
+    for (final e in _channels.entries) {
+      final parts = e.key.split('_');
+      final sound = parts[1];
+      await _android?.createNotificationChannel(AndroidNotificationChannel(
+        e.key,
+        e.value,
+        description: 'LUMI 星光委託所的提醒',
+        importance: Importance.high,
+        playSound: sound != 'none',
+        sound: (sound == 'chime' || sound == 'bell') ? RawResourceAndroidNotificationSound('lumi_$sound') : null,
+        enableVibration: parts[2] == 'v',
+      ));
+    }
+    await refreshPermissions();
+  }
+
+  Future<void> refreshPermissions() async {
+    exact = await _android?.canScheduleExactNotifications() ?? false;
+  }
+
+  Future<bool> notificationsEnabled() async => await _android?.areNotificationsEnabled() ?? false;
+  Future<bool> requestNotifications() async => await _android?.requestNotificationsPermission() ?? false;
+  Future<bool> requestExact() async {
+    await _android?.requestExactAlarmsPermission();
+    await refreshPermissions();
+    return exact;
+  }
+
+  Future<NotificationResponse?> launchResponse() async {
+    final d = await plugin.getNotificationAppLaunchDetails();
+    return (d?.didNotificationLaunchApp ?? false) ? d!.notificationResponse : null;
+  }
+
+  @override
+  Future<List<PendingNotif>> pending() async =>
+      (await plugin.pendingNotificationRequests()).map((r) => PendingNotif(r.id, r.payload)).toList();
+
+  @override
+  Future<void> cancel(int id) => plugin.cancel(id: id);
+
+  @override
+  Future<void> schedule(NotifSpec s) async {
+    final at = tz.TZDateTime(tz.local, s.at.year, s.at.month, s.at.day, s.at.hour, s.at.minute);
+    final details = AndroidNotificationDetails(
+      s.channel,
+      _channels[s.channel] ?? 'LUMI',
+      channelDescription: 'LUMI 星光委託所的提醒',
+      importance: Importance.high,
+      priority: Priority.high,
+      icon: 'ic_stat_lumi',
+      largeIcon: DrawableResourceAndroidBitmap(s.largeIcon),
+      color: const Color(0xFF9C84D6),
+      category: AndroidNotificationCategory.reminder,
+      styleInformation: BigTextStyleInformation(s.body),
+      actions: const [
+        AndroidNotificationAction('done', '完成', showsUserInterface: true),
+        AndroidNotificationAction('snooze', '稍後提醒', showsUserInterface: true),
+      ],
+    );
+    await plugin.zonedSchedule(
+      id: s.id,
+      scheduledDate: at,
+      notificationDetails: NotificationDetails(android: details),
+      androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
+      title: s.title,
+      body: s.body,
+      payload: s.payload,
+      matchDateTimeComponents: switch (s.match) {
+        'time' => DateTimeComponents.time,
+        'dow' => DateTimeComponents.dayOfWeekAndTime,
+        'dom' => DateTimeComponents.dayOfMonthAndTime,
+        _ => null,
+      },
+    );
+  }
+}
+
+/// Opens a file through Android's document picker (no storage permission).
+class BackupFiles {
+  static const _ch = MethodChannel('lumi/backup');
+  static Future<bool> save(String name, String content) async =>
+      (await _ch.invokeMethod<bool>('export', {'name': name, 'content': content})) ?? false;
+  static Future<String?> open() => _ch.invokeMethod<String>('import');
+}
+
+class Boot {
+  final AppStore? store;
+  final DbOpenResult db;
+  final Prefs prefs;
+  final String backupDir;
+  Boot(this.store, this.db, this.prefs, this.backupDir);
+}
+
+/// App-wide services, created once in [bootstrap].
+class Services {
+  static late AppStore store;
+  static late AndroidNotifBackend notif;
+  static late String backupDir;
+  static String timeZone = 'UTC';
+
+  /// A notification the user tapped; the UI consumes it.
+  static final pendingTap = ValueNotifier<({NotifTarget target, String? action})?>(null);
+}
+
+Future<String> _setLocalTimeZone() async {
+  tzdata.initializeTimeZones();
+  try {
+    final info = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(info.identifier));
+    return info.identifier;
+  } catch (_) {
+    // Fall back to any zone with the device's current offset.
+    final off = DateTime.now().timeZoneOffset;
+    for (final l in tz.timeZoneDatabase.locations.values) {
+      if (tz.TZDateTime.now(l).timeZoneOffset == off) {
+        tz.setLocalLocation(l);
+        return l.name;
+      }
+    }
+    return 'UTC';
+  }
+}
+
+Future<Boot> bootstrap() async {
+  Services.timeZone = await _setLocalTimeZone();
+  final prefs = Prefs(await SharedPreferences.getInstance());
+  await prefs.migrate();
+  final support = await getApplicationSupportDirectory();
+  final backupDir = p.join(support.path, 'backups');
+  Services.backupDir = backupDir;
+  final res = await openLumiDb(
+    factory: databaseFactory,
+    path: p.join(await getDatabasesPath(), kDbFile),
+    backupDir: p.join(support.path, 'db_backups'),
+  );
+  if (!res.ok) return Boot(null, res, prefs, backupDir);
+
+  final notif = AndroidNotifBackend();
+  Services.notif = notif;
+  final store = AppStore(db: res.db!, prefs: prefs, scheduler: ReminderScheduler(notif));
+  Services.store = store;
+  await store.load();
+  try {
+    await notif.init(_onNotification);
+    final launch = await notif.launchResponse();
+    if (launch != null) _onNotification(launch);
+    await store.syncNotifications();
+    await prefs.setLastTimeZone(Services.timeZone);
+  } catch (e) {
+    debugPrint('notification setup failed: $e');
+  }
+  unawaited(autoSnapshot(res.db!, prefs, backupDir).catchError((Object e) {
+    debugPrint('auto backup failed: $e');
+    return null;
+  }));
+  return Boot(store, res, prefs, backupDir);
+}
+
+void _onNotification(NotificationResponse r) {
+  final t = ReminderScheduler.parse(r.payload, DateTime.now());
+  if (t == null) return;
+  Services.pendingTap.value = (target: t, action: r.actionId);
+}
+
+/// Called when the app comes back to the foreground: picks up a time-zone or
+/// date change and permission changes, then re-syncs the schedule.
+Future<void> onResume() async {
+  try {
+    final zone = await _setLocalTimeZone();
+    Services.timeZone = zone;
+    await Services.notif.refreshPermissions();
+    await Services.store.syncNotifications();
+    await Services.store.prefs.setLastTimeZone(zone);
+    Services.store.touch();
+  } catch (e) {
+    debugPrint('resume sync failed: $e');
+  }
+}
+
+/// Handles a notification action / tap that was queued in [Services.pendingTap].
+Future<String?> handleTap(({NotifTarget target, String? action}) t) async {
+  final s = Services.store;
+  final r = s.reminderById(t.target.reminderId);
+  if (r == null || r.deleted) return null;
+  if (t.action == 'done') {
+    await s.act(r, t.target.occurrence, OccStatus.done);
+    return 'done';
+  }
+  if (t.action == 'snooze') {
+    await s.act(r, t.target.occurrence, OccStatus.snoozed);
+    return 'snooze';
+  }
+  return 'open';
+}
+
+String backupFileName(DateTime n) =>
+    'LUMI-backup-${n.year}${two(n.month)}${two(n.day)}-${two(n.hour)}${two(n.minute)}.json';
+
+Future<String> exportJson() async => encodeBackup(await exportData(Services.store.db, Services.store.prefs));
+
+Future<void> importJson(String text) async {
+  final data = jsonDecode(text);
+  if (data is! Map<String, dynamic>) throw BackupError('這不是 LUMI 的備份檔');
+  final s = Services.store;
+  await writeSnapshot(s.db, s.prefs, Services.backupDir, 'before-import-${DateTime.now().millisecondsSinceEpoch}');
+  await importData(s.db, s.prefs, data);
+  await s.load();
+  await s.syncNotifications();
+}

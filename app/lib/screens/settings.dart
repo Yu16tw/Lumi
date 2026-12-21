@@ -1,0 +1,380 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../core/backup.dart';
+import '../core/db.dart';
+import '../core/models.dart';
+import '../core/services.dart';
+import '../core/store.dart';
+import '../core/version.dart';
+import '../data.dart';
+import '../widgets/notice_ui.dart';
+import '../widgets/ui.dart';
+import 'codex.dart' show RoundBack;
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
+  AppStore get store => Services.store;
+  late final _nick = TextEditingController(text: store.prefs.nickname);
+  bool? _notifOn;
+  bool _exact = false;
+  int _schema = 0;
+  String _busy = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _nick.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    bool? on;
+    try {
+      on = await Services.notif.notificationsEnabled();
+      await Services.notif.refreshPermissions();
+    } catch (_) {}
+    final v = await store.schemaVersion;
+    if (mounted) {
+      setState(() {
+        _notifOn = on;
+        _exact = Services.notif.exact;
+        _schema = v;
+      });
+    }
+  }
+
+  void _toast(String s) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s), behavior: SnackBarBehavior.floating));
+
+  Future<void> _run(String label, Future<void> Function() f) async {
+    setState(() => _busy = label);
+    try {
+      await f();
+    } catch (e) {
+      _toast('$label沒有成功：$e');
+    } finally {
+      if (mounted) setState(() => _busy = '');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SkyBackdrop(
+        tint: Lumi.blue,
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: store,
+            builder: (context, _) => ListView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
+              children: [
+                Row(children: [
+                  RoundBack(onTap: () => Navigator.of(context).pop()),
+                  const SizedBox(width: 12),
+                  const Text('設定與收藏', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                ]),
+                const SectionTitle('我的星光收藏'),
+                _collection(),
+                const SectionTitle('個人設定'),
+                _card([
+                  TextField(
+                    controller: _nick,
+                    maxLength: 12,
+                    decoration: const InputDecoration(labelText: '角色要怎麼稱呼你？', counterText: ''),
+                    onSubmitted: (v) => store.prefs.setNickname(v).then((_) => store.touch()),
+                    onTapOutside: (_) {
+                      FocusScope.of(context).unfocus();
+                      store.prefs.setNickname(_nick.text).then((_) => store.touch());
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('預設陪伴角色', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final c in creatures)
+                      SoftChoice(
+                        label: c.zh,
+                        leading: CompanionFace(creature: c.id, size: 24),
+                        selected: store.prefs.defaultCompanion == c.id,
+                        onTap: () => store.prefs.setDefaultCompanion(c.id).then((_) => store.touch()),
+                      ),
+                  ]),
+                  const SizedBox(height: 12),
+                  const Text('新委託的預設通知', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final e in notifyStyles.entries)
+                      SoftChoice(
+                        label: e.value,
+                        selected: store.prefs.defaultNotifyStyle == e.key,
+                        onTap: () => store.prefs.setDefaultNotifyStyle(e.key).then((_) => store.touch()),
+                      ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final e in notifySounds.entries)
+                      SoftChoice(
+                        label: e.value,
+                        selected: store.prefs.defaultSound == e.key,
+                        onTap: () => store.prefs.setDefaultSound(e.key).then((_) => store.touch()),
+                      ),
+                    for (final m in snoozeChoices)
+                      SoftChoice(
+                        label: '延後 $m 分',
+                        selected: store.prefs.defaultSnooze == m,
+                        onTap: () => store.prefs.setDefaultSnooze(m).then((_) => store.touch()),
+                      ),
+                  ]),
+                ]),
+                const SectionTitle('通知'),
+                _card([
+                  _permRow(
+                    '通知權限',
+                    _notifOn == true ? '已開啟' : '尚未開啟，委託到時間時將無法跳出通知',
+                    _notifOn == true,
+                    () => _run('開啟通知', () async {
+                      await Services.notif.requestNotifications();
+                      await _refresh();
+                    }),
+                  ),
+                  const Divider(),
+                  _permRow(
+                    '準時提醒（精確鬧鐘）',
+                    _exact ? '已允許，會在設定的那一分鐘提醒' : '未允許，Android 可能會晚幾分鐘才提醒',
+                    _exact,
+                    () => _run('開啟精確鬧鐘', () async {
+                      await Services.notif.requestExact();
+                      await store.syncNotifications();
+                      await _refresh();
+                    }),
+                  ),
+                  const Divider(),
+                  Row(children: [
+                    Expanded(
+                      child: Text('目前排定 ${store.scheduledCount} 個系統提醒・時區 ${Services.timeZone}',
+                          style: const TextStyle(color: Lumi.inkSoft, fontSize: 13)),
+                    ),
+                    TextButton(
+                      onPressed: () => _run('重新同步', () async {
+                        final n = await store.syncNotifications();
+                        _toast('已重新排定 $n 個提醒');
+                      }),
+                      child: const Text('重新同步'),
+                    ),
+                  ]),
+                  const Text(
+                    '重新開機或更新 App 後，提醒會自動恢復。若在系統設定裡「強制停止」LUMI，'
+                    'Android 會暫停所有提醒，直到你再次打開 App。部分手機的省電模式也可能延遲通知，'
+                    '可以在系統設定中把 LUMI 設為「不限制」。',
+                    style: TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.5),
+                  ),
+                ]),
+                const SectionTitle('資料與備份'),
+                _card([
+                  const Text(
+                    '所有提醒、紀錄與收藏都存在手機裡（SQLite），更新 App 不會清除。'
+                    'App 每天會自動留一份備份；你也可以匯出成檔案，換手機時再匯入。'
+                    '另外已啟用 Android 雲端備份，用同一個 Google 帳號設定新手機時也會一起還原。',
+                    style: TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.upload_file_rounded),
+                        label: const Text('匯出備份'),
+                        onPressed: _busy.isNotEmpty
+                            ? null
+                            : () => _run('匯出備份', () async {
+                                  final ok = await BackupFiles.save(backupFileName(DateTime.now()), await exportJson());
+                                  if (ok) _toast('備份已儲存');
+                                }),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.download_rounded),
+                        label: const Text('匯入備份'),
+                        onPressed: _busy.isNotEmpty ? null : _import,
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text('自動備份 ${listSnapshots(Services.backupDir).length} 份・最近一次 ${store.prefs.lastAutoBackup ?? '尚未'}',
+                      style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+                  if (_busy.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('$_busy中…', style: const TextStyle(color: Lumi.deepLavender)),
+                  ],
+                ]),
+                const SectionTitle('關於'),
+                _card([
+                  Text('LUMI 雲上的魔法學院  v$kAppVersion（$kBuildNumber）'),
+                  Text('資料庫版本 v$_schema（此版本支援 v$kDbVersion）',
+                      style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+                  Text('提醒 ${store.reminders.length} 封・分類 ${store.categories.length} 個',
+                      style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+                ]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _import() async {
+    final text = await BackupFiles.open();
+    if (text == null || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('匯入這份備份？'),
+        content: const Text('目前的資料會先自動另存一份，接著換成備份檔裡的提醒、紀錄與收藏。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('匯入')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run('匯入備份', () async {
+      await importJson(text);
+      _nick.text = store.prefs.nickname;
+      _toast('匯入完成，提醒已重新排定');
+    });
+  }
+
+  Widget _permRow(String title, String sub, bool ok, VoidCallback onFix) => Row(children: [
+        Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+            color: ok ? const Color(0xFF7FB58C) : const Color(0xFFD9A05B)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(sub, style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+          ]),
+        ),
+        if (!ok) TextButton(onPressed: onFix, child: const Text('開啟')),
+      ]);
+
+  Widget _collection() {
+    return _card([
+      Row(children: [
+        const Icon(Icons.auto_awesome_rounded, color: Color(0xFFE0B54A)),
+        const SizedBox(width: 6),
+        Text('星光 ${store.stardust}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        const Spacer(),
+        Text('徽章 ${store.unlocked.length} / ${achievementList.length}',
+            style: const TextStyle(color: Lumi.inkSoft)),
+      ]),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 96,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final c in creatures)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Column(children: [
+                CompanionFace(creature: c.id, size: 54, expression: (store.bonds[c.id] ?? 0) > 0 ? 'love' : 'default'),
+                Text(c.zh, style: const TextStyle(fontSize: 12)),
+                Text('友好 ${store.bonds[c.id] ?? 0}', style: const TextStyle(fontSize: 11, color: Lumi.inkSoft)),
+              ]),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final a in achievementList)
+          Tooltip(
+            message: a.desc,
+            child: Opacity(
+              opacity: store.unlocked.containsKey(a.key) ? 1 : 0.4,
+              child: Chip2(a.name, color: store.unlocked.containsKey(a.key) ? Lumi.vanilla : Lumi.lavender),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 6),
+      const Text('星光只會增加，不會因為忘記而減少。慢慢收集就好。',
+          style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+    ]);
+  }
+
+  Widget _card(List<Widget> children) => SoftCard(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      );
+}
+
+/// Shown when the database could not be upgraded. Nothing was deleted: the
+/// old data is intact (and was copied aside before the attempt).
+class SafeModeScreen extends StatelessWidget {
+  final Boot boot;
+  final VoidCallback onRetry;
+  const SafeModeScreen({super.key, required this.boot, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SkyBackdrop(
+        tint: Lumi.lavender,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const CompanionFace(creature: 'luna', expression: 'shy', size: 120),
+              const SizedBox(height: 16),
+              const Text('資料升級暫停了', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              Text(
+                '更新後整理資料時遇到問題，為了保護你的資料，LUMI 沒有做任何刪除或覆寫。'
+                '你的提醒和紀錄都還在。\n\n${boot.db.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Lumi.inkSoft, height: 1.5),
+              ),
+              if (boot.db.backupPath != null) ...[
+                const SizedBox(height: 8),
+                const Text('升級前的資料庫已另外保存一份。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+              ],
+              const SizedBox(height: 20),
+              FilledButton(onPressed: onRetry, child: const Text('再試一次')),
+              if (boot.db.readOnly != null)
+                TextButton(
+                  onPressed: () async {
+                    final ro = boot.db.readOnly!;
+                    final json = encodeBackup(await exportData(ro, boot.prefs));
+                    await BackupFiles.save(backupFileName(DateTime.now()), json);
+                  },
+                  child: const Text('先匯出一份備份'),
+                ),
+              if (Platform.isAndroid)
+                const Text('若問題持續，請保留 App 不要解除安裝，並更新到最新版。',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

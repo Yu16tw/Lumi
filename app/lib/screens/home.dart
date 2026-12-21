@@ -4,12 +4,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/models.dart';
+import '../core/services.dart';
 import '../data.dart';
 import '../widgets/fx.dart';
 import '../widgets/sprite.dart';
 import '../widgets/ui.dart';
 import 'codex.dart';
 import 'detail.dart';
+import 'notice.dart';
+import 'settings.dart';
 
 /// Home: the floating academy island with the six creatures living on it.
 class HomeScreen extends StatefulWidget {
@@ -32,10 +36,28 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late final AnimationController _float =
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat(reverse: true);
 
+  String _hint = '點一點毛球們，牠們會開心地跳起來！長按可以看介紹';
+
   @override
   void initState() {
     super.initState();
     _load();
+    Services.store.addListener(_summary);
+    _summary();
+  }
+
+  Future<void> _summary() async {
+    final s = Services.store;
+    final now = s.clock();
+    final t = await s.today();
+    final open = t.where((o) => o.status(now) == OccStatus.pending || o.status(now) == OccStatus.snoozed).length;
+    final name = s.prefs.nickname.isEmpty ? '' : '${s.prefs.nickname}，';
+    final h = t.isEmpty
+        ? '$name歡迎來到雲上的魔法學院！到星光委託所寫下想被提醒的事吧'
+        : open == 0
+            ? '$name今天的 ${t.length} 封星光信都處理好了，毛球們很開心！'
+            : '$name今天還有 $open 封星光信等你，點下方的星光委託所看看';
+    if (mounted) setState(() => _hint = h);
   }
 
   Future<void> _load() async {
@@ -54,6 +76,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    Services.store.removeListener(_summary);
     _float.dispose();
     super.dispose();
   }
@@ -117,14 +140,34 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           },
           child: SafeArea(
             child: Column(children: [
-              const SizedBox(height: 18),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 14, 0),
+                  child: IconButton.filledTonal(
+                    tooltip: '設定與收藏',
+                    style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.75)),
+                    icon: const Icon(Icons.settings_rounded, color: Lumi.inkSoft),
+                    onPressed: () => Navigator.of(context).push(fadeRoute(const SettingsScreen())),
+                  ),
+                ),
+              ),
               const LumiTitle(),
               const Spacer(),
-              const HintBubble(text: '點一點毛球們，牠們會開心地跳起來！長按可以看介紹'),
+              HintBubble(text: _hint),
               const SizedBox(height: 14),
               Padding(
                 padding: const EdgeInsets.fromLTRB(28, 0, 28, 22),
                 child: Row(children: [
+                  Expanded(
+                    child: PuffyButton(
+                      label: '星光委託所',
+                      icon: Icons.mail_rounded,
+                      color: const Color(0xFFE59BBE),
+                      onTap: () => Navigator.of(context).push(fadeRoute(const StarryNoticeScreen())),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: PuffyButton(
                       label: '毛球圖鑑',

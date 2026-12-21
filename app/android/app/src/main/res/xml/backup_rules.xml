@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: Auto Backup contents. -->
+<full-backup-content>
+    <include domain="database" path="lumi.db" />
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+    <include domain="file" path="backups/" />
+</full-backup-content>
