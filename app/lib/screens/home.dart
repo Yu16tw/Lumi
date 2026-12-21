@@ -1,0 +1,144 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data.dart';
+import '../widgets/fx.dart';
+import '../widgets/sprite.dart';
+import '../widgets/ui.dart';
+import 'codex.dart';
+import 'detail.dart';
+
+/// Home: the floating academy island with the six creatures living on it.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _Spawn {
+  final double x, y, unitH;
+  _Spawn(this.x, this.y, this.unitH);
+}
+
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+  final _fx = GlobalKey<FxLayerState>();
+  Map<String, _Spawn>? _spawns;
+  double _creatureScale = 0.62;
+  Size _img = const Size(1080, 2160);
+  late final AnimationController _float =
+      AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat(reverse: true);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final js = json.decode(await rootBundle.loadString('assets/world/home.json')) as Map<String, dynamic>;
+    final sp = (js['spawns'] as Map<String, dynamic>).map((k, v) {
+      final m = v as Map<String, dynamic>;
+      return MapEntry(k, _Spawn((m['x'] as num).toDouble(), (m['y'] as num).toDouble(), (m['unit_h'] as num).toDouble()));
+    });
+    if (!mounted) return;
+    setState(() {
+      _spawns = sp;
+      _creatureScale = (js['creature_scale'] as num).toDouble();
+      _img = Size((js['width'] as num).toDouble(), (js['height'] as num).toDouble());
+    });
+  }
+
+  @override
+  void dispose() {
+    _float.dispose();
+    super.dispose();
+  }
+
+  void _open(Creature c) {
+    Navigator.of(context).push(fadeRoute(DetailScreen(creature: c)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: LayoutBuilder(builder: (context, box) {
+        // BoxFit.cover geometry of the world image, so spawn spots line up.
+        final scale = math.max(box.maxWidth / _img.width, box.maxHeight / _img.height);
+        final dw = _img.width * scale, dh = _img.height * scale;
+        final ox = (box.maxWidth - dw) / 2, oy = (box.maxHeight - dh) / 2;
+
+        final placed = <Widget>[];
+        if (_spawns != null) {
+          final order = creatures.toList()
+            ..sort((a, b) => (_spawns![a.id]?.y ?? 0).compareTo(_spawns![b.id]?.y ?? 0));
+          for (var i = 0; i < order.length; i++) {
+            final c = order[i];
+            final s = _spawns![c.id];
+            if (s == null) continue;
+            final size = c.frameSize * s.unitH * dh * _creatureScale;
+            final gx = ox + s.x * dw, gy = oy + s.y * dh;
+            placed.add(Positioned(
+              left: gx - size / 2,
+              top: gy - size * c.groundFromTop,
+              width: size,
+              height: size,
+              child: LivingCreature(
+                creature: c,
+                size: size,
+                phase: i * 3,
+                onLongPress: () => _open(c),
+                onHappy: (p) => _fx.currentState?.burst(p, scale: size / 160),
+              ),
+            ));
+          }
+        }
+
+        return AnimatedBuilder(
+          animation: _float,
+          builder: (context, child) {
+            final dy = (Curves.easeInOut.transform(_float.value) - 0.5) * 10;
+            return Stack(fit: StackFit.expand, children: [
+              Positioned(
+                left: ox,
+                top: oy + dy,
+                width: dw,
+                height: dh,
+                child: Image.asset('assets/world/home.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+              ),
+              const AmbientMotes(),
+              Transform.translate(offset: Offset(0, dy), child: Stack(children: placed)),
+              FxLayer(key: _fx),
+              child!,
+            ]);
+          },
+          child: SafeArea(
+            child: Column(children: [
+              const SizedBox(height: 18),
+              const LumiTitle(),
+              const Spacer(),
+              const HintBubble(text: '點一點毛球們，牠們會開心地跳起來！長按可以看介紹'),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(28, 0, 28, 22),
+                child: Row(children: [
+                  Expanded(
+                    child: PuffyButton(
+                      label: '毛球圖鑑',
+                      icon: Icons.auto_stories_rounded,
+                      color: Lumi.deepLavender,
+                      onTap: () => Navigator.of(context).push(fadeRoute(const CodexScreen())),
+                    ),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
+  }
+}
