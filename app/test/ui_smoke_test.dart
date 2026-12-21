@@ -1,12 +1,17 @@
 // Renders every Starry Notice screen at phone size with real data, so layout
 // overflows or runtime errors in the UI fail the build.
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumi/core/db.dart';
 import 'package:lumi/core/models.dart';
+import 'package:lumi/core/notes.dart';
 import 'package:lumi/core/services.dart';
 import 'package:lumi/screens/editor.dart';
+import 'package:lumi/screens/island.dart';
+import 'package:lumi/screens/notes.dart';
 import 'package:lumi/screens/notice.dart';
 import 'package:lumi/screens/records.dart';
 import 'package:lumi/screens/settings.dart';
@@ -78,6 +83,85 @@ void main() {
     expect(find.text('我的星光收藏'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      await Services.store.db.close();
+      await env.dispose();
+    });
+  });
+
+  testWidgets('星光手札 and 雲海空島 at 360x760 without overflow', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    late TestEnv env;
+    final clock = Clock(DateTime.now());
+    await tester.runAsync(() async {
+      env = await TestEnv.create();
+      final store = makeStore(await env.open(kDbVersion), await testPrefs({'nickname': '小米'}), FakeBackend(), clock);
+      await store.load();
+      Services.store = store;
+      Services.notif = AndroidNotifBackend();
+      Services.backupDir = '${env.dir.path}/backups';
+      final notes = NotesRepo(store.db);
+      await notes.save(const Note(title: '週末計畫', content: '去花市買小雛菊，再幫噗芙做一個草莓坐墊', category: 'todo',
+          colorTag: 'pink', moodCreatureId: 'puff', isPinned: true));
+      await notes.save(const Note(content: '今天的星星特別亮\n露娜說牠想再看一次流星', category: 'diary', colorTag: 'lavender'));
+      await notes.save(Note(title: '很長的標題' * 8, content: '很長的內容' * 60, category: 'study', colorTag: 'mint'));
+    });
+
+    Future<void> settle([int n = 3]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    await tester.pumpWidget(const MaterialApp(home: NotesScreen()));
+    await settle();
+    expect(find.text('週末計畫'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('notes-search')), '星星');
+    await settle();
+    expect(find.text('週末計畫'), findsNothing);
+    expect(find.textContaining('今天的星星特別亮'), findsWidgets);
+
+    await tester.pumpWidget(const MaterialApp(home: NoteEditor()));
+    await settle();
+    expect(find.byKey(const Key('note-title')), findsOneWidget);
+    expect(find.byKey(const Key('note-to-reminder'), skipOffstage: false), findsOneWidget);
+
+    final catalog = File('assets/world/buildings_catalog.json').readAsStringSync();
+    await tester.pumpWidget(MaterialApp(home: IslandScreen(catalogJson: catalog)));
+    await settle(5);
+    expect(find.byKey(const Key('island-surface')), findsOneWidget);
+    expect(find.byKey(const Key('starlight')), findsOneWidget);
+
+    // build mode: the welcome gift is in the collection and can be placed
+    await tester.tap(find.byKey(const Key('build-toggle')));
+    await settle();
+    expect(find.byKey(const Key('shelf-cream_cloud_house')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shelf-cream_cloud_house')));
+    await settle();
+    expect(find.byKey(const Key('confirm-place')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-place')));
+    await settle();
+
+    // shop with no starlight: the shortfall dialog offers the way to earn it
+    await tester.tap(find.byKey(const Key('shelf-shop')));
+    await settle();
+    final shopCard = find.byWidgetPredicate((w) {
+      final k = w.key;
+      return k is ValueKey<String> && k.value.startsWith('shelf-') && k.value != 'shelf-shop';
+    }).first;
+    await tester.tap(shopCard);
+    await settle();
+    expect(find.textContaining('還差'), findsOneWidget);
+    expect(find.byKey(const Key('go-notice')), findsOneWidget);
+    await tester.tap(find.text('好的'));
+    await settle();
+
+    await tester.pumpWidget(const SizedBox());
+    await settle(1);
     await tester.runAsync(() async {
       await Services.store.db.close();
       await env.dispose();

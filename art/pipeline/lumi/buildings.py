@@ -481,6 +481,7 @@ def star_mesh(name, r, mat, points=5, inner=0.5, depth=0.3):
 
 
 def parent(children, par):
+    bpy.context.view_layer.update()  # matrix_world is stale after .location edits
     for c in children:
         if c is None:
             continue

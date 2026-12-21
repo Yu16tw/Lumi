@@ -1,0 +1,58 @@
+{
+ "creature": "puff",
+ "mode": "walk",
+ "clips": {
+  "walk_fl": {
+   "frames": 10,
+   "step_mean": 0.0221,
+   "step_max": 0.0378,
+   "seam": 0.0383,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0004,
+   "alpha_cover": 0.22,
+   "ok": true
+  },
+  "walk_fr": {
+   "frames": 10,
+   "step_mean": 0.0235,
+   "step_max": 0.0393,
+   "seam": 0.0355,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0008,
+   "alpha_cover": 0.2222,
+   "ok": true
+  },
+  "walk_bl": {
+   "frames": 10,
+   "step_mean": 0.0188,
+   "step_max": 0.0358,
+   "seam": 0.0358,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.2246,
+   "ok": true
+  },
+  "walk_br": {
+   "frames": 10,
+   "step_mean": 0.0191,
+   "step_max": 0.0338,
+   "seam": 0.0322,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.2237,
+   "ok": true
+  },
+  "interact": {
+   "frames": 10,
+   "step_mean": 0.0191,
+   "step_max": 0.0227,
+   "seam": 0.0207,
+   "dark_fringe": 0.0004,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.2287,
+   "ok": true
+  }
+ },
+ "pass": true,
+ "min_direction_difference": 0.0296
+}

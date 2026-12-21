@@ -130,10 +130,11 @@ def is_done(spec):
 def render_building(spec, quick=False, extra=False, log=None):
     bid = spec["id"]
     n = spec["footprint_w"]
-    res = spec["resolution_px"] if not quick else max(128, spec["resolution_px"] // 4)
-    spp = (256 if n >= 3 else 192) if not quick else 12
-    frames = spec["frame_count"] if not quick else 3
-    out_a = os.path.join(ASSETS, bid) if not quick else os.path.join(RAW, "_quick", bid)
+    look = quick == "look"   # design check: half size, 1 frame, low samples
+    res = spec["resolution_px"] if not quick else max(128, spec["resolution_px"] // (2 if look else 4))
+    spp = (256 if n >= 3 else 192) if not quick else (24 if look else 12)
+    frames = spec["frame_count"] if not quick else (1 if look else 3)
+    out_a = os.path.join(ASSETS, bid) if not quick else os.path.join(RAW, "_look" if look else "_quick", bid)
     raw = os.path.join(RAW, bid)
     os.makedirs(out_a, exist_ok=True)
     os.makedirs(raw, exist_ok=True)
@@ -345,6 +346,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ids", help="comma separated ids, 'demo' or 'all'")
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--look", action="store_true", help="half-size single-frame design check")
     ap.add_argument("--extra", action="store_true", help="render frame N too and prove it equals frame 0")
     ap.add_argument("--qc-only", action="store_true")
     args = ap.parse_args()
@@ -362,14 +364,15 @@ def main():
             continue
         if not args.qc_only:
             try:
-                render_building(spec, quick=args.quick, extra=args.extra, log=log)
+                render_building(spec, quick="look" if args.look else args.quick, extra=args.extra,
+                                log=None if (args.quick or args.look) else log)
             except Exception as ex:  # keep the batch going; the failure is logged
                 import traceback
                 traceback.print_exc()
                 print(f"[{bid}] FAILED {ex}", flush=True)
                 continue
             json.dump(log, open(tpath, "w"), indent=1)
-        if args.quick:
+        if args.quick or args.look:
             continue
         if is_done(spec):
             r = qc(spec)
