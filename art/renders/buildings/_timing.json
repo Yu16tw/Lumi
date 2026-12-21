@@ -158,5 +158,85 @@
   "build_s": 0.5,
   "frame_s": 43.1,
   "total_s": 517.2
+ },
+ "music_pavilion": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 60.1,
+  "total_s": 721.3
+ },
+ "academy_gate": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 38.4,
+  "total_s": 461.8
+ },
+ "tulip_bed": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 10.9,
+  "total_s": 130.8
+ },
+ "rose_arch": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 11.8,
+  "total_s": 142.3
+ },
+ "herb_planter": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 9.3,
+  "total_s": 112.1
+ },
+ "sunflower_patch": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.8,
+  "frame_s": 19.1,
+  "total_s": 230.5
+ },
+ "berry_bush": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 10.0,
+  "total_s": 120.7
+ },
+ "topiary_puff": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 10.3,
+  "total_s": 123.8
+ },
+ "blossom_tree": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.7,
+  "frame_s": 26.4,
+  "total_s": 317.6
+ },
+ "vegetable_garden": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 17.1,
+  "total_s": 206.1
  }
 }
