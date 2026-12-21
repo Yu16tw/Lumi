@@ -77,12 +77,15 @@ flutter:
     - assets/world/
     - assets/fx/
     - assets/creatures/puff/
+    - assets/creatures/puff/island/
     - assets/creatures/stella/
+    - assets/creatures/stella/island/
     - assets/creatures/luna/
     - assets/creatures/mushie/
     - assets/creatures/fluff/
     - assets/creatures/misty/
     - assets/world/buildings/cream_cloud_house/
+    - assets/world/buildings/magic_greenhouse/
     - assets/world/buildings/starry_fountain/
     # LUMI-ASSETS-END
 
