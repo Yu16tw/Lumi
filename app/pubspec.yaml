@@ -89,11 +89,14 @@ flutter:
     - assets/creatures/misty/
     - assets/creatures/misty/island/
     - assets/world/buildings/bell_tower/
+    - assets/world/buildings/classroom_hall/
     - assets/world/buildings/cloud_tent/
     - assets/world/buildings/cream_cloud_house/
+    - assets/world/buildings/library_rotunda/
     - assets/world/buildings/magic_greenhouse/
     - assets/world/buildings/mint_puff_house/
     - assets/world/buildings/moonbeam_loft/
+    - assets/world/buildings/potion_lab/
     - assets/world/buildings/shell_house/
     - assets/world/buildings/starlight_dorm/
     - assets/world/buildings/starry_fountain/

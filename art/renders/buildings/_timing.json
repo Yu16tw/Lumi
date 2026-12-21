@@ -94,5 +94,29 @@
   "build_s": 0.6,
   "frame_s": 85.5,
   "total_s": 1026.2
+ },
+ "bell_tower": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.7,
+  "frame_s": 47.4,
+  "total_s": 190.2
+ },
+ "library_rotunda": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 95.8,
+  "total_s": 1150.1
+ },
+ "potion_lab": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 47.2,
+  "total_s": 566.3
  }
 }
