@@ -243,10 +243,12 @@ class _StatCard extends StatelessWidget {
           Text(rate == null ? '—' : '${(rate * 100).round()}%',
               style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Lumi.deepLavender)),
           const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text('完成率・完成 ${stats.done} / 應處理 ${stats.due}',
-                style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text('完成率・完成 ${stats.done} / 應處理 ${stats.due}',
+                  style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+            ),
           ),
         ]),
         const SizedBox(height: 10),
