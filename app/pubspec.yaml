@@ -88,17 +88,22 @@ flutter:
     - assets/creatures/fluff/island/
     - assets/creatures/misty/
     - assets/creatures/misty/island/
+    - assets/world/buildings/academy_gate/
     - assets/world/buildings/bell_tower/
+    - assets/world/buildings/berry_bush/
+    - assets/world/buildings/blossom_tree/
     - assets/world/buildings/classroom_hall/
     - assets/world/buildings/cloud_tent/
     - assets/world/buildings/cream_cloud_house/
     - assets/world/buildings/crystal_lectern/
+    - assets/world/buildings/herb_planter/
     - assets/world/buildings/library_rotunda/
     - assets/world/buildings/magic_greenhouse/
     - assets/world/buildings/mint_puff_house/
     - assets/world/buildings/moonbeam_loft/
     - assets/world/buildings/music_pavilion/
     - assets/world/buildings/potion_lab/
+    - assets/world/buildings/rose_arch/
     - assets/world/buildings/scroll_archive/
     - assets/world/buildings/shell_house/
     - assets/world/buildings/spellbook_stack/
@@ -106,9 +111,13 @@ flutter:
     - assets/world/buildings/starlight_dorm/
     - assets/world/buildings/starry_fountain/
     - assets/world/buildings/strawberry_cloud_cottage/
+    - assets/world/buildings/sunflower_patch/
     - assets/world/buildings/teapot_house/
+    - assets/world/buildings/topiary_puff/
     - assets/world/buildings/treehouse_nest/
+    - assets/world/buildings/tulip_bed/
     - assets/world/buildings/twin_cloud_villa/
+    - assets/world/buildings/vegetable_garden/
     # LUMI-ASSETS-END
 
   # To add assets to your application, add an assets section, like this:
