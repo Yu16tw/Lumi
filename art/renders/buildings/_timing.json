@@ -70,5 +70,29 @@
   "build_s": 0.3,
   "frame_s": 19.5,
   "total_s": 233.8
+ },
+ "twin_cloud_villa": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 0.9,
+  "frame_s": 116.4,
+  "total_s": 1397.2
+ },
+ "treehouse_nest": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 41.2,
+  "total_s": 494.7
+ },
+ "starlight_dorm": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 85.5,
+  "total_s": 1026.2
  }
 }
