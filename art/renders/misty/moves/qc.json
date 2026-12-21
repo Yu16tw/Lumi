@@ -1,0 +1,58 @@
+{
+ "creature": "misty",
+ "mode": "float",
+ "clips": {
+  "float_fl": {
+   "frames": 10,
+   "step_mean": 0.0145,
+   "step_max": 0.0178,
+   "seam": 0.0178,
+   "dark_fringe": 0.0002,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.1671,
+   "ok": true
+  },
+  "float_fr": {
+   "frames": 10,
+   "step_mean": 0.0169,
+   "step_max": 0.0216,
+   "seam": 0.0216,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.1674,
+   "ok": true
+  },
+  "float_bl": {
+   "frames": 10,
+   "step_mean": 0.0144,
+   "step_max": 0.0185,
+   "seam": 0.0176,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0002,
+   "alpha_cover": 0.1591,
+   "ok": true
+  },
+  "float_br": {
+   "frames": 10,
+   "step_mean": 0.0154,
+   "step_max": 0.02,
+   "seam": 0.0195,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.1588,
+   "ok": true
+  },
+  "interact": {
+   "frames": 10,
+   "step_mean": 0.0201,
+   "step_max": 0.0248,
+   "seam": 0.0218,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.1705,
+   "ok": true
+  }
+ },
+ "pass": true,
+ "min_direction_difference": 0.0559
+}

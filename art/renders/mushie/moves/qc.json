@@ -1,0 +1,58 @@
+{
+ "creature": "mushie",
+ "mode": "walk",
+ "clips": {
+  "walk_fl": {
+   "frames": 10,
+   "step_mean": 0.0277,
+   "step_max": 0.0466,
+   "seam": 0.0466,
+   "dark_fringe": 0.0006,
+   "white_fringe": 0.0006,
+   "alpha_cover": 0.2019,
+   "ok": true
+  },
+  "walk_fr": {
+   "frames": 10,
+   "step_mean": 0.0326,
+   "step_max": 0.0571,
+   "seam": 0.0495,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0009,
+   "alpha_cover": 0.2346,
+   "ok": true
+  },
+  "walk_bl": {
+   "frames": 10,
+   "step_mean": 0.0267,
+   "step_max": 0.0523,
+   "seam": 0.0523,
+   "dark_fringe": 0.0027,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.2473,
+   "ok": true
+  },
+  "walk_br": {
+   "frames": 10,
+   "step_mean": 0.0228,
+   "step_max": 0.0466,
+   "seam": 0.0399,
+   "dark_fringe": 0.0041,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.219,
+   "ok": true
+  },
+  "interact": {
+   "frames": 10,
+   "step_mean": 0.0228,
+   "step_max": 0.031,
+   "seam": 0.0254,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.2118,
+   "ok": true
+  }
+ },
+ "pass": true,
+ "min_direction_difference": 0.0739
+}
