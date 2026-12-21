@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../data.dart';
 import 'db.dart';
 import 'models.dart';
+import 'notes.dart';
 import 'prefs.dart';
 import 'scheduler.dart';
 
@@ -53,6 +54,9 @@ class AppStore extends ChangeNotifier {
   final Prefs prefs;
   final ReminderScheduler scheduler;
   final DateTime Function() clock;
+
+  /// 星光手札 (v1.3.0): same database, same transactions, same backups.
+  late final NotesRepo notes = NotesRepo(db, clock: clock);
 
   List<Category> categories = [];
 
@@ -342,14 +346,14 @@ class AppStore extends ChangeNotifier {
             await txn.rawUpdate('UPDATE medications SET stock = 0 WHERE reminder_id = ? AND stock < 0', [r.id]);
           }
         }
-        await txn.rawInsert(
-            "INSERT INTO progress(key, value) VALUES('stardust', ?) "
-            'ON CONFLICT(key) DO UPDATE SET value = value + excluded.value',
-            [kStardustPerDone]);
-        await txn.rawInsert(
-            'INSERT INTO creature_bonds(creature, affinity, updated_at) VALUES(?, 1, ?) '
-            'ON CONFLICT(creature) DO UPDATE SET affinity = affinity + 1, updated_at = excluded.updated_at',
+        // Insert-or-ignore then update: works on Android 7's SQLite 3.9, which
+        // has no UPSERT (ON CONFLICT DO UPDATE needs SQLite 3.24).
+        await txn.rawInsert('INSERT OR IGNORE INTO progress(key, value) VALUES(?, 0)', ['stardust']);
+        await txn.rawUpdate('UPDATE progress SET value = value + ? WHERE key = ?', [kStardustPerDone, 'stardust']);
+        await txn.rawInsert('INSERT OR IGNORE INTO creature_bonds(creature, affinity, updated_at) VALUES(?, 0, ?)',
             [r.companion, now.millisecondsSinceEpoch]);
+        await txn.rawUpdate('UPDATE creature_bonds SET affinity = affinity + 1, updated_at = ? WHERE creature = ?',
+            [now.millisecondsSinceEpoch, r.companion]);
       } else if (status != OccStatus.done && prev == 'done') {
         await _undoIntake(txn, r, logId);
       }

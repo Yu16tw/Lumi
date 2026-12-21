@@ -12,6 +12,8 @@ import '../widgets/sprite.dart';
 import '../widgets/ui.dart';
 import 'codex.dart';
 import 'detail.dart';
+import 'island.dart';
+import 'notes.dart';
 import 'notice.dart';
 import 'settings.dart';
 
@@ -157,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               HintBubble(text: _hint),
               const SizedBox(height: 14),
               Padding(
-                padding: const EdgeInsets.fromLTRB(28, 0, 28, 22),
+                padding: const EdgeInsets.fromLTRB(28, 0, 28, 10),
                 child: Row(children: [
                   Expanded(
                     child: PuffyButton(
@@ -165,6 +167,30 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       icon: Icons.mail_rounded,
                       color: const Color(0xFFE59BBE),
                       onTap: () => Navigator.of(context).push(fadeRoute(const StarryNoticeScreen())),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: PuffyButton(
+                      key: const Key('home-notes'),
+                      label: '星光手札',
+                      icon: Icons.edit_note_rounded,
+                      color: const Color(0xFFE8B070),
+                      onTap: () => Navigator.of(context).push(fadeRoute(const NotesScreen())),
+                    ),
+                  ),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(28, 0, 28, 22),
+                child: Row(children: [
+                  Expanded(
+                    child: PuffyButton(
+                      key: const Key('home-island'),
+                      label: '前往空島',
+                      icon: Icons.cloud_rounded,
+                      color: const Color(0xFF7FB8E0),
+                      onTap: () => Navigator.of(context).push(fadeRoute(const IslandScreen())),
                     ),
                   ),
                   const SizedBox(width: 12),

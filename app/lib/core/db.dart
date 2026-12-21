@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -5,7 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Current database schema version. Bump it only together with a new entry in
 /// [lumiMigrations]; never edit or remove an old migration.
-const kDbVersion = 3;
+const kDbVersion = 4;
 const kDbFile = 'lumi.db';
 
 typedef MigrationStep = Future<void> Function(DatabaseExecutor db);
@@ -24,6 +25,7 @@ final lumiMigrations = <Migration>[
   const Migration(1, '1.0.0', '星光委託所：提醒、時間、分類、藥物資訊、完成紀錄', _v1),
   const Migration(2, '1.1.0', '通知方式、音效、延後提醒、藥物庫存與服藥紀錄', _v2),
   const Migration(3, '1.2.0', '陪伴角色、星光收藏與成就', _v3),
+  const Migration(4, '1.3.0', '星光手札、雲海空島（區域、建築收藏、擺放）、毛球空島狀態', _v4),
 ];
 
 const builtinCategories = <List<Object>>[
@@ -146,18 +148,104 @@ Future<void> _v3(DatabaseExecutor db) async {
 /// Gives existing reminders a companion and credits stardust / friendship for
 /// everything already completed, so no earned progress is lost.
 Future<void> backfillV3(DatabaseExecutor db) async {
-  final cases = categoryCompanion.entries.map((e) => "WHEN '${e.key}' THEN '${e.value}'").join(' ');
+  // Only placeholders are joined here; every value travels as an argument.
+  final cases = List.filled(categoryCompanion.length, 'WHEN ? THEN ?').join(' ');
   await db.execute('''UPDATE reminders SET companion = CASE
       (SELECT key FROM categories c WHERE c.id = reminders.category_id) $cases ELSE companion END
-      WHERE companion = 'puff' ''');
+      WHERE companion = 'puff' ''', [for (final e in categoryCompanion.entries) ...[e.key, e.value]]);
   await db.execute('''INSERT OR REPLACE INTO progress(key, value)
       SELECT 'stardust', MAX(COALESCE((SELECT value FROM progress WHERE key = 'stardust'), 0), COUNT(*) * 10)
       FROM reminder_logs WHERE status = 'done' ''');
-  final now = DateTime.now().millisecondsSinceEpoch;
   await db.execute('''INSERT OR IGNORE INTO creature_bonds(creature, affinity, updated_at)
-      SELECT r.companion, COUNT(*), $now FROM reminder_logs l JOIN reminders r ON r.id = l.reminder_id
-      WHERE l.status = 'done' GROUP BY r.companion''');
+      SELECT r.companion, COUNT(*), ? FROM reminder_logs l JOIN reminders r ON r.id = l.reminder_id
+      WHERE l.status = 'done' GROUP BY r.companion''', [DateTime.now().millisecondsSinceEpoch]);
 }
+
+/// The 24 x 24 open heart of the island (zones are 12 x 12, 4 x 4 of them).
+const kStartZones = ['zone_1_1', 'zone_1_2', 'zone_2_1', 'zone_2_2'];
+const kIslandSize = 48;
+
+/// Where each creature first appears on the island (inside the open zones).
+const creatureHomeCells = <String, List<int>>{
+  'puff': [20, 22],
+  'stella': [25, 17],
+  'luna': [29, 21],
+  'mushie': [17, 28],
+  'fluff': [24, 29],
+  'misty': [31, 27],
+};
+
+Future<void> _v4(DatabaseExecutor db) async {
+  await db.execute('''CREATE TABLE notes(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'idea',
+    color_tag TEXT NOT NULL DEFAULT 'cream',
+    mood_creature_id TEXT,
+    linked_reminder_id INTEGER REFERENCES reminders(id) ON DELETE SET NULL,
+    is_pinned INTEGER NOT NULL DEFAULT 0,
+    is_archived INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL)''');
+  await db.execute('CREATE INDEX idx_notes_list ON notes(is_archived, is_pinned, updated_at)');
+  await db.execute('CREATE INDEX idx_notes_reminder ON notes(linked_reminder_id)');
+  await db.execute('''CREATE TABLE island_state(
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    map_width INTEGER NOT NULL DEFAULT 48,
+    map_height INTEGER NOT NULL DEFAULT 48,
+    unlocked_zones_json TEXT NOT NULL DEFAULT '[]',
+    active_companion_id TEXT NOT NULL DEFAULT 'puff',
+    camera_x REAL NOT NULL DEFAULT 24,
+    camera_y REAL NOT NULL DEFAULT 24,
+    camera_zoom REAL NOT NULL DEFAULT 1.0,
+    updated_at INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE island_inventory(
+    building_def_id TEXT PRIMARY KEY,
+    owned_count INTEGER NOT NULL DEFAULT 0 CHECK (owned_count >= 0),
+    unlocked_at INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE island_placements(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    building_def_id TEXT NOT NULL,
+    grid_x INTEGER NOT NULL CHECK (grid_x >= 0 AND grid_x < 48),
+    grid_y INTEGER NOT NULL CHECK (grid_y >= 0 AND grid_y < 48),
+    is_flipped INTEGER NOT NULL DEFAULT 0,
+    placed_at INTEGER NOT NULL)''');
+  await db.execute('CREATE INDEX idx_placements_cell ON island_placements(grid_x, grid_y)');
+  await db.execute('''CREATE TABLE creature_states(
+    creature_id TEXT PRIMARY KEY,
+    grid_x INTEGER NOT NULL,
+    grid_y INTEGER NOT NULL,
+    state TEXT NOT NULL DEFAULT 'idle',
+    interact_count_today INTEGER NOT NULL DEFAULT 0,
+    last_interacted_at INTEGER)''');
+  await backfillV4(db);
+}
+
+/// Seeds the island for databases (or backups) that predate it. Idempotent:
+/// an existing island, inventory or creature position is never touched.
+Future<void> backfillV4(DatabaseExecutor db) async {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  await db.execute(
+      'INSERT OR IGNORE INTO island_state(id, map_width, map_height, unlocked_zones_json, active_companion_id, '
+      'camera_x, camera_y, camera_zoom, updated_at) VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [kIslandSize, kIslandSize, jsonEncode(kStartZones), 'puff', 24.0, 24.0, 1.0, now]);
+  for (final e in creatureHomeCells.entries) {
+    await db.execute(
+        'INSERT OR IGNORE INTO creature_states(creature_id, grid_x, grid_y, state, interact_count_today) '
+        'VALUES(?, ?, ?, ?, 0)',
+        [e.key, e.value[0], e.value[1], 'idle']);
+  }
+  // Welcome gift so a brand-new island is never empty. INSERT OR IGNORE: an
+  // existing collection row (even one the user already placed) is untouched,
+  // and inventory rows are never deleted, so the gift is given exactly once.
+  for (final id in kIslandWelcomeGifts) {
+    await db.execute(
+        'INSERT OR IGNORE INTO island_inventory(building_def_id, owned_count, unlocked_at) VALUES(?, 1, ?)', [id, now]);
+  }
+}
+
+const kIslandWelcomeGifts = ['cream_cloud_house', 'starry_fountain'];
 
 Future<void> runMigrations(DatabaseExecutor db, int from, int to, List<Migration> migrations) async {
   final steps = migrations.where((m) => m.version > from && m.version <= to).toList()

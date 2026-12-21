@@ -11,6 +11,7 @@ class Prefs {
     'default_notify_style',
     'default_sound',
     'onboarded',
+    'island_time',
   };
 
   final SharedPreferences sp;
@@ -54,6 +55,10 @@ class Prefs {
 
   bool get onboarded => sp.getBool('onboarded') ?? false;
   Future<void> setOnboarded() => sp.setBool('onboarded', true);
+
+  /// 空島時段: auto (follows the clock), dawn, day, dusk or night.
+  String get islandTime => sp.getString('island_time') ?? 'auto';
+  Future<void> setIslandTime(String v) => sp.setString('island_time', v);
 
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);
