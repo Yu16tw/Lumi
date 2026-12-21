@@ -20,6 +20,11 @@ const backupTables = [
   'creature_bonds',
   'achievements',
   'progress',
+  'notes',
+  'island_state',
+  'island_inventory',
+  'island_placements',
+  'creature_states',
 ];
 
 class BackupError implements Exception {
@@ -95,6 +100,8 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
     }
     if (schema < 2) await backfillV2(txn);
     if (schema < 3) await backfillV3(txn);
+    // v1-v3 backups have no island: seed it (idempotent, keeps imported rows).
+    await backfillV4(txn);
   });
   final pr = data['prefs'];
   if (pr is Map) await prefs.importAll(pr.cast<String, dynamic>());

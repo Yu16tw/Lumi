@@ -7,6 +7,7 @@ import '../data.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
+import 'notes.dart' show LinkedNotes;
 import 'notice.dart' show confirmDelete;
 
 /// Write / edit one Starry Notice letter. Only a name and a time are needed;
@@ -35,7 +36,8 @@ class _ReminderEditorState extends State<ReminderEditor> {
   bool _saving = false;
   String? _error;
 
-  bool get _isNew => widget.reminder == null;
+  /// A draft handed in (e.g. from a note) is still new until it is saved.
+  bool get _isNew => r.id == null;
   bool get _isMed => store.categoryOf(r.categoryId).isMed;
 
   @override
@@ -176,8 +178,8 @@ class _ReminderEditorState extends State<ReminderEditor> {
       med: med,
       clearMed: med == null,
     );
-    await store.saveReminder(out);
-    if (mounted) Navigator.of(context).pop();
+    final id = await store.saveReminder(out);
+    if (mounted) Navigator.of(context).pop(id);
   }
 
   @override
@@ -214,6 +216,7 @@ class _ReminderEditorState extends State<ReminderEditor> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                 children: [
+                  if (!_isNew) LinkedNotes(reminderId: r.id!),
                   _card([
                     TextField(
                       controller: _title,
