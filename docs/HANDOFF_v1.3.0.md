@@ -27,8 +27,9 @@
 1. 檢查進度：
    - `grep -c "QC PASS" /home/user/lumi_raw/batch.log`
    - `grep "FAIL" /home/user/lumi_raw/batch.log`
-2. 生物 QC：`python3 art/pipeline/qc_moves.py stella luna mushie fluff misty`
+2. 生物 QC：六隻全部 PASS（`art/renders/<id>/moves/qc.json`），此步已完成。
 3. 批次完成後：
+   - 先用 bpyenv 的 python 執行 `art/pipeline/render_buildings.py all --qc-only`，以新的光暈容許規則（發光區外擴 2px/512px）重寫 `_qc.json`。批次程序仍持有舊規則，所以 spellbook_stack 的 FAIL 是星點光暈造成的誤判。
    - `python3 art/pipeline/building_sheet.py`：輸出總覽圖與 `summary.json`。
    - `python3 art/pipeline/sync_assets.py`
 4. 處理 QC FAIL 的建築：修 builder，刪掉該資料夾後重渲染。

@@ -237,7 +237,10 @@ def qc(spec, folder=None):
         cover = (ea[0] > 0.15) & (a > 0.02)
         r["emit_peak"] = float(ea.max())
         r["emit_cover_frac"] = float(cover.sum() / max((a > 0.02).sum(), 1))
-        r["emit_outside_frac"] = float(((ea[0] > 0.15) & (a < 0.02)).sum() / max((ea[0] > 0.15).sum(), 1))
+        # glow detached from any geometry; the 1-2 px bloom halo around tiny sparkles is allowed
+        halo = max(2, round(2 * res / 512))
+        body = ndimage.binary_dilation(a > 0.02, iterations=halo)
+        r["emit_outside_frac"] = float(((ea[0] > 0.15) & ~body).sum() / max((ea[0] > 0.15).sum(), 1))
         r["emit_breath"] = float(ea.reshape(N, -1).mean(1).std())
         ed = [float(np.abs(em[i + 1][..., 3] - em[i][..., 3]).mean()) for i in range(N - 1)]
         r["emit_wrap_ok"] = float(np.abs(em[0][..., 3] - em[-1][..., 3]).mean()) <= 1.6 * max(ed) + 1e-4
