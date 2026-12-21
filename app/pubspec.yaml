@@ -88,15 +88,18 @@ flutter:
     - assets/creatures/fluff/island/
     - assets/creatures/misty/
     - assets/creatures/misty/island/
+    - assets/world/buildings/bell_tower/
     - assets/world/buildings/cloud_tent/
     - assets/world/buildings/cream_cloud_house/
     - assets/world/buildings/magic_greenhouse/
     - assets/world/buildings/mint_puff_house/
     - assets/world/buildings/moonbeam_loft/
     - assets/world/buildings/shell_house/
+    - assets/world/buildings/starlight_dorm/
     - assets/world/buildings/starry_fountain/
     - assets/world/buildings/strawberry_cloud_cottage/
     - assets/world/buildings/teapot_house/
+    - assets/world/buildings/treehouse_nest/
     - assets/world/buildings/twin_cloud_villa/
     # LUMI-ASSETS-END
 

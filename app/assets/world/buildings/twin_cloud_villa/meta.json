@@ -1,0 +1,21 @@
+{
+ "anchor_px": [
+  512.0,
+  737.28
+ ],
+ "tile_w_px": 293.547,
+ "tile_h_px": 146.773,
+ "px_per_unit": 207.569,
+ "id": "twin_cloud_villa",
+ "frames": 12,
+ "fps": 12,
+ "resolution_px": 1024,
+ "footprint": [
+  3,
+  3
+ ],
+ "has_emissive": true,
+ "emissive_color": "#FFD58A",
+ "samples": 256,
+ "loop": true
+}
