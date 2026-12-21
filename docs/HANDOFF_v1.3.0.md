@@ -15,12 +15,13 @@
 - 測試：`flutter test` 56/56 通過；`flutter analyze` 0 error、0 warning。
 - 試建 release APK 成功（73.7 MB，此時只含 3 棟建築）。
 
-## 進行中（容器內背景執行，不耗額度）
-- `/home/user/lumi_raw/run_all.sh`：
-  - 先跑星拉、露娜、蘑希、芙芙、米絲蒂的空島移動動畫（`render_moves.py`）。
-  - 再跑 `render_buildings.py all`，可續跑，已完成的會略過，預估約 14 小時。
-- 日誌：`/home/user/lumi_raw/moves_rest.log`、`/home/user/lumi_raw/batch.log`（結束時寫 `BATCH_EXIT`）。
-- `/home/user/lumi_raw/autosave.sh`：每 40 分鐘把「已完整」的建築與生物資料夾 commit 並推送。容器若被回收，重新執行 `render_buildings.py all` 即可從已推送的進度續跑。
+## 進行中
+- `/home/user/lumi_raw/run_chain.sh`：必須以 Claude 的追蹤背景任務執行（run_in_background，最長 2 小時）。
+  - 先補蘑希、芙芙、米絲蒂的空島移動動畫，再跑 `render_buildings.py all`（可續跑，已完成的會略過）。
+  - 每 40 分鐘與結束時，會把已完整的資料夾 commit 並推送。
+- 教訓：用 `nohup` 脫離的程式在工作階段閒置時，會隨容器暫停而中斷（2026-12-22 實際發生）。每次任務結束或逾時後要重新啟動，另外已排程備援檢查。
+- 日誌：`/home/user/lumi_raw/moves_rest.log`、`/home/user/lumi_raw/batch.log`（結束時寫 `BATCH_EXIT`）、`/home/user/lumi_raw/autosave.log`。
+- 已通過移動動畫 QC：噗芙、星拉、露娜。
 
 ## 接續步驟
 1. 檢查進度：
