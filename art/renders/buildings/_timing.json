@@ -38,5 +38,37 @@
   "build_s": 0.5,
   "frame_s": 43.0,
   "total_s": 515.9
+ },
+ "moonbeam_loft": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.7,
+  "frame_s": 51.3,
+  "total_s": 616.1
+ },
+ "teapot_house": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 43.9,
+  "total_s": 526.7
+ },
+ "shell_house": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 46.9,
+  "total_s": 563.0
+ },
+ "cloud_tent": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 19.5,
+  "total_s": 233.8
  }
 }
