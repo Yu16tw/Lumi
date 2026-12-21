@@ -118,8 +118,12 @@ class StatusChip extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(statusIcons[status], size: 14, color: deepen(c, 0.6)),
         const SizedBox(width: 4),
-        Text(text ?? statusLabels[status]!,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: deepen(c, 0.65))),
+        Flexible(
+          child: Text(text ?? statusLabels[status]!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: deepen(c, 0.65))),
+        ),
       ]),
     );
   }

@@ -235,7 +235,7 @@ def sheets_anim(c):
 
 def character_sheet(c):
     name, zh, title, light, main, deep = INFO[c]
-    W, H = 2400, 1460
+    W, H = 2400, 1510
     bg = gradient(W, H, tuple(int(v * 0.35 + 255 * 0.65) for v in hexrgb(main)), CREAM).convert("RGBA")
     d = ImageDraw.Draw(bg)
     d.text((70, 44), f"{name.upper()}  {zh}", font=font(78), fill=INK)
@@ -288,7 +288,7 @@ def character_sheet(c):
             box = (1200 + i * 190, 1212, 1200 + i * 190 + 178, 1390)
             d.rounded_rectangle(box, 20, fill=(255, 255, 255, 130))
             paste_fit(bg, Image.open(os.path.join(fd, f)).convert("RGBA"), (box[0] + 4, box[1] + 4, box[2] - 4, box[3] - 4))
-    d.text((70, H - 54), "LUMI · 雲上的魔法學院 — soft 3D fur render · Khronos PBR Neutral · 同一攝影棚/同一比例",
+    d.text((70, H - 40), "LUMI · 雲上的魔法學院 — soft 3D fur render · Khronos PBR Neutral · 同一攝影棚/同一比例",
            font=font(22), fill=(110, 92, 120))
     os.makedirs(SHEETS, exist_ok=True)
     bg.convert("RGB").save(os.path.join(SHEETS, f"{c}_sheet.png"), optimize=True)

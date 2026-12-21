@@ -428,6 +428,8 @@ class _OccurrenceCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+              const SizedBox(height: 4),
+              StatusChip(st, text: chipText),
             ]),
           ),
           CompanionFace(
@@ -441,9 +443,7 @@ class _OccurrenceCard extends StatelessWidget {
               }),
         ]),
         const SizedBox(height: 8),
-        Row(children: [
-          StatusChip(st, text: chipText),
-          const Spacer(),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           if (open) ...[
             _SmallButton(label: '稍後', icon: Icons.hourglass_top_rounded, onTap: () => onAct(o, OccStatus.snoozed)),
             const SizedBox(width: 6),

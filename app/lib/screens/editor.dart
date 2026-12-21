@@ -345,8 +345,10 @@ class _ReminderEditorState extends State<ReminderEditor> {
                       child: Row(children: [
                         Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Lumi.inkSoft),
                         const SizedBox(width: 4),
-                        const Text('更多設定：圖示、陪伴角色、通知方式、音效、描述',
-                            style: TextStyle(color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                        const Flexible(
+                          child: Text('更多設定：圖示、陪伴角色、通知方式、音效、描述',
+                              style: TextStyle(color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                        ),
                       ]),
                     ),
                   ),
@@ -448,9 +450,9 @@ class _ReminderEditorState extends State<ReminderEditor> {
     }
   }
 
-  Widget _dateRow(String label, DateTime d, VoidCallback onTap) => Row(children: [
+  Widget _dateRow(String label, DateTime d, VoidCallback onTap) =>
+      Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Text(label, style: const TextStyle(color: Lumi.inkSoft)),
-        const SizedBox(width: 12),
         ActionChip(
           avatar: const Icon(Icons.event_rounded, size: 18),
           label: Text('${d.year}/${d.month}/${d.day}（${weekdayNames[d.weekday - 1]}）'),

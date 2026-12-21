@@ -4,3 +4,4 @@ __pycache__/
 *.blend1
 # scratch / local tool state
 /tmp/
+/dist/
