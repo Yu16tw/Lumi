@@ -1,0 +1,58 @@
+{
+ "creature": "luna",
+ "mode": "walk",
+ "clips": {
+  "walk_fl": {
+   "frames": 10,
+   "step_mean": 0.0227,
+   "step_max": 0.0407,
+   "seam": 0.0407,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.218,
+   "ok": true
+  },
+  "walk_fr": {
+   "frames": 10,
+   "step_mean": 0.0233,
+   "step_max": 0.0407,
+   "seam": 0.0382,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.2179,
+   "ok": true
+  },
+  "walk_bl": {
+   "frames": 10,
+   "step_mean": 0.0194,
+   "step_max": 0.0375,
+   "seam": 0.0375,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.223,
+   "ok": true
+  },
+  "walk_br": {
+   "frames": 10,
+   "step_mean": 0.0194,
+   "step_max": 0.037,
+   "seam": 0.0337,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.2238,
+   "ok": true
+  },
+  "interact": {
+   "frames": 10,
+   "step_mean": 0.0166,
+   "step_max": 0.0193,
+   "seam": 0.0175,
+   "dark_fringe": 0.0,
+   "white_fringe": 0.0,
+   "alpha_cover": 0.2235,
+   "ok": true
+  }
+ },
+ "pass": true,
+ "min_direction_difference": 0.0299
+}
