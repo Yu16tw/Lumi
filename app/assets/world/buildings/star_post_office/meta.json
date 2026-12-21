@@ -1,0 +1,21 @@
+{
+ "anchor_px": [
+  384.0,
+  552.96
+ ],
+ "tile_w_px": 330.24,
+ "tile_h_px": 165.12,
+ "px_per_unit": 233.515,
+ "id": "star_post_office",
+ "frames": 12,
+ "fps": 12,
+ "resolution_px": 768,
+ "footprint": [
+  2,
+  2
+ ],
+ "has_emissive": true,
+ "emissive_color": "#FFD58A",
+ "samples": 192,
+ "loop": true
+}

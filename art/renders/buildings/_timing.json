@@ -118,5 +118,45 @@
   "build_s": 0.4,
   "frame_s": 47.2,
   "total_s": 566.3
+ },
+ "classroom_hall": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 83.1,
+  "total_s": 997.9
+ },
+ "spellbook_stack": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 17.8,
+  "total_s": 213.9
+ },
+ "star_post_office": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 42.5,
+  "total_s": 509.9
+ },
+ "crystal_lectern": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.2,
+  "frame_s": 19.4,
+  "total_s": 232.6
+ },
+ "scroll_archive": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 43.1,
+  "total_s": 517.2
  }
 }
