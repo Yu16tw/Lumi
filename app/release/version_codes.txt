@@ -1,0 +1,2 @@
+# Released Android versionCodes (one per line). A new release must use a
+# higher pubspec build number than every line here.

@@ -384,6 +384,17 @@ def world_and_fx():
             webp(trim(Image.open(f).convert("RGBA"), 2), os.path.join(APP, "fx", f"{n}.webp"), 128)
 
 
+def notif_icons():
+    """Large notification icons (companion faces) as Android drawables."""
+    res = os.path.join(ROOT, "app", "android", "app", "src", "main", "res", "drawable-nodpi")
+    os.makedirs(res, exist_ok=True)
+    for c in CREATURES:
+        src = path(c, "avatar.png")
+        if os.path.exists(src):
+            Image.open(src).convert("RGBA").resize((192, 192), Image.LANCZOS).save(
+                os.path.join(res, f"lumi_{c}.png"), optimize=True)
+
+
 def app_icon(c="puff"):
     """Launcher icon (legacy + adaptive foreground) from the creature close-up."""
     src = path(c, "expressions", f"{c}_expr_default.png")
@@ -450,6 +461,7 @@ def main():
     lineup()
     world_and_fx()
     app_icon()
+    notif_icons()
     sync_dart_frames()
 
 
