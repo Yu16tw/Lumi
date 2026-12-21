@@ -81,12 +81,19 @@ flutter:
     - assets/creatures/stella/
     - assets/creatures/stella/island/
     - assets/creatures/luna/
+    - assets/creatures/luna/island/
     - assets/creatures/mushie/
+    - assets/creatures/mushie/island/
     - assets/creatures/fluff/
+    - assets/creatures/fluff/island/
     - assets/creatures/misty/
+    - assets/creatures/misty/island/
     - assets/world/buildings/cream_cloud_house/
     - assets/world/buildings/magic_greenhouse/
+    - assets/world/buildings/mint_puff_house/
+    - assets/world/buildings/moonbeam_loft/
     - assets/world/buildings/starry_fountain/
+    - assets/world/buildings/strawberry_cloud_cottage/
     # LUMI-ASSETS-END
 
   # To add assets to your application, add an assets section, like this:

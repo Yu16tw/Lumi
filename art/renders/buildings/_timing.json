@@ -22,5 +22,21 @@
   "build_s": 1.9,
   "frame_s": 162.4,
   "total_s": 2089.2
+ },
+ "strawberry_cloud_cottage": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 44.5,
+  "total_s": 534.9
+ },
+ "mint_puff_house": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 43.0,
+  "total_s": 515.9
  }
 }
