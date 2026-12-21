@@ -146,7 +146,18 @@ class IslandGame extends FlameGame {
     this.toast,
     this.loadMeta,
     TextureCache<ui.Image>? textures,
-  }) : textures = textures ?? imageTextureCache();
+  }) : textures = textures ?? imageTextureCache() {
+    // Everything the Flutter overlay reads is ready before the first frame;
+    // onLoad only adds the async parts (shaders, sprite metadata).
+    grid = IslandGrid(catalog: catalog, unlocked: snapshot.unlocked, placements: snapshot.placements);
+    zoom = snapshot.zoom.clamp(kMinZoom, kMaxZoom);
+    cam = gridToWorld(snapshot.camX, snapshot.camY);
+    companionId = snapshot.companion;
+    for (final c in creatures) {
+      final st = snapshot.creatures[c.id];
+      actors.add(CreatureActor(c, (st?.x ?? 24) + 0.5, (st?.y ?? 24) + 0.5));
+    }
+  }
 
   final BuildingCatalog catalog;
   IslandSnapshot snapshot;
@@ -192,17 +203,10 @@ class IslandGame extends FlameGame {
 
   @override
   Future<void> onLoad() async {
-    grid = IslandGrid(catalog: catalog, unlocked: snapshot.unlocked, placements: snapshot.placements);
-    zoom = snapshot.zoom.clamp(kMinZoom, kMaxZoom);
-    cam = gridToWorld(snapshot.camX, snapshot.camY);
-    companionId = snapshot.companion;
-    shaders = await Shaders.load();
-    for (final c in creatures) {
-      final st = snapshot.creatures[c.id];
-      final a = CreatureActor(c, (st?.x ?? 24) + 0.5, (st?.y ?? 24) + 0.5);
-      actors.add(a);
+    for (final a in actors) {
       unawaited(_loadCreatureMeta(a));
     }
+    shaders = await Shaders.load();
   }
 
   Future<String?> _text(String asset) async {

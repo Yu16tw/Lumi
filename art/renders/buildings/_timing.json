@@ -1,0 +1,26 @@
+{
+ "cream_cloud_house": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 47.6,
+  "total_s": 618.3
+ },
+ "starry_fountain": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.4,
+  "frame_s": 39.3,
+  "total_s": 660.9
+ },
+ "magic_greenhouse": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 1.9,
+  "frame_s": 162.4,
+  "total_s": 2089.2
+ }
+}

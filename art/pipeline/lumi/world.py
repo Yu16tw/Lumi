@@ -238,17 +238,28 @@ def puffy_star(name, r, mat, points=5, inner=0.5, depth=0.32):
     return ob
 
 
-def crescent(name, r, mat, thick=0.25):
+def crescent(name, r, mat, thick=0.25, d=0.45, r2=1.0):
+    """A slim crescent moon in the XZ plane (outer circle r, cut by a circle of
+    r2*r offset by d*r), about 0.45 r thick at the middle, tips toward +x.
+
+    Built as a quad strip between the two arcs: a single concave n-gon would
+    be subdivided as a fan from its centroid, which lies in the bite, and the
+    bite fills back in (the moon then reads as a disc with a wedge cut out)."""
     bm = bmesh.new()
-    d, r2 = 0.42 * r, 0.78 * r
+    d, r2 = d * r, r2 * r
     x = (r * r - r2 * r2 + d * d) / (2 * d)
     y = math.sqrt(r * r - x * x)
     ao, ai = math.atan2(y, x), math.atan2(y, x - d)
-    pts = [(r * math.cos(a), r * math.sin(a)) for a in np.linspace(ao, TAU - ao, 30)]
-    pts += [(d + r2 * math.cos(a), r2 * math.sin(a)) for a in np.linspace(TAU - ai, ai, 24)[1:-1]]
-    vs = [bm.verts.new((x, 0, y)) for x, y in pts]
-    f = bm.faces.new(vs)
-    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    n = 30
+    outer = [(r * math.cos(a), r * math.sin(a)) for a in np.linspace(ao, TAU - ao, n)]
+    inner = [(d + r2 * math.cos(a), r2 * math.sin(a)) for a in np.linspace(ai, TAU - ai, n)]
+    vo = [bm.verts.new((px, 0, pz)) for px, pz in outer]
+    vi = [vo[0]] + [bm.verts.new((px, 0, pz)) for px, pz in inner[1:-1]] + [vo[-1]]
+    faces = [bm.faces.new((vo[0], vo[1], vi[1]))]
+    for i in range(1, n - 2):
+        faces.append(bm.faces.new((vo[i], vo[i + 1], vi[i + 1], vi[i])))
+    faces.append(bm.faces.new((vo[n - 2], vo[n - 1], vi[n - 2])))
+    ext = bmesh.ops.extrude_face_region(bm, geom=faces)
     for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
         v.co.y += thick * r
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])

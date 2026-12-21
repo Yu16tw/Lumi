@@ -418,3 +418,10 @@ def glass_greenhouse(spec, bd, rng):
                                       ((x + 0.12, -D / 2 - 0.13, z0 + 0.13), 0.07)],
                       K.velvet("BBush", "#93C863"), res=0.016, smooth=3)
         K.scatter(bush, "flowers", density=120, seed=80 + i, min_nz=0.0, noise_lo=0.3, scale=(0.6, 0.85))
+
+
+# more builders live in their own modules (they register on import)
+from . import bt_house  # noqa: E402,F401
+from . import bt_props_a  # noqa: E402,F401
+from . import bt_props_b  # noqa: E402,F401
+from . import bt_props_c  # noqa: E402,F401
