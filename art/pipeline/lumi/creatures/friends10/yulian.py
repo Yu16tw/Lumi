@@ -333,6 +333,7 @@ def build(pose="idle", expr=None, seed=911, hair_scale=1.0, props=True):
                                    comb=lambda p, n, s=s: np.c_[np.full(len(p), s * 0.5), p[:, 0] * 0 - 0.1, np.ones(len(p))], seed=rg.seed()), f"YulEarIn{s}", rg.fur)
         M_ = Matrix.Translation(rg.H + Vector((s * 0.360, 0.02, 0.255))) @ Euler((math.radians(-5), math.radians(s * 27), math.radians(-s * 16))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef + [tf], "head", "y", s * 8.0, to=M_)
+        rg.relief("earL" if s < 0 else "earR", f"Ear{s}", tf, lift=0.004, bulge=0.03)
 
     # ---------------------------------------------------------------- moons and jewel band
     SF = rg.surf(head)

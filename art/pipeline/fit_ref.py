@@ -361,6 +361,9 @@ def solve(c, contour=True):
     extra = dict(know=cv2.imencode(".png", know)[1], **(dict(eyes=ey) if sp.get("eyes") else {}), pic=pack(pic), bare=cv2.imencode(".png", polys(bare, im.shape))[1])
     for key, sh in sp.get("relief", {}).items():
         al, x0, y0 = segment(im, sh if isinstance(sh, dict) else dict(shape=sh))
+        if isinstance(sh, dict) and sh.get("inset"):                      # hand-drawn outlines that caught a little background
+            n = max(1, round(sh["inset"] * sp.get("f", 1)))
+            al = cv2.GaussianBlur(cv2.erode(al, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))), (0, 0), 0.8 * sp.get("f", 1))
         if not (isinstance(sh, dict) and sh.get("own")):
           al = (al.astype(np.float32) * np.clip(a[y0:y0 + al.shape[0], x0:x0 + al.shape[1]] / 235.0, 0, 1)).astype(np.uint8)
         if isinstance(sh, dict) and sh.get("own"):                       # not part of the cut-out: colours come from inside its own outline only
