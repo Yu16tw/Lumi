@@ -399,6 +399,73 @@ void managementScreens() {
     await w.close(tester);
   });
 
+  testWidgets('large text (130 %) still fits on every new screen', (tester) async {
+    phone(tester);
+    final w = World();
+    await w.open(tester, xp: xpForLevel(12));
+    await tester.runAsync(() async {
+      final db = Services.store.db;
+      await db.insert('academy_orders', {
+        'kind': 'urgent', 'customer': 'chichiro', 'starlight': 12345, 'xp': 999, 'created_at': 1, //
+        'wants_json': '{"starmap_cookie":2,"aurora_jelly":2,"mist_perfume":3}',
+      });
+      await db.execute("INSERT OR REPLACE INTO progress(key, value) VALUES('starlight_island', 1234567)");
+      for (final k in ['dew', 'cloud', 'shard']) {
+        await db.execute('INSERT OR REPLACE INTO resources(key, amount) VALUES(?, 98765)', [k]);
+      }
+      for (final r in recipes.take(5)) {
+        await db.execute('INSERT OR REPLACE INTO goods(recipe_id, amount) VALUES(?, 1234)', [r.id]);
+      }
+      await db.insert('letters', {'kind': 'urgent', 'bundle_json': '{}', 'arrived_at': 2});
+      await w.life.act((r) => r.craft('cloud_candy'));
+      await w.life.refresh();
+      await StoryBook.load();
+    });
+    Widget big(Widget home) => MaterialApp(
+      key: UniqueKey(),
+      builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.3)), child: child!),
+      home: home,
+    );
+    Future<void> scrollThrough(String key) async {
+      final f = find.byKey(Key(key));
+      if (!shows(f)) return;
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(f, const Offset(0, -500), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    await tester.pumpWidget(big(IslandScreen(catalogJson: catalogJson)));
+    await until(tester, () => shows(find.byKey(const Key('harvest-all'))), 'the island opens');
+    final screen = tester.state(find.byType(IslandScreen)) as dynamic;
+    for (final id in [w.house, w.garden, w.lamp]) {
+      // ignore: avoid_dynamic_calls
+      screen.openBuilding(id);
+      await settle(tester, 1);
+      expect(find.byKey(const Key('building-drawer')), findsOneWidget);
+    }
+    await tester.pumpWidget(big(WorkshopScreen(life: w.life)));
+    await settle(tester);
+    await scrollThrough('workshop-list');
+    await tester.pumpWidget(big(WorkshopScreen(life: w.life, tab: 1)));
+    await settle(tester);
+    await scrollThrough('order-list');
+    await tester.pumpWidget(big(MailboxScreen(life: w.life, lore: lore)));
+    await settle(tester);
+    for (final tab in ['小禮', '收藏']) {
+      await tester.tap(find.textContaining(tab).first);
+      await settle(tester, 1);
+    }
+    await scrollThrough('letter-collection');
+    await tester.pumpWidget(big(const CodexScreen(tab: 1)));
+    await settle(tester);
+    await scrollThrough('friend-list');
+    await tester.pumpWidget(big(const FriendStoryScreen(id: 'chichiro')));
+    await settle(tester);
+    await scrollThrough('friend-story');
+    await w.close(tester);
+  });
+
   test('every cue has a sound in the manifest, and a missing file stays silent', () async {
     final manifest = File('assets/data/audio_manifest.json').readAsStringSync();
     for (final c in Cue.values) {

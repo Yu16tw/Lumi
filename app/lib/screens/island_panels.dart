@@ -79,15 +79,21 @@ class LevelCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 5, 12, 7),
           decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(18)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Text('學院 Lv.${life.level}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Lumi.ink)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text('$zones/16 區',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 11, color: Lumi.inkSoft, fontWeight: FontWeight.w700)),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Flexible(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('學院 Lv.${life.level}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Lumi.ink)),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                flex: 2,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('$zones/16 區', style: const TextStyle(fontSize: 11, color: Lumi.inkSoft, fontWeight: FontWeight.w700)),
+                ),
               ),
             ]),
             const SizedBox(height: 4),
