@@ -15,6 +15,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'audio_service.dart';
 import 'backup.dart';
 import 'db.dart';
+import 'home_widget.dart';
 import 'economy/notices.dart';
 import 'models.dart';
 import 'prefs.dart';
@@ -151,7 +152,12 @@ class Boot {
 
 /// App-wide services, created once in [bootstrap].
 class Services {
-  static late AppStore store;
+  static AppStore? _store;
+  static AppStore get store => _store!;
+  static set store(AppStore s) => _store = s;
+
+  /// False until the data has been opened.
+  static bool get ready => _store != null;
   static late AndroidNotifBackend notif;
   static late String backupDir;
   static String timeZone = 'UTC';
@@ -210,6 +216,7 @@ Future<Boot> bootstrap() async {
   } catch (e) {
     debugPrint('notification setup failed: $e');
   }
+  HomeWidget.follow(store);
   final audio = AudioService(prefs, PlayersBackend());
   Services.audio = audio;
   unawaited(audio.init());

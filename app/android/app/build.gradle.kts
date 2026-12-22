@@ -64,12 +64,14 @@ android {
 gradle.taskGraph.whenReady {
     if (!hasReleaseKey && allTasks.any { it.name.contains("Release") && it.project == project }) {
         throw GradleException(
-            "LUMI release builds need android/key.properties + the release keystore (see docs/RELEASE.md)."
+            "LUMI release builds need android/key.properties + the release keystore (see docs/RELEASE_CHECKLIST.md)."
         )
     }
 }
 
 dependencies {
+    // FileProvider: hands a postcard to the app chosen in the share sheet.
+    implementation("androidx.core:core:1.13.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 

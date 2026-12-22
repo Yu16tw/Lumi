@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/home_widget.dart';
 import 'core/services.dart';
 import 'data.dart';
 import 'screens/home.dart';
+import 'screens/notes.dart';
 import 'screens/notice.dart';
 import 'screens/settings.dart';
+import 'widgets/comfort.dart';
 import 'widgets/ui.dart';
 
 final navKey = GlobalKey<NavigatorState>();
@@ -51,7 +54,10 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
     final b = await bootstrap();
     if (!mounted) return;
     setState(() => _boot = b);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onTap());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onTap();
+      if (b.store != null) HomeWidget.onOpen(_fromWidget);
+    });
   }
 
   @override
@@ -73,6 +79,16 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
     nav.push(fadeRoute(StarryNoticeScreen(focus: t.target, action: res == 'open' ? null : res)));
   }
 
+  /// A button of the home screen widget.
+  void _fromWidget(String target) {
+    final nav = navKey.currentState;
+    if (nav == null || _boot?.store == null) return;
+    final page = switch (target) { 'notes' => const NotesScreen(), 'notice' => const StarryNoticeScreen(), _ => null };
+    if (page == null) return; // "home": the app is open, that is all
+    nav.popUntil((r) => r.isFirst);
+    nav.push(fadeRoute(page));
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = _boot;
@@ -80,6 +96,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
       title: 'LUMI 雲上的魔法學院',
       navigatorKey: navKey,
       debugShowCheckedModeBanner: false,
+      builder: (_, child) => Comfort(store: b?.store, child: child!),
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: Lumi.deepLavender, surface: Lumi.cream),
