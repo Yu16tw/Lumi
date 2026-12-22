@@ -425,6 +425,9 @@ def main():
         run(builder("interact", mode="round"), move_parts("interact"), RM.CAM_YAW)
     if log:
         print(f"[{name}] {len(log)} renders, mean {np.mean(log):.1f}s", flush=True)
+    if friend and not a.quick and not only and log:           # the model of a finished friend is kept as well
+        import subprocess
+        subprocess.run([sys.executable, os.path.join(HERE, "save_blends.py")], check=False)
     print(f"[{name}] DONE", flush=True)
 
 
