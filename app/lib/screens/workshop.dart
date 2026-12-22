@@ -16,6 +16,7 @@ import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'island_panels.dart' show ResourceBar;
+import '../widgets/study.dart';
 
 /// Picture of a workshop item (rendered with the same light as the buildings).
 class RecipeIcon extends StatelessWidget {
@@ -30,7 +31,7 @@ class RecipeIcon extends StatelessWidget {
         decoration: BoxDecoration(
           color: faded ? const Color(0xFFF1EDF6) : const Color(0xFFFFF7EA),
           borderRadius: BorderRadius.circular(size * 0.30),
-          border: Border.all(color: Colors.white, width: 2),
+          border: Border.all(color: Wood.line, width: 2),
         ),
         child: Opacity(
           opacity: faded ? 0.38 : 1,
@@ -185,7 +186,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
             FilledButton(
               key: const Key('finish-jobs'),
               style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF6CC3A0),
+                  backgroundColor: const Color(0xFF6F8F6A),
                   disabledBackgroundColor: const Color(0xFFDDE7E2),
                   minimumSize: const Size(0, 34),
                   padding: const EdgeInsets.symmetric(horizontal: 14)),
@@ -223,9 +224,9 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
   Widget _emptySlot() => Container(
         height: 84,
         decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE3DAEE), width: 1.5)),
+            color: Wood.paper.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: const Color(0xFFD9C49C), width: 1.5)),
         child: const Center(child: Text('空著', style: TextStyle(color: Lumi.inkSoft, fontSize: 12))),
       );
 
@@ -237,7 +238,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
           color: done ? const Color(0xFFE9F7F0) : Lumi.cream,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: done ? const Color(0xFF9ED9BF) : Colors.white, width: 1.5)),
       child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         RecipeIcon(j.recipe, size: 34),
@@ -246,7 +247,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
           child: Text(done ? '做好了' : '再 ${waitText(j.readyAt - life.now)}',
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: done ? const Color(0xFF3F9A78) : Lumi.inkSoft)),
         ),
-        SoftBar(t, height: 5, color: done ? const Color(0xFF6CC3A0) : const Color(0xFFE8A070)),
+        SoftBar(t, height: 5, color: done ? const Color(0xFF6F8F6A) : const Color(0xFFB27650)),
       ]),
     );
   }
@@ -336,7 +337,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
         key: const Key('petal-trade'),
         margin: const EdgeInsets.only(top: 4),
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-        decoration: BoxDecoration(color: const Color(0xFFE9EFFD), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: const Color(0xFFF1E3C6), borderRadius: BorderRadius.circular(6)),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -368,7 +369,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
       key: Key('recipe-${r.id}'),
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: open ? 0.88 : 0.55), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: Wood.paper.withValues(alpha: open ? 0.88 : 0.55), borderRadius: BorderRadius.circular(6)),
       child: Row(children: [
         RecipeIcon(r.id, faded: !open),
         const SizedBox(width: 10),
@@ -417,7 +418,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
           FilledButton(
             key: Key('craft-${r.id}'),
             style: FilledButton.styleFrom(
-                backgroundColor: n > 0 && life.snap.jobs.length < life.slots ? const Color(0xFFE8A070) : const Color(0xFFDCCFC6),
+                backgroundColor: n > 0 && life.snap.jobs.length < life.slots ? const Color(0xFFB27650) : const Color(0xFFDCCFC6),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 minimumSize: const Size(0, 40)),
             onPressed: () => _craft(r),
@@ -507,7 +508,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
       decoration: BoxDecoration(
-          color: ok ? const Color(0xFFE9F7F0) : Colors.white.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(16)),
+          color: ok ? const Color(0xFFE9F7F0) : Wood.paper.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(6)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         RecipeIcon(id, size: 28),
         const SizedBox(width: 5),

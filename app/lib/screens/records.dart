@@ -6,6 +6,7 @@ import '../core/store.dart';
 import '../data.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
+import '../widgets/study.dart';
 
 /// 紀錄: today / this week / this month, completion rates and a searchable
 /// history. Unanswered past items are shown as "未確認", never as done.
@@ -136,8 +137,8 @@ class _RecordsViewState extends State<RecordsView> {
             hintText: '搜尋委託名稱或藥名',
             prefixIcon: const Icon(Icons.search_rounded),
             filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.85),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+            fillColor: Wood.paper.withValues(alpha: 0.85),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
             contentPadding: const EdgeInsets.symmetric(vertical: 10),
           ),
           onChanged: (v) => setState(() => _query = v.trim()),
@@ -187,7 +188,7 @@ class _RecordsViewState extends State<RecordsView> {
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: Wood.paper.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(6)),
       child: Row(children: [
         Text(hm(o.at.hour * 60 + o.at.minute), style: const TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(width: 10),

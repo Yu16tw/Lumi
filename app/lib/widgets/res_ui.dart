@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/economy/live.dart';
 import '../core/economy/rules.dart';
 import '../data.dart';
+import 'study.dart';
 
 const resColors = <Res, Color>{
   Res.starlight: Color(0xFFF2C14E),
@@ -202,7 +203,7 @@ class StationTile extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
       decoration: BoxDecoration(
         color: Color.lerp(friendColors[f.id], Colors.white, on ? 0.72 : 0.88),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: on ? friendColors[f.id]! : Colors.white, width: 1.5),
       ),
       child: Row(children: [
@@ -252,7 +253,7 @@ Future<void> showLevelUp(BuildContext context, IslandLife life) async {
     builder: (ctx) => AlertDialog(
       key: const Key('level-up'),
       backgroundColor: Lumi.cream,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
       title: Text('學院升到 Lv.$l 了！',
           textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
       content: Column(mainAxisSize: MainAxisSize.min, children: [

@@ -39,6 +39,7 @@ import 'minigame_stargaze.dart';
 import 'notes.dart';
 import 'notice.dart';
 import 'workshop.dart';
+import '../widgets/study.dart';
 
 const kCatalogAsset = 'assets/world/buildings_catalog.json';
 
@@ -419,12 +420,12 @@ class _IslandScreenState extends State<IslandScreen> {
       context: context,
       backgroundColor: Lumi.cream,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+      shape: const StudyBorder(cut: 14),
       builder: (c) => MoreSheet(entries: [
-        MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF9C84D6), () => unawaited(_play(Minigame.stargaze))),
+        MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF8A6242), () => unawaited(_play(Minigame.stargaze))),
         MoreEntry('play-greenhouse', '晨露澆水', '約一分鐘・星露與花瓣', Icons.local_florist_rounded, const Color(0xFF6CB394), () => unawaited(_play(Minigame.greenhouse))),
-        MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF7FA8DE), () => unawaited(_openBlueprints())),
-        MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFE59BBE), _openCamera),
+        MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF6F869C), () => unawaited(_openBlueprints())),
+        MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFB0705F), _openCamera),
         MoreEntry('open-achievements', '成就牆', '一起走過的里程碑', Icons.emoji_events_rounded, const Color(0xFFE0A33E),
             () => unawaited(Navigator.of(context).push(fadeRoute(const AchievementScreen())))),
       ]),
@@ -527,7 +528,7 @@ class _IslandScreenState extends State<IslandScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Lumi.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
         title: const Text('星光還不夠喔', style: TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           const CompanionFace(creature: 'chichiro', expression: 'curious', size: 64),
@@ -542,7 +543,7 @@ class _IslandScreenState extends State<IslandScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('好的')),
           FilledButton(
             key: const Key('go-notice'),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE59BBE)),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB0705F)),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('去星光委託所'),
           ),
@@ -567,7 +568,7 @@ class _IslandScreenState extends State<IslandScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Lumi.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
         title: Text(zoneNames[zone] ?? zone, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(corner ? '秘境・雲海深處' : '新的土地・12 × 12 格',
@@ -1011,30 +1012,30 @@ class _IslandScreenState extends State<IslandScreen> {
               label: l.level < kHarvestCircleLevel ? 'Lv.$kHarvestCircleLevel' : '收成陣',
               locked: l.level < kHarvestCircleLevel,
               badge: l.ready.length,
-              color: const Color(0xFF6CC3A0),
+              color: const Color(0xFF6F8F6A),
               onTap: _harvestAll),
           IslandButton(
               key: const Key('open-workshop'),
               icon: Icons.science_rounded,
               label: '工坊',
               badge: l.finishedJobs,
-              color: const Color(0xFFE8A070),
+              color: const Color(0xFFB27650),
               onTap: _openWorkshop),
           IslandButton(
               key: const Key('open-orders'),
               icon: Icons.assignment_rounded,
               label: '訂單',
               badge: l.deliverable,
-              color: const Color(0xFF7FA8DE),
+              color: const Color(0xFF6F869C),
               onTap: () => _openWorkshop(tab: 1)),
           IslandButton(
               key: const Key('open-mailbox'),
               icon: Icons.markunread_mailbox_rounded,
               label: '信箱',
               badge: l.snap.newLetters + l.snap.gifts.length,
-              color: const Color(0xFFE59BBE),
+              color: const Color(0xFFB0705F),
               onTap: _openMailbox),
-          IslandButton(key: const Key('open-more'), icon: Icons.apps_rounded, label: '更多', color: const Color(0xFF8E7BB5), onTap: _more),
+          IslandButton(key: const Key('open-more'), icon: Icons.apps_rounded, label: '更多', color: const Color(0xFF7C6250), onTap: _more),
         ]),
       ),
     );
@@ -1081,10 +1082,10 @@ class _IslandScreenState extends State<IslandScreen> {
           const SizedBox(width: 6),
           Material(
             color: _build ? Lumi.deepLavender : Colors.white.withValues(alpha: 0.85),
-            shape: const CircleBorder(),
+            shape: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
             child: InkWell(
               key: const Key('build-toggle'),
-              customBorder: const CircleBorder(),
+              customBorder: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
               onTap: () => _setBuild(!_build),
               child: Padding(
                 padding: const EdgeInsets.all(10),
@@ -1107,8 +1108,8 @@ class _IslandScreenState extends State<IslandScreen> {
         key: key,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.88),
-          borderRadius: BorderRadius.circular(20),
+          color: Wood.paper.withValues(alpha: 0.88),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: color, width: 2),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1137,8 +1138,8 @@ class _IslandScreenState extends State<IslandScreen> {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (_offerSquare) ...[
           Material(
-            color: Colors.white.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(24),
+            color: Wood.paper.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(6),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Flexible(
                 child: TextButton.icon(
@@ -1168,7 +1169,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   Widget _panel({required Widget child}) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: SoftCard(padding: const EdgeInsets.fromLTRB(14, 12, 14, 12), color: Colors.white.withValues(alpha: 0.9), child: child),
+        child: SoftCard(padding: const EdgeInsets.fromLTRB(14, 12, 14, 12), color: Wood.paper.withValues(alpha: 0.9), child: child),
       );
 
   Widget _creaturePanel(IslandGame game, CreatureActor a) {
@@ -1218,7 +1219,7 @@ class _IslandScreenState extends State<IslandScreen> {
         label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, color: Lumi.ink)),
         backgroundColor: Lumi.cream,
         side: const BorderSide(color: Lumi.lavender, width: 1.5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
         onPressed: () => onTap(),
       );
 
@@ -1439,7 +1440,7 @@ class _IslandScreenState extends State<IslandScreen> {
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: Lumi.cream,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: Lumi.lavender, width: 1.5),
         ),
         child: Column(children: [

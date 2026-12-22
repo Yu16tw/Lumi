@@ -15,7 +15,6 @@ import 'package:lumi/screens/home.dart';
 import 'package:lumi/widgets/book_button.dart';
 
 import 'management_screens.dart';
-import 'support.dart';
 
 StoryBook book() => StoryBook(Lore.parse(File('assets/data/friends_lore_v2.json').readAsStringSync()),
     BuildingCatalog.parse(File('assets/world/buildings_catalog.json').readAsStringSync()));

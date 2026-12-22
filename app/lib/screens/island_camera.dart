@@ -9,6 +9,7 @@ import '../core/postcard.dart';
 import '../data.dart';
 import '../island/island_game.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/study.dart';
 
 const _filters = <(DayPhase, String, IconData)>[
   (DayPhase.dawn, '晨曦', Icons.wb_twilight_rounded),
@@ -101,11 +102,11 @@ class IslandCameraState extends State<IslandCamera> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                   child: Material(
-                    color: Colors.white.withValues(alpha: 0.88),
-                    shape: const CircleBorder(),
+                    color: Wood.paper.withValues(alpha: 0.88),
+                    shape: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
                     child: InkWell(
                       key: const Key('camera-close'),
-                      customBorder: const CircleBorder(),
+                      customBorder: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
                       onTap: widget.onClose,
                       child: const Tooltip(message: '收起相機', child: Padding(padding: EdgeInsets.all(10), child: Icon(Icons.close_rounded, color: Lumi.inkSoft))),
                     ),
@@ -122,7 +123,7 @@ class IslandCameraState extends State<IslandCamera> {
         margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         constraints: BoxConstraints(maxHeight: height.clamp(170, 420)),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(26)),
+        decoration: BoxDecoration(color: Wood.paper.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(6)),
         child: Row(children: [
           Expanded(
             child: SingleChildScrollView(
@@ -176,8 +177,8 @@ class IslandCameraState extends State<IslandCamera> {
               child: Container(
                 width: 66,
                 height: 66,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: const Color(0xFFE59BBE), width: 5)),
-                child: _busy ? const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(strokeWidth: 3)) : const Icon(Icons.photo_camera_rounded, color: Color(0xFFE59BBE), size: 28),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: const Color(0xFFB0705F), width: 5)),
+                child: _busy ? const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(strokeWidth: 3)) : const Icon(Icons.photo_camera_rounded, color: Color(0xFFB0705F), size: 28),
               ),
             ),
           ),
@@ -189,7 +190,7 @@ class IslandCameraState extends State<IslandCamera> {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(color: on ? Lumi.lavender : const Color(0xFFF6F1FA), borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: on ? Lumi.lavender : const Color(0xFFF6ECD6), borderRadius: BorderRadius.circular(6)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 15, color: on ? Lumi.ink : Lumi.inkSoft),
             const SizedBox(width: 4),
@@ -279,7 +280,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
           OutlinedButton(key: const Key('photo-share'), onPressed: _busy ? null : () => _run(widget.share, '交給你選的 App 了'), child: const Text('分享')),
           FilledButton(
             key: const Key('photo-save'),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE59BBE)),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB0705F)),
             onPressed: _busy ? null : () => _run(widget.save, '存進相簿的 LUMI 資料夾了'),
             child: const Text('存到相簿'),
           ),

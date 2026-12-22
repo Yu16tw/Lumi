@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/economy/rules.dart';
 import '../data.dart';
 import 'res_ui.dart';
+import 'study.dart';
 
 /// One step of the island guide. It lies where the hint usually is, blocks
 /// nothing, and can be left at any time.
@@ -36,12 +37,7 @@ class TourCard extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
-      decoration: BoxDecoration(
-        color: Lumi.cream.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFF2D9A0), width: 2),
-        boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 6))],
-      ),
+      decoration: studyPaper(edge: Wood.walnut),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -12,6 +12,7 @@ import 'screens/notes.dart';
 import 'screens/notice.dart';
 import 'screens/settings.dart';
 import 'widgets/comfort.dart';
+import 'widgets/study.dart';
 import 'widgets/ui.dart';
 
 final navKey = GlobalKey<NavigatorState>();
@@ -108,12 +109,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
       navigatorKey: navKey,
       debugShowCheckedModeBanner: false,
       builder: (_, child) => Listener(onPointerDown: _firstTouch, child: Comfort(store: b?.store, child: child!)),
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: Lumi.deepLavender, surface: Lumi.cream),
-        scaffoldBackgroundColor: Lumi.cream,
-        textTheme: ThemeData.light().textTheme.apply(bodyColor: Lumi.ink, displayColor: Lumi.ink),
-      ),
+      theme: studyTheme(),
       home: b == null
           ? const Scaffold(body: SkyBackdrop(tint: Lumi.lavender, child: Center(child: LumiTitle())))
           : b.store == null

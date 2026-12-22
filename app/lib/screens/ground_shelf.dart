@@ -4,6 +4,7 @@ import '../core/ground.dart';
 import '../core/themes.dart';
 import '../data.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/study.dart';
 
 /// The brushes of the ground editor: seven grounds, up and down one step.
 class TerrainShelf extends StatelessWidget {
@@ -144,7 +145,7 @@ class SeriesBadge extends StatelessWidget {
         excludeSemantics: true,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-          decoration: BoxDecoration(color: series.color, borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 1.2)),
+          decoration: BoxDecoration(color: series.color, borderRadius: BorderRadius.circular(9), border: Border.all(color: Wood.line, width: 1.2)),
           child: Text(series.badge, textScaler: TextScaler.noScaling, style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800, height: 1.2)),
         ),
       );
@@ -170,7 +171,7 @@ class _BrushCard extends StatelessWidget {
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 color: selected ? Lumi.lavender.withValues(alpha: 0.55) : Lumi.cream,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: selected ? Lumi.deepLavender : Lumi.lavender, width: selected ? 2.4 : 1.5),
               ),
               child: Column(children: [
@@ -179,7 +180,7 @@ class _BrushCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: Stack(fit: StackFit.expand, children: [
                       picture,
-                      if (dim) ColoredBox(color: Colors.white.withValues(alpha: 0.45)),
+                      if (dim) ColoredBox(color: Wood.paper.withValues(alpha: 0.45)),
                       if (dim) const Center(child: Icon(Icons.lock_rounded, color: Lumi.inkSoft, size: 20)),
                     ]),
                   ),

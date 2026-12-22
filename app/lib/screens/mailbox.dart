@@ -15,6 +15,7 @@ import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'island_panels.dart' show GiftCard;
+import '../widgets/study.dart';
 
 /// 漂浮信箱: short letters of the friends, parcels, special orders and the
 /// little presents. Opened story letters stay in the collection.
@@ -233,9 +234,9 @@ class _MailboxScreenState extends State<MailboxScreen> {
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: l == null ? 0.45 : 0.9),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white, width: 2),
+              color: Wood.paper.withValues(alpha: l == null ? 0.45 : 0.9),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: Wood.line, width: 2),
             ),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               if (l == null)
@@ -275,10 +276,10 @@ class _LetterDialog extends StatelessWidget {
     return AlertDialog(
       key: const Key('letter-dialog'),
       backgroundColor: Lumi.cream,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
       scrollable: true,
       title: Column(children: [
-        if (t != null) FriendFace(t.from, size: 64) else Icon(item.kind == MailKind.parcel ? Icons.card_giftcard_rounded : Icons.local_shipping_rounded, size: 48, color: const Color(0xFFE59BBE)),
+        if (t != null) FriendFace(t.from, size: 64) else Icon(item.kind == MailKind.parcel ? Icons.card_giftcard_rounded : Icons.local_shipping_rounded, size: 48, color: const Color(0xFFB0705F)),
         const SizedBox(height: 8),
         Text(t?.title ?? (item.kind == MailKind.parcel ? '驚喜包裹' : '特別急件訂單'),
             textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19, color: Lumi.ink)),
@@ -289,7 +290,7 @@ class _LetterDialog extends StatelessWidget {
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: Wood.paper, borderRadius: BorderRadius.circular(6)),
             child: BundleRow(got, size: 15),
           ),
         ],
@@ -306,7 +307,7 @@ class _LetterDialog extends StatelessWidget {
           ),
         FilledButton(
           key: const Key('letter-close'),
-          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE59BBE)),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB0705F)),
           onPressed: () => Navigator.pop(context),
           child: Text(got.isEmpty ? '收好' : '收下'),
         ),

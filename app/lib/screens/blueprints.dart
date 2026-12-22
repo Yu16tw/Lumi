@@ -19,7 +19,7 @@ const _categoryColors = <String, Color>{
   'water': Color(0xFF7FC4E8),
   'lighting': Color(0xFFF2C14E),
   'paths': Color(0xFFD9C7A8),
-  'academy': Color(0xFF9C84D6),
+  'academy': Color(0xFF8A6242),
   'observatory': Color(0xFF7388D0),
   'creature_theme': Color(0xFFEE93B4),
   'whimsical': Color(0xFFB79BE6),
@@ -53,7 +53,7 @@ class _PlanPainter extends CustomPainter {
       for (var zx = 0; zx < kZonesPerSide; zx++) {
         if (!isLand(zx, zy)) continue;
         canvas.drawPath(tile(zx * kZoneCells, zy * kZoneCells, kZoneCells, kZoneCells),
-            Paint()..color = unlocked.contains(zoneId(zx, zy)) ? const Color(0xFFD5EBCD) : const Color(0xFFE9E4F3));
+            Paint()..color = unlocked.contains(zoneId(zx, zy)) ? const Color(0xFFD5EBCD) : const Color(0xFFEDE3CF));
       }
     }
     if (ground != null) paintGroundMap(canvas, ground!, size);

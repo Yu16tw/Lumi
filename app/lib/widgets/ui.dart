@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data.dart';
+import 'study.dart';
 
 /// Height of [lines] lines of text at the font size the phone is set to.
 double textRoom(BuildContext context, double fontSize, [int lines = 1]) => MediaQuery.textScalerOf(context).scale(fontSize) * 1.5 * lines;
@@ -47,7 +48,7 @@ class LumiTitle extends StatelessWidget {
           shaderCallback: (r) => const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFB79CEE), Color(0xFFF2A9C8)],
+            colors: [Color(0xFFA9794F), Color(0xFF6B4A36)],
           ).createShader(r),
           child: Text('LUMI', style: base.copyWith(color: Colors.white)),
         ),
@@ -57,7 +58,7 @@ class LumiTitle extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         decoration: BoxDecoration(
           color: Lumi.cream.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(6),
           boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3))],
         ),
         child: const Text('雲上的魔法學院',
@@ -75,12 +76,8 @@ class HintBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 30),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 12, offset: Offset(0, 4))],
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+      decoration: studyPaper(color: Wood.paper.withValues(alpha: 0.94)),
       child: Text(text,
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 13.5, color: Lumi.inkSoft, fontWeight: FontWeight.w600, height: 1.35)),
@@ -88,7 +85,7 @@ class HintBubble extends StatelessWidget {
   }
 }
 
-/// Soft, pillowy button (no flat icons on their own: always label + shape).
+/// A small wooden plate (no flat icons on their own: always label + shape).
 class PuffyButton extends StatefulWidget {
   final String label;
   final IconData? icon;
@@ -129,25 +126,15 @@ class _PuffyButtonState extends State<PuffyButton> {
         duration: const Duration(milliseconds: 120),
         child: Container(
           height: widget.height,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            gradient: on
-                ? LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color.lerp(c, Colors.white, 0.35)!, c],
-                  )
-                : null,
-            color: on ? null : Colors.white.withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(widget.height / 2),
-            border: Border.all(color: Colors.white.withValues(alpha: on ? 0.7 : 0.9), width: 2.5),
-            boxShadow: [
-              BoxShadow(color: c.withValues(alpha: on ? 0.45 : 0.15), blurRadius: 14, offset: const Offset(0, 6)),
-            ],
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          // the colour of the button, stained like wood: parchment text stays easy to read
+          decoration: studyPaper(
+              color: on ? Color.lerp(c, Wood.walnutDeep, 0.34)! : Wood.paper,
+              edge: on ? Wood.walnutDeep : Wood.line,
+              cut: Wood.button + 2),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
             if (widget.icon != null) ...[
-              Icon(widget.icon, color: on ? Colors.white : c, size: widget.height * 0.42),
+              Icon(widget.icon, color: on ? Wood.paper : c, size: widget.height * 0.42),
               const SizedBox(width: 8),
             ],
             Flexible(
@@ -156,7 +143,7 @@ class _PuffyButtonState extends State<PuffyButton> {
                 child: Text(widget.label,
                     maxLines: 1,
                     style: TextStyle(
-                      color: on ? Colors.white : Color.lerp(c, Lumi.ink, 0.35),
+                      color: on ? Wood.paper : Color.lerp(c, Lumi.ink, 0.35),
                       fontSize: widget.height * 0.3,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.5,
@@ -177,18 +164,7 @@ class SoftCard extends StatelessWidget {
   const SoftCard({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.color});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color ?? Colors.white.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Colors.white, width: 2),
-        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 8))],
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => Container(padding: padding, decoration: studyPaper(color: color ?? Wood.paper.withValues(alpha: 0.96)), child: child);
 }
 
 class Chip2 extends StatelessWidget {
@@ -202,7 +178,7 @@ class Chip2 extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: color.withValues(alpha: 0.5), width: 1.4),
       ),
       child: Text(text,
@@ -211,7 +187,8 @@ class Chip2 extends StatelessWidget {
   }
 }
 
-/// Pastel sky gradient used behind codex/detail pages.
+/// The study behind the pages: a little of the page's own colour, warm paper
+/// and the shade of a wooden desk at the bottom.
 class SkyBackdrop extends StatelessWidget {
   final Color tint;
   final Widget child;
@@ -224,8 +201,8 @@ class SkyBackdrop extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color.lerp(tint, Colors.white, 0.35)!, Lumi.cream, Color.lerp(tint, Lumi.cream, 0.6)!],
-          stops: const [0.0, 0.55, 1.0],
+          colors: [Color.lerp(tint, Wood.paperDeep, 0.7)!, Wood.paper, Wood.paperDeep, const Color(0xFFDFC9A2)],
+          stops: const [0.0, 0.4, 0.82, 1.0],
         ),
       ),
       child: child,
@@ -253,8 +230,9 @@ class BookmarkTabs extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: Material(
                   key: keyOf?.call(i),
-                  color: i == selected ? Lumi.lavender : Colors.white.withValues(alpha: 0.7),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                  color: i == selected ? Lumi.lavender : Wood.paper,
+                  shape: const BeveledRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(7)), side: BorderSide(color: Wood.walnut, width: 0.8)),
                   child: InkWell(
                     onTap: () => onTap(i),
                     child: Padding(

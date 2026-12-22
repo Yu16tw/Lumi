@@ -5,6 +5,7 @@ import '../core/services.dart';
 import '../data.dart';
 import '../screens/handbook.dart';
 import 'ui.dart';
+import 'study.dart';
 
 /// The book at the top right: opens 《學院手冊》.
 class BookButton extends StatelessWidget {
@@ -23,7 +24,7 @@ class BookButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton.filledTonal(
         key: const Key('open-handbook'),
         tooltip: '學院手冊',
-        style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.85)),
+        style: IconButton.styleFrom(backgroundColor: Wood.paper.withValues(alpha: 0.85)),
         icon: const Icon(Icons.menu_book_rounded, color: Lumi.inkSoft),
         onPressed: () {
           onOpen?.call();

@@ -8,6 +8,7 @@ import '../widgets/res_ui.dart' show friendColors;
 import '../widgets/ui.dart';
 import 'detail.dart';
 import 'friend_story.dart';
+import '../widgets/study.dart';
 
 class CodexScreen extends StatefulWidget {
   const CodexScreen({super.key, this.tab = 0});
@@ -45,8 +46,8 @@ class _CodexScreenState extends State<CodexScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(20),
+                      color: Wood.paper.withValues(alpha: 0.8),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(_tab == 0 ? '${creatures.length} / ${creatures.length}' : '${friendColors.length} 位',
                         style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.deepLavender)),
@@ -93,11 +94,11 @@ class RoundBack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.85),
-      shape: const CircleBorder(),
+      color: Wood.paper.withValues(alpha: 0.85),
+      shape: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
       elevation: 0,
       child: InkWell(
-        customBorder: const CircleBorder(),
+        customBorder: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
         onTap: onTap,
         child: const Padding(
           padding: EdgeInsets.all(10),
@@ -120,9 +121,9 @@ class CodexCard extends StatelessWidget {
       onTap: () => Navigator.of(context).push(fadeRoute(DetailScreen(creature: c))),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white, width: 3),
+          color: Wood.paper,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Wood.line, width: 3),
           boxShadow: [BoxShadow(color: c.deep.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 8))],
         ),
         clipBehavior: Clip.antiAlias,

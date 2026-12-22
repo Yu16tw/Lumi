@@ -18,6 +18,7 @@ import 'island.dart';
 import 'notes.dart';
 import 'notice.dart';
 import 'settings.dart';
+import '../widgets/study.dart';
 
 /// Home: the floating academy island with the ten friends living on it.
 class HomeScreen extends StatefulWidget {
@@ -188,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton.filledTonal(
                       tooltip: '設定與收藏',
-                      style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.75)),
+                      style: IconButton.styleFrom(backgroundColor: Wood.paper.withValues(alpha: 0.75)),
                       icon: const Icon(Icons.settings_rounded, color: Lumi.inkSoft),
                       onPressed: () => Navigator.of(context).push(fadeRoute(const SettingsScreen())),
                     ),
@@ -210,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     child: PuffyButton(
                       label: '星光委託所',
                       icon: Icons.mail_rounded,
-                      color: const Color(0xFFE59BBE),
+                      color: const Color(0xFFB0705F),
                       onTap: () => Navigator.of(context).push(fadeRoute(const StarryNoticeScreen())),
                     ),
                   ),
@@ -220,7 +221,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       key: const Key('home-notes'),
                       label: '星光手札',
                       icon: Icons.edit_note_rounded,
-                      color: const Color(0xFFE8B070),
+                      color: const Color(0xFFA9833F),
                       onTap: () => Navigator.of(context).push(fadeRoute(const NotesScreen())),
                     ),
                   ),
@@ -234,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       key: const Key('home-island'),
                       label: '前往空島',
                       icon: Icons.cloud_rounded,
-                      color: const Color(0xFF7FB8E0),
+                      color: const Color(0xFF6F869C),
                       onTap: () => Navigator.of(context).push(fadeRoute(const IslandScreen())),
                     ),
                   ),

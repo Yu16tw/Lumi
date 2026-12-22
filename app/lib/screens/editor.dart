@@ -12,6 +12,7 @@ import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'notes.dart' show LinkedNotes;
 import 'notice.dart' show confirmDelete;
+import '../widgets/study.dart';
 
 /// Write / edit one Starry Notice letter. Only a name and a time are needed;
 /// everything else has a sensible default and lives under "更多設定".
@@ -82,7 +83,7 @@ class _ReminderEditorState extends State<ReminderEditor> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Lumi.cream,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const StudyBorder(cut: 14),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => Padding(
           padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),

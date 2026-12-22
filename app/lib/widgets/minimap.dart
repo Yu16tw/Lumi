@@ -9,6 +9,7 @@ import '../core/land.dart';
 import '../data.dart';
 import '../island/island_game.dart';
 import 'res_ui.dart' show resColors;
+import 'study.dart';
 
 /// The whole island (26 squares of a 72 x 72 grid, inside its coast) at a glance: opened zones, where the buildings
 /// stand close together, the friends, everything that glows, and what the
@@ -63,24 +64,19 @@ class _MinimapState extends State<Minimap> {
   Widget build(BuildContext context) {
     if (!widget.open) {
       return Material(
-        color: Colors.white.withValues(alpha: 0.9),
-        shape: const CircleBorder(side: BorderSide(color: Color(0xFFC9DDEB), width: 2)),
+        color: Wood.paper.withValues(alpha: 0.9),
+        shape: const StudyBorder(cut: 8, inner: false),
         child: InkWell(
           key: const Key('minimap-open'),
-          customBorder: const CircleBorder(),
+          customBorder: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
           onTap: widget.onToggle,
-          child: const Tooltip(message: '打開地圖', child: Padding(padding: EdgeInsets.all(11), child: Icon(Icons.map_rounded, size: 22, color: Color(0xFF7FA8DE)))),
+          child: const Tooltip(message: '打開地圖', child: Padding(padding: EdgeInsets.all(11), child: Icon(Icons.map_rounded, size: 22, color: Color(0xFF6F869C)))),
         ),
       );
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.86),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white, width: 2),
-        boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 12, offset: Offset(0, 4))],
-      ),
+      decoration: studyPaper(color: Wood.paper.withValues(alpha: 0.9)),
       child: SizedBox(
         width: Minimap.size.width,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -89,7 +85,7 @@ class _MinimapState extends State<Minimap> {
             borderRadius: BorderRadius.circular(12),
             onTap: widget.onToggle,
             child: const Row(children: [
-              Icon(Icons.map_rounded, size: 14, color: Color(0xFF7FA8DE)),
+              Icon(Icons.map_rounded, size: 14, color: Color(0xFF6F869C)),
               SizedBox(width: 4),
               Expanded(child: Text('空島地圖', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Lumi.inkSoft))),
               Icon(Icons.expand_less_rounded, size: 18, color: Lumi.inkSoft),
