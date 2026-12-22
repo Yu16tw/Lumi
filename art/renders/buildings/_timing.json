@@ -782,5 +782,21 @@
   "build_s": 0.2,
   "frame_s": 60.5,
   "total_s": 967.8
+ },
+ "dream_carousel": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 16,
+  "build_s": 1.5,
+  "frame_s": 226.1,
+  "total_s": 3619.6
+ },
+ "kite_stand": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.7,
+  "frame_s": 23.4,
+  "total_s": 281.0
  }
 }

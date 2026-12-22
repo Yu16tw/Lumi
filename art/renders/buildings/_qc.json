@@ -1876,5 +1876,41 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "dream_carousel": {
+  "id": "dream_carousel",
+  "frames": 16,
+  "res": 1024,
+  "step_median": 0.007992458529770374,
+  "step_max": 0.008206527680158615,
+  "wrap": 0.007913894951343536,
+  "loop_seamless": true,
+  "transparent_frac": 0.7251625061035156,
+  "corners_clear": true,
+  "edge_pixels": 15326,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.2235294133424759,
+  "emit_cover_frac": 0.0003231006545393905,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.0014836431946605444,
+  "emit_wrap_ok": true,
+  "emissive_ok": false,
+  "pass": false
+ },
+ "kite_stand": {
+  "id": "kite_stand",
+  "frames": 12,
+  "res": 512,
+  "step_median": 0.002694875467568636,
+  "step_max": 0.003086041659116745,
+  "wrap": 0.0026829889975488186,
+  "loop_seamless": true,
+  "transparent_frac": 0.8119239807128906,
+  "corners_clear": true,
+  "edge_pixels": 7530,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }
