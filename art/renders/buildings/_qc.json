@@ -1747,5 +1747,41 @@
   "edge_fringe_frac": 0.0,
   "edges_clean": true,
   "pass": true
+ },
+ "giant_book_arch": {
+  "id": "giant_book_arch",
+  "frames": 12,
+  "res": 768,
+  "step_median": 0.0037016880232840776,
+  "step_max": 0.003910931292921305,
+  "wrap": 0.0037345460150390863,
+  "loop_seamless": true,
+  "transparent_frac": 0.7655046251085069,
+  "corners_clear": true,
+  "edge_pixels": 11516,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9803921580314636,
+  "emit_cover_frac": 0.0,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.0002396304189460352,
+  "emit_wrap_ok": true,
+  "emissive_ok": false,
+  "pass": false
+ },
+ "candyfloss_tree": {
+  "id": "candyfloss_tree",
+  "frames": 12,
+  "res": 768,
+  "step_median": 0.0014215665869414806,
+  "step_max": 0.0014790692366659641,
+  "wrap": 0.0013796151615679264,
+  "loop_seamless": true,
+  "transparent_frac": 0.7581193712022569,
+  "corners_clear": true,
+  "edge_pixels": 12040,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }
