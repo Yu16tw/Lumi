@@ -325,15 +325,25 @@ void main() {
     db = await env.open(5);
     await db.insert('notes', {'title': '今天', 'content': '雲很軟', 'created_at': 1, 'updated_at': 1});
     await db.insert('island_placements', {'building_def_id': 'cream_cloud_house', 'grid_x': 20, 'grid_y': 20, 'placed_at': 1, 'level': 4, 'last_collected_at': 5});
-    Future<Map<String, Object?>> snap() async => {
+    // tables and columns that exist now; later versions may only add some
+    final tables = {for (final r in await db.query('sqlite_master', where: 'type = ?', whereArgs: ['table'])) r['name'] as String};
+    Future<Map<String, List<Map<String, Object?>>>> snap() async => {
       for (final t in backupTables)
-        if (!const {'island_blueprints', 'minigame_records', 'friend_drops'}.contains(t)) t: await db.query(t),
+        if (tables.contains(t)) t: await db.query(t),
     };
     final before = await snap();
     await db.close();
     db = await env.open(kDbVersion);
     expect(await db.getVersion(), kDbVersion);
-    expect(await snap(), before);
+    final after = await snap();
+    for (final t in before.keys) {
+      expect(after[t], hasLength(before[t]!.length), reason: t);
+      for (final (i, row) in before[t]!.indexed) {
+        for (final e in row.entries) {
+          expect(after[t]![i][e.key], e.value, reason: '$t row $i ${e.key}');
+        }
+      }
+    }
     eco = EconomyRepo(db, catalog, clock: clock.call);
     await BlueprintRepo(eco).save(1, '日常');
     await eco.finishMinigame(Minigame.greenhouse, 5, 0);
