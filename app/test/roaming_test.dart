@@ -43,7 +43,10 @@ IslandGame gameWith({List<Placement> placements = const [], IslandGround? ground
       ownLines: own,
       loadMeta: (_) async => null,
       loadGround: (_) async => null,
-    )..onGameResize(Vector2(390, 700));
+    )
+      ..onGameResize(Vector2(390, 700))
+      // no pictures are loaded here; a friend with walking pictures waits for theirs in the app
+      ..actors.forEach((a) => a.hasMoveFrames = a.creature.moving);
 
 /// A little town with something of everything.
 IslandGame town({List<String> Function(String, String, [String?])? own}) {

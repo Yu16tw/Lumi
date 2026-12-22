@@ -87,6 +87,7 @@ flutter:
     - assets/ground/
     - assets/scenery/
     - assets/creatures/lumia/
+    - assets/creatures/lumia/island/
     - assets/creatures/puffy/
     - assets/creatures/fiona/
     - assets/creatures/noah/
