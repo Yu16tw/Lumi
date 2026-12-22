@@ -350,5 +350,61 @@
   "build_s": 0.3,
   "frame_s": 24.3,
   "total_s": 291.9
+ },
+ "picnic_blanket": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 10.0,
+  "total_s": 50.4
+ },
+ "swing_seat": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 12.8,
+  "total_s": 154.2
+ },
+ "reading_nook": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 14.4,
+  "total_s": 173.7
+ },
+ "hot_spring": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.5,
+  "frame_s": 32.8,
+  "total_s": 525.4
+ },
+ "nap_pod": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 24.7,
+  "total_s": 297.2
+ },
+ "cafe_cart": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 40.2,
+  "total_s": 482.4
+ },
+ "hearth_firepit": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 19.5,
+  "total_s": 234.0
  }
 }
