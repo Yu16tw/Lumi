@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../core/cues.dart';
 import '../data.dart';
 import '../widgets/fx.dart';
+import '../widgets/notice_ui.dart' show PillTabs;
+import '../widgets/res_ui.dart' show friendColors;
 import '../widgets/ui.dart';
 import 'detail.dart';
+import 'friend_story.dart';
 
-class CodexScreen extends StatelessWidget {
-  const CodexScreen({super.key});
+class CodexScreen extends StatefulWidget {
+  const CodexScreen({super.key, this.tab = 0});
+  final int tab;
+
+  @override
+  State<CodexScreen> createState() => _CodexScreenState();
+}
+
+class _CodexScreenState extends State<CodexScreen> {
+  late int _tab = widget.tab;
 
   @override
   Widget build(BuildContext context) {
@@ -22,12 +34,12 @@ class CodexScreen extends StatelessWidget {
                 child: Row(children: [
                   RoundBack(onTap: () => Navigator.of(context).pop()),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('毛球圖鑑',
+                      const Text('毛球圖鑑',
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Lumi.ink, letterSpacing: 2)),
-                      Text('雲上魔法學院的六位小居民',
-                          style: TextStyle(fontSize: 13, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                      Text(_tab == 0 ? '雲上魔法學院的六位小居民' : '十位朋友，慢慢認識',
+                          style: const TextStyle(fontSize: 13, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
                     ]),
                   ),
                   Container(
@@ -36,13 +48,25 @@ class CodexScreen extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text('${creatures.length} / ${creatures.length}',
+                    child: Text(_tab == 0 ? '${creatures.length} / ${creatures.length}' : '${friendColors.length} 位',
                         style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.deepLavender)),
                   ),
                 ]),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: PillTabs(
+                    labels: const ['小居民', '朋友故事'],
+                    index: _tab,
+                    onChanged: (i) {
+                      cue(Cue.toggle);
+                      setState(() => _tab = i);
+                    }),
+              ),
               Expanded(
-                child: GridView.builder(
+                child: _tab == 1
+                    ? const FriendStoryList()
+                    : GridView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,

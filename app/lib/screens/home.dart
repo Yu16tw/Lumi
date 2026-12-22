@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/cues.dart';
 import '../core/models.dart';
 import '../core/services.dart';
 import '../data.dart';
@@ -116,7 +117,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 size: size,
                 phase: i * 3,
                 onLongPress: () => _open(c),
-                onHappy: (p) => _fx.currentState?.burst(p, scale: size / 160),
+                onHappy: (p) {
+                  voiceCue(c.id, 'pet');
+                  _fx.currentState?.burst(p, scale: size / 160);
+                },
               ),
             ));
           }

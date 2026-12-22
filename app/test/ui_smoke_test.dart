@@ -16,9 +16,12 @@ import 'package:lumi/screens/notice.dart';
 import 'package:lumi/screens/records.dart';
 import 'package:lumi/screens/settings.dart';
 
+import 'management_screens.dart';
 import 'support.dart';
 
 void main() {
+  group('v1.4.0 management at 360x760', managementScreens);
+
   testWidgets('Starry Notice: today, all, records, editor, settings', (tester) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3;

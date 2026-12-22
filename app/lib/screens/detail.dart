@@ -7,6 +7,7 @@ import '../widgets/fx.dart';
 import '../widgets/sprite.dart';
 import '../widgets/ui.dart';
 import 'codex.dart';
+import 'friend_story.dart';
 
 enum Mode { turn, expr, pose, anim }
 
@@ -328,6 +329,8 @@ class _DetailScreenState extends State<DetailScreen> {
                   ]),
                 ),
               ),
+              // friends with written stories (friends_lore_v2.json) tell them here
+              FriendLorePanel(id: c.id, margin: const EdgeInsets.fromLTRB(16, 16, 16, 0)),
             ]),
           ),
           Positioned.fill(child: FxLayer(key: _fx)),
