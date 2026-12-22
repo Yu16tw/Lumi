@@ -341,6 +341,32 @@ class Fitted:
                     bpy.data.objects.remove(g)
             B.update()
 
+    def tuck_feet(self, bd, feet):
+        """Walking and turning views look from other sides than the picture: slide every foot
+        back until its heel is under the lower edge of the coat, so that no gap opens."""
+        mine = {q.name for f in feet for q in f.children_recursive}
+        coat = [R.world_points(o)[0] for o in bd.hair if o.name in bpy.data.objects and o.name not in mine]
+        coat = np.concatenate([q for q in coat if q is not None])
+        c = np.median(coat[coat[:, 2] < 0.5], axis=0)[:2] if (coat[:, 2] < 0.5).any() else np.zeros(2)
+        for f in feet:
+            Q = [R.world_points(o)[0] for o in f.children_recursive if o.type in ("MESH", "CURVES")]
+            Q = [q for q in Q if q is not None and len(q)]
+            if not Q:
+                continue
+            Q = np.concatenate(Q)
+            d = Q[:, :2].mean(0) - c
+            d /= np.linalg.norm(d) + 1e-9
+            q = coat[:, :2] - Q[:, :2].mean(0)
+            low = (coat[:, 2] < np.percentile(Q[:, 2], 95) + 0.03) & (np.abs(q @ np.array([-d[1], d[0]])) < 0.09)
+            if low.sum() < 200:
+                continue
+            edge = np.percentile((coat[low, :2] - c) @ d, 97)
+            heel = np.percentile((Q[:, :2] - c) @ d, 12)
+            s = min(0.0, edge - 0.05 - heel)
+            f.location = f.location + f.parent.matrix_world.to_3x3().inverted() @ Vector((*(d * max(s, -0.30)), 0)) if f.parent else f.location + Vector((*(d * max(s, -0.30)), 0))
+            print(f"   {f.name}: moved back {-s:.3f}")
+        B.update()
+
     def decal(self, *obs, **kw):
         """Ornament parts that take their picture from the reference on the visible side."""
         self.decals += [(o, kw) for o in flat(obs) if o.type == "MESH"]
@@ -484,6 +510,8 @@ class Rig(Fitted):
         B.update()
         if self.fit:                                        # the fit is made in the idle pose; every other pose inherits it
             self.fit_apply(bd, hp, piv, self.root)
+            if not self.hero():
+                self.tuck_feet(bd, self.on["feet"])
         hp.rotation_euler = [math.radians(a) for a in pz.get("head", (0, 0, 0))]
         piv.rotation_euler = [math.radians(a) for a in pz.get("tilt", (0, 0, 0))]
         piv.scale = pz.get("sq", (1, 1, 1))
