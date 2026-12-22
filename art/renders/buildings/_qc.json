@@ -1732,5 +1732,20 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "floating_teacups": {
+  "id": "floating_teacups",
+  "frames": 12,
+  "res": 512,
+  "step_median": 0.008951044641435146,
+  "step_max": 0.009367154911160469,
+  "wrap": 0.008655511774122715,
+  "loop_seamless": true,
+  "transparent_frac": 0.7556228637695312,
+  "corners_clear": true,
+  "edge_pixels": 8970,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }
