@@ -160,6 +160,32 @@ void main() {
     expect(find.byKey(const Key('island-surface')), findsOneWidget);
     expect(find.byKey(const Key('starlight')), findsOneWidget);
 
+    {
+    final game = (tester.state(find.byType(IslandScreen)) as dynamic).gameForTest as IslandGame;
+    // two fingers: apart looks closer, together looks from further away
+    Future<void> pinch(double from, double to) async {
+      const mid = Offset(180, 420);
+      final a = await tester.startGesture(mid - Offset(from / 2, 0), pointer: 7);
+      final b = await tester.startGesture(mid + Offset(from / 2, 0), pointer: 8);
+      for (var i = 1; i <= 8; i++) {
+        final d = from + (to - from) * i / 8;
+        await a.moveTo(mid - Offset(d / 2, 0));
+        await b.moveTo(mid + Offset(d / 2, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await a.up();
+      await b.up();
+      await settle(1);
+    }
+
+    final zoom = game.zoom;
+    await pinch(100, 200);
+    expect(game.zoom, greaterThan(zoom * 1.5), reason: 'pinch out');
+    await pinch(200, 60);
+    expect(game.zoom, lessThan(zoom), reason: 'pinch in');
+    game.zoom = zoom;
+
+    }
     // build mode: the welcome gift is in the collection and can be placed
     await tester.tap(find.byKey(const Key('build-toggle')));
     await settle();

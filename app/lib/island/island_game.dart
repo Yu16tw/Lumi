@@ -18,6 +18,7 @@ import '../core/themes.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
 import 'day_phase.dart';
 import 'ground_paint.dart';
+import 'hit.dart';
 import 'iso.dart';
 import 'loops.dart';
 import 'moods.dart';
@@ -927,39 +928,89 @@ class IslandGame extends FlameGame {
 
   // ------------------------------------------------------------ hit testing
 
+  /// The friend under the finger. One that is hidden behind a house or a terrace
+  /// does not take the tap away from what is seen there.
   CreatureActor? creatureAt(Offset screen) {
+    final order = _inDepth(_everywhere), w = screenToWorld(screen), g = cellAt(screen);
     CreatureActor? best;
     var bestD = double.infinity;
-    for (final a in actors) {
+    for (var i = order.length - 1; i >= 0; i--) {
+      final a = order[i].item;
+      if (a is! CreatureActor) continue;
       final s = worldToScreen(feetOf(a) - Offset(0, a.floats ? 9 : 0));
       final h = 70 * zoom;
-      final r = Rect.fromCenter(center: s - Offset(0, h * 0.5), width: h * 0.9, height: h * 1.1);
-      if (r.contains(screen)) {
-        final d = (r.center - screen).distance;
-        if (d < bestD) {
-          bestD = d;
-          best = a;
-        }
+      // zoomed far out the friend is tiny, the finger is not
+      final wide = math.max(h * 0.9, 36.0), tall = math.max(h * 1.1, 40.0);
+      final r = Rect.fromCenter(center: s - Offset(0, h * 0.5), width: wide, height: tall);
+      if (!r.contains(screen) || _behindTerrace(order[i], g)) continue;
+      if (order.skip(i + 1).any((b) => b.item is Placement && _seenAt(b.item as Placement, w))) continue;
+      final d = (r.center - screen).distance;
+      if (d < bestD) {
+        bestD = d;
+        best = a;
       }
     }
     return best;
   }
 
+  /// The building under the finger: first what is seen there, front to back, then
+  /// whatever stands on that piece of ground.
   int? placementAt(Offset screen) {
-    final c = cellAt(screen);
-    final on = c == null ? null : grid.occupantAt(c.x, c.y);
-    if (on != null) return on;
-    // not the ground plan but the house itself: the front one of those under the finger
-    final w = screenToWorld(screen);
-    for (final b in _standing.reversed) {
+    final w = screenToWorld(screen), c = cellAt(screen);
+    for (final b in _inDepth(_everywhere).reversed) {
       final p = b.item;
-      if (p is! Placement) continue;
-      final d = catalog[p.defId]!;
-      if (d.category == 'paths' || d.id == 'picnic_blanket') continue;
-      final m = _middleOf(p, d), wide = d.w * kTileW * 0.30, tall = 26 + 26.0 * d.w;
-      if ((w.dx - m.dx).abs() < wide && w.dy < m.dy && w.dy > m.dy - tall) return p.id;
+      if (p is Placement && _seenAt(p, w) && !_behindTerrace(b, c)) return p.id;
     }
-    return null;
+    return c == null ? null : grid.occupantAt(c.x, c.y);
+  }
+
+  static const _everywhere = (x0: 0, x1: kGrid - 1, y0: 0, y1: kGrid - 1);
+
+  /// Whether the picture of this building covers the point [w] of the world.
+  /// Flat things belong to the ground and are only tapped there.
+  bool _seenAt(Placement p, Offset w) {
+    final d = catalog[p.defId]!;
+    if (d.category == 'paths' || d.id == 'picnic_blanket') return false;
+    final meta = _buildingMeta[d.id], mask = _masks[d.id], m = _middleOf(p, d);
+    if (meta == null || mask == null) {
+      // picture not there yet: a narrow box above the footprint
+      final wide = d.w * kTileW * 0.30, tall = 26 + 26.0 * d.w;
+      return (w.dx - m.dx).abs() < wide && w.dy < m.dy && w.dy > m.dy - tall;
+    }
+    final local = (w - m) / (kTileW / meta.tileW);
+    final x = (p.flipped ? -local.dx : local.dx) + meta.anchorX, y = local.dy + meta.anchorY;
+    return mask.at(x / meta.res, y / meta.res);
+  }
+
+  /// True when the tapped ground [c] is a terrace that stands in front of [b].
+  bool _behindTerrace(DepthBox b, math.Point<int>? c) {
+    if (c == null || grid.ground.heightAt(c.x, c.y) == 0) return false;
+    if (grid.ground.heightAt(b.x0.floor(), b.y0.floor()) != 0) return false;
+    final terrace = DepthBox(c, -1, c.x.toDouble(), c.y.toDouble(), c.x + 1.0, c.y + 1.0, layer: 0);
+    return paintedFirst(b, terrace) ?? false;
+  }
+
+  final Map<String, SpriteMask> _masks = {};
+  final Set<String> _masking = {};
+
+  @visibleForTesting
+  void setMask(BuildingDef d, SpriteMeta meta, SpriteMask mask) {
+    _buildingMeta[d.id] = meta;
+    _masks[d.id] = mask;
+  }
+
+  @visibleForTesting
+  bool hasMask(String id) => _masks.containsKey(id);
+
+  /// Once per kind of building, from the first picture that was drawn of it.
+  void _readMask(String id, ui.Image shown) {
+    if (!_masking.add(id)) return;
+    final image = shown.clone(), w = image.width, h = image.height;
+    image.toByteData().then((data) {
+      if (data != null) _masks[id] = SpriteMask.fromRgba(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), w, h);
+    }).catchError((Object _) {
+      _masking.remove(id);
+    }).whenComplete(image.dispose);
   }
 
   /// The glowing find under the finger, with a generous touch area.
@@ -1710,6 +1761,7 @@ class IslandGame extends FlameGame {
       _silhouette(canvas, d, centre, l, alpha);
       return;
     }
+    if (!_masks.containsKey(d.id)) _readMask(d.id, frame.image);
     // measured in pixels of the full picture, whatever size was decoded
     final scale = (kTileW / meta.tileW) * popScale;
     canvas.save();

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/perf.dart';
 import '../core/cues.dart';
 import '../core/db.dart' show kStarterDone;
 import '../core/economy/live.dart';
@@ -141,6 +142,7 @@ class _IslandScreenState extends State<IslandScreen> {
         ..calm = store.prefs.reducedMotion
         ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1);
       unawaited(Services.audio?.scene(game.phase.name));
+      Perf.extra = () => '圖片 ${(game.textures.bytes / (1 << 20)).toStringAsFixed(0)} MB｜倍率 ${game.zoom.toStringAsFixed(2)}';
       // the fountain, the greenhouse and the cloud sea get louder when the camera is close
       _ears = Timer.periodic(const Duration(milliseconds: 700), (_) {
         final here = (ModalRoute.of(context)?.isCurrent ?? true) ? game.soundscape() : const <String, double>{};
@@ -453,6 +455,7 @@ class _IslandScreenState extends State<IslandScreen> {
   @override
   void dispose() {
     unawaited(Services.audio?.stopScene());
+    Perf.extra = null;
     _tick?.cancel();
     _ears?.cancel();
     _life

@@ -100,6 +100,9 @@ void main() {
       expect(houses, 60);
       // debug mode on a busy build machine; a phone runs compiled code
       expect(mean, lessThan(16));
+      // taps need to know the shape of what was drawn
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(catalog.defs.any((d) => g.hasMask(d.id)), isTrue);
       g.onRemove();
     }
   }, timeout: const Timeout(Duration(seconds: 200)));

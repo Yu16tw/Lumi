@@ -12,6 +12,7 @@ import 'screens/notes.dart';
 import 'screens/notice.dart';
 import 'screens/settings.dart';
 import 'widgets/comfort.dart';
+import 'widgets/perf_hud.dart';
 import 'widgets/study.dart';
 import 'widgets/ui.dart';
 
@@ -108,7 +109,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
       title: 'LUMI 雲上的魔法學院',
       navigatorKey: navKey,
       debugShowCheckedModeBanner: false,
-      builder: (_, child) => Listener(onPointerDown: _firstTouch, child: Comfort(store: b?.store, child: child!)),
+      builder: (_, child) => Listener(onPointerDown: _firstTouch, child: PerfHud(child: Comfort(store: b?.store, child: child!))),
       theme: studyTheme(),
       home: b == null
           ? const Scaffold(body: SkyBackdrop(tint: Lumi.lavender, child: Center(child: LumiTitle())))

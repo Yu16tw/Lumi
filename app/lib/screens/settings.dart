@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
+import '../core/perf.dart';
 import '../core/audio_service.dart';
 import '../core/backup.dart';
 import '../core/host.dart' show kWebApp;
@@ -268,6 +269,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   Text('提醒 ${store.reminders.length} 封・分類 ${store.categories.length} 個',
                       style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
                   const Text('藥物提醒$kMedNotice。', style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+                  ValueListenableBuilder(
+                    valueListenable: Perf.on,
+                    builder: (_, on, _) => _switch('流暢度量測', '畫面左下角顯示 FPS 與掉幀，回報卡頓時用。點一下重算，長按複製。', on,
+                        (v) async => Perf.on.value = v,
+                        key: const Key('perf-switch')),
+                  ),
                 ]),
               ],
             ),
