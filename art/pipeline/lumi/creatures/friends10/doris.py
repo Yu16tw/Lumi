@@ -14,16 +14,16 @@ from ... import ultra as U
 from ...ultra import lin
 from .. import base as B
 
-CR, CRT, TAN, TANT = "#DDC3AC", "#FFF7EC", "#B08A6C", "#EACBA8"
-HEAD, R = (0, -0.16, 1.235), (0.520, 0.470, 0.430)
+CR, CRT, TAN, TANT = "#D9B690", "#FFF0D8", "#9C7050", "#DBB284"
+HEAD, R = (0, -0.25, 1.215), (0.505, 0.470, 0.440)
 FACE = dict(
-    eye_sep=0.232, eye_y=-0.060, eye_r=0.089, eye_sx=0.97, eye_sy=1.04, eye_depth=0.62, eye_embed=0.26, eye_toe=0.42,
+    eye_sep=0.232, eye_y=0.006, eye_r=0.092, eye_sx=0.97, eye_sy=1.04, eye_depth=0.62, eye_embed=0.26, eye_toe=0.42,
     pupil_r=0.66, iris_r=1.0, highlights=((-0.22, 0.50, 0.17, 1.0), (0.30, 0.34, 0.07, 1.0), (0.24, -0.46, 0.05, 1.0)),
-    nose_y=-0.180, nose_size=0.040, mouth_y=-0.262, mouth_w=0.100, mouth_h=0.55, teeth=False, brows=False,
-    cheek_x=0.30, cheek_y=-0.19, cheek_r=0.09, plate_a=0.44, plate_b=0.34, plate_cy=-0.10, plate_edge=0.30, plate_soft=1.0,
+    nose_y=-0.108, nose_size=0.034, mouth_y=-0.182, mouth_w=0.094, mouth_h=0.55, teeth=False, brows=False,
+    cheek_x=0.30, cheek_y=-0.13, cheek_r=0.09, plate_a=0.44, plate_b=0.34, plate_cy=-0.10, plate_edge=0.30, plate_soft=1.0,
     iris="#5A2A10", iris_light="#B4672A", ring="#241008", pupil="#070404", skin="#F1DCCB", nose_col="#E08C86", line_w=0.0042)
 POSES = {
-    "idle": dict(h=0.0, tilt=(0, 0, 0), head=(2, 2, -12), sq=(1, 1, 1)),
+    "idle": dict(h=0.0, tilt=(0, 0, 0), head=(0, 2, 4), sq=(1, 1, 1)),
     "happy": dict(h=0.28, tilt=(-4, 0, 0), head=(-6, 0, 0), sq=(0.99, 0.99, 1.02)),
     "sleep": dict(h=0.0, tilt=(3, 0, 0), head=(12, 8, 0), sq=(1.03, 1.03, 0.94)),
     "interact": dict(h=0.0, tilt=(-3, 0, 0), head=(-6, -10, -4), sq=(1, 1, 1)),
@@ -31,43 +31,44 @@ POSES = {
 EXPR_DEFAULT = {"idle": "dor_calm", "happy": "joy", "sleep": "sleep", "interact": "love"}
 F.EXPRESSIONS.setdefault("dor_calm", dict(eyes="open", mouth="smile", brows="none", blush=0.5))
 CLOSEUP = (1.34, 1.70)
-SHOT = dict(yaw=-22, pitch=5, size=2.42, crop=None)
-LIGHT = dict(key=350, fill=80, rim=2000, top=380, world=0.36, key_col="#FFE9D0", fill_col="#F0E2FF",
+SHOT = dict(yaw=-24, pitch=5, size=2.42, crop=None)
+LIGHT = dict(key=350, fill=80, rim=1450, top=340, world=0.36, key_col="#FFE9D0", fill_col="#F0E2FF",
              rim_l="#FFCB8E", rim_r="#FFD9A0", top_col="#FFF0DE", sky="#F2ECFF", ground="#EBCFB4")
 
 
 def _hood(rg, cloth, plush, gold):
     """Hood swept from the face opening over the head into a drooping tip."""
     H = rg.H
-    C = [(0, -0.40, 1.235), (0, -0.22, 1.255), (-0.01, 0.02, 1.300), (-0.05, 0.22, 1.420), (-0.17, 0.30, 1.640), (-0.36, 0.26, 1.830),
+    C = [(0, -0.380, 1.200), (0, -0.21, 1.225), (-0.01, 0.02, 1.300), (-0.05, 0.22, 1.420), (-0.17, 0.30, 1.640), (-0.36, 0.26, 1.830),
          (-0.58, 0.18, 1.870), (-0.76, 0.12, 1.740), (-0.87, 0.09, 1.560)]
-    W = [0.560, 0.640, 0.690, 0.620, 0.440, 0.270, 0.165, 0.105, 0.075]
-    HH = [0.490, 0.545, 0.570, 0.520, 0.400, 0.255, 0.155, 0.100, 0.070]
+    W = [0.600, 0.655, 0.690, 0.620, 0.440, 0.270, 0.165, 0.105, 0.075]
+    HH = [0.530, 0.560, 0.575, 0.520, 0.400, 0.255, 0.155, 0.100, 0.070]
 
     def folds(a, t):
-        k = 1 + 0.012 * math.sin(3 * a + 14 * t) + 0.010 * math.sin(7 * a - 9 * t)
-        pinch = 0.050 * math.sin(26 * t + 1.2 * math.sin(a)) * fur.smoothstep(0.42, 0.62, np.array([t]))[0] * (0.6 + 0.4 * math.cos(a))   # gathers of the bent tip
+        k = 1 + 0.020 * math.sin(3 * a + 14 * t) + 0.014 * math.sin(7 * a - 9 * t) + 0.010 * math.sin(11 * a + 22 * t)
+        pinch = 0.095 * math.sin(26 * t + 1.2 * math.sin(a)) * fur.smoothstep(0.42, 0.62, np.array([t]))[0] * (0.6 + 0.4 * math.cos(a))   # gathers of the bent tip
         return k + pinch
     o = K.sweep("DorHood", C, W, cloth, H=HH, nu=120, nv=150, dent=folds)
     co, nr, _ = geo.mesh_arrays(o)
     n1 = np.sin(co[:, 0] * 7 + 2.1 * np.sin(co[:, 2] * 5)) * np.sin(co[:, 2] * 6 + 1.7 * np.sin(co[:, 1] * 6))
     k = np.clip(0.42 + 0.42 * n1 + 0.45 * (co[:, 2] - 1.45), 0, 1)[:, None]
-    U.paint(o, lin("#D59AB4") * (1 - k) + lin("#A79AD2") * k)
+    U.paint(o, lin("#BC7294") * (1 - k) + lin("#8474BC") * k)
     m = o.modifiers.new("Solid", "SOLIDIFY")
     m.thickness, m.offset = 0.030, -1
     # thick plush edge round the face
-    an = np.linspace(0, 2 * math.pi, 61)[:-1]
-    ring = [(math.cos(a) * 0.548, -0.405 - 0.045 * math.sin(a), 1.235 + math.sin(a) * 0.478) for a in an]
-    edge = K.tube("DorHoodEdge", ring, 0.047, plush, cyclic=True, res=3)
+    rim0 = [o.data.vertices[i].co.copy() for i in range(0, 120, 2)]
+    mid = sum(rim0, Vector()) / len(rim0)
+    ring = [v + (mid - v).normalized() * 0.018 + Vector((0, -0.012, 0)) for v in rim0]
+    edge = K.tube("DorHoodEdge", ring, 0.034, plush, cyclic=True, res=3)
     me = bpy.data.meshes.new_from_object(edge.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     e2 = bpy.data.objects.new("DorHoodPlush", me)
     geo.link(e2)
     bpy.data.objects.remove(edge)
-    pile = fur.grow(e2, fur.Groom(count=int(90000 * rg.hs), length=0.036, length_var=0.5, lift=0.75, bend=0.5, frizz=0.35, curl_amp=0.12, clump=0.25, clump_size=0.02,
+    pile = fur.grow(e2, fur.Groom(count=int(90000 * rg.hs), length=0.026, length_var=0.5, lift=0.75, bend=0.5, frizz=0.35, curl_amp=0.12, clump=0.25, clump_size=0.02,
                                   clump2=0, radius_root=0.0017, radius_tip=0.0004, color_fn=U.cols("#CDB4B4", "#FFF4EE"), seed=rg.seed()), "DorHoodPile", rg.fur)
     # pompom at the tip
     tip = Vector(C[-1]) + Vector((-0.045, -0.01, -0.055))
-    pom = U.ellipsoid("DorPom", tip, (0.088, 0.086, 0.088), seg=40, rings=26)
+    pom = U.ellipsoid("DorPom", tip, (0.074, 0.073, 0.074), seg=40, rings=26)
     rg.skin(pom, U.cols("#E6A998", "#FFE2D2"))
     pf = fur.grow(pom, fur.Groom(count=int(30000 * rg.hs), length=0.022, length_var=0.4, lift=0.9, bend=0.1, frizz=0.25, clump=0.2, clump_size=0.02, clump2=0,
                                  radius_root=0.0017, radius_tip=0.0004, color_fn=U.cols("#E6A998", "#FFE6D8"), seed=rg.seed()), "DorPomFur", rg.fur)
@@ -87,7 +88,7 @@ def _hood(rg, cloth, plush, gold):
     if len(twig) > 3:
         J.append(K.tube("DorTwig", twig, 0.0042, gold, radii=[1 - 0.06 * i for i in range(len(twig))]))
     rnd = np.random.default_rng(5)
-    for i in range(46):
+    for i in range(130):
         k = rnd.integers(0, len(co) - 1)
         if nr[k][1] > 0.75 or co[k][1] < -0.33:
             continue
@@ -145,10 +146,10 @@ def _clasp(gold):
 def _lantern():
     """Barrel lantern: ribbed glass drum, engraved cap, pointed foot. Hangs from
     the origin (its ring)."""
-    br = K.mat("DorBrass", "#8E6132", metal=1.0, rough=0.34)
-    dk = K.mat("DorBrassDark", "#5E3B1E", metal=1.0, rough=0.45)
-    pane = K.mat("DorPane", "#FFD78A", rough=0.25, emit=0.95, ecol="#FFB44A", alpha=0.72)
-    flame = K.mat("DorFlame", "#FFF0B8", emit=9.0, ecol="#FFE08A")
+    br = K.mat("DorBrass", "#6B4420", metal=1.0, rough=0.36)
+    dk = K.mat("DorBrassDark", "#432812", metal=1.0, rough=0.45)
+    pane = K.mat("DorPane", "#FFC25A", rough=0.25, emit=0.75, ecol="#FF9F2E", alpha=0.52)
+    flame = K.mat("DorFlame", "#FFF0B8", emit=7.0, ecol="#FFD070")
     obs = []
 
     def lathe(n, prof, mt, seg=48, bumps=0, amp=0.0):
@@ -177,15 +178,15 @@ def _lantern():
     obs.append(K.tube("DorLanRing", [(math.cos(a) * .024, 0, -.028 + math.sin(a) * .026) for a in np.linspace(0, 6.283, 15)[:-1]], 0.0068, br, cyclic=True))
     fl = U.ellipsoid("DorLanFlame", (0, 0, -.300), (.030, .030, .062), lambda c: (1 - .5 * max(0, c.z), 1 - .5 * max(0, c.z), 1), seg=24, rings=16)
     fl.data.materials.append(flame)
-    obs += [fl, K.lamp("DorLanLight", (0, 0, -.29), 6.5, "#FFB45C", 0.06), K.lamp("DorLanFront", (0, -.26, -.27), 2.2, "#FFB45C", 0.08),
-            K.halo("DorLanHalo", (0, 0, -.295), 0.27, "#FFC25A", 1.25, power=2.1, alpha=0.46)]
+    obs += [fl, K.lamp("DorLanLight", (0, 0, -.29), 6.5, "#FFB45C", 0.06), K.lamp("DorLanFront", (0, -.26, -.27), 1.3, "#FFB45C", 0.08),
+            K.halo("DorLanHalo", (0, 0, -.295), 0.27, "#FFB648", 1.25, power=2.1, alpha=0.20)]
     fl.lightgroup = U.RIM_GROUP
     return obs
 
 
 def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     rg = K.Rig("doris", pose, POSES, expr, EXPR_DEFAULT, seed, hair_scale)
-    gold = K.mat("DorGold", "#E0A038", metal=1.0, rough=0.25)
+    gold = K.mat("DorGold", "#E8A63A", metal=1.0, rough=0.25, emit=0.10, ecol="#FFB648")
     pink = U.velvet("DorPink", "#E9A79C", grain=0.25, sss=0.55, sss_radius=(1.0, 0.42, 0.30), rough=0.50)
     cloth = U.velvet("DorCloth", "#C99BC0", attr="skin_col", grain=0.55, scale=95, sss=0.10, sheen=0.75, sheen_tint="#FFE6F2", rough=0.75, bump=0.006)
     plush = U.velvet("DorPlush", "#D8C0BC", grain=0.4, sss=0.3)
@@ -193,8 +194,8 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     # ---------------------------------------------------------------- head
     def shape(c):
         f = c.y < 0
-        mz = math.exp(-((c.x / 0.30) ** 2 + ((c.z + 0.46) / 0.24) ** 2)) if f else 0
-        pf = math.exp(-(((abs(c.x) - 0.13) / 0.13) ** 2 + ((c.z + 0.54) / 0.12) ** 2)) if f else 0
+        mz = math.exp(-((c.x / 0.30) ** 2 + ((c.z + 0.30) / 0.24) ** 2)) if f else 0
+        pf = math.exp(-(((abs(c.x) - 0.13) / 0.13) ** 2 + ((c.z + 0.38) / 0.12) ** 2)) if f else 0
         ck = math.exp(-(((abs(c.x) - 0.72) / 0.32) ** 2 + ((c.z + 0.36) / 0.34) ** 2))
         return (1 + 0.10 * ck, 1 + 0.20 * mz + 0.09 * pf + 0.08 * ck, 1)
     head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.975, iris_off=(0.0, 0.016), sclera="#EBDCD2", rim=("#43241A", 0.0028, 0, 360), ink="#6A4034",
@@ -203,21 +204,21 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
 
     def hcol(p, n, rng):
         x, y, z = face.plate_coords(p)
-        r, t = K.fullc(p, "#C6A283", "#F3DCC0")
+        r, t = K.fullc(p, "#AE7C52", "#E8C294")
         ax, w = np.abs(x), 0.018 * np.sin(p[:, 0] * 39 + p[:, 2] * 21)
-        low = fur.smoothstep(-0.03, -0.17, y + 0.10 * np.clip(ax - 0.2, 0, 1) + w)
-        blaze = fur.smoothstep(0.12, 0.02, ax + w) * fur.smoothstep(0.16, -0.02, y) * 0.7
+        low = fur.smoothstep(0.03, -0.11, y + 0.10 * np.clip(ax - 0.2, 0, 1) + w)
+        blaze = fur.smoothstep(0.12, 0.02, ax + w) * fur.smoothstep(0.20, 0.04, y) * 0.7
         r, t = K.tint(r, t, np.maximum(low, blaze), CR, CRT)
-        cap = fur.smoothstep(0.10, 0.34, y) * 0.65                          # browner crown under the hood
+        cap = fur.smoothstep(0.08, 0.30, y) * 0.85                          # browner crown under the hood
         r, t = K.tint(r, t, cap, TAN, TANT)
-        eye = np.exp(-(((ax - 0.235) / 0.13) ** 2 + ((y + 0.125) / 0.060) ** 2)) * 0.55       # warm patch below the eyes
+        eye = np.exp(-(((ax - 0.235) / 0.13) ** 2 + ((y + 0.060) / 0.060) ** 2)) * 0.55       # warm patch below the eyes
         r, t = K.tint(r, t, eye, "#D08E56", "#F2BE86")
         r, t = K.tint(r, t, U.cheeks(face, p, soft=(0.2, 1.6)) * 0.35 * face.blush, "#EFA58E", "#FFCDBA")
         return K.vary(r, t, rng)
-    q1, n1 = face.on_face(0.010, 0.180, 0.034)
-    q2, n2 = face.on_face(-0.165, 0.110, 0.030)
-    q3, n3 = face.on_face(0.150, 0.115, 0.030)
-    hf = rg.head_coat(hcol, 0.095, front=0.40, cheek=0.55, spots=((q1, 0.030, 0.055), (q2, 0.020, 0.040)), locks=2300, strands=46, lift=0.20)
+    q1, n1 = face.on_face(0.010, 0.225, 0.040)
+    q2, n2 = face.on_face(-0.165, 0.165, 0.032)
+    q3, n3 = face.on_face(0.155, 0.165, 0.032)
+    hf = rg.head_coat(hcol, 0.105, front=0.52, cheek=0.55, spots=((q1, 0.030, 0.055), (q2, 0.020, 0.040)), locks=2300, strands=46, lift=0.20)
     rg.add("head", head, mesh=True)
     rg.add("head", hf, face.objs)
     rg.add("head", K.put(_brow_star("DorStar", 0.072, gold), K.frame(q1, n1, roll=0.10)), K.put(_swirl("DorSwirl", 0.046, gold), K.frame(q2, n2, roll=0.5)),
@@ -225,7 +226,7 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     wm = K.mat("DorWhisker", "#FFF3E2", rough=0.4)
     for s in (-1, 1):
         for i, (dy, dz, L) in enumerate(((0.0, 0.05, 0.27), (-0.02, 0.0, 0.30), (-0.04, -0.06, 0.26))):
-            a, n = face.on_face(s * 0.115, -0.215 + dy, 0.0)
+            a, n = face.on_face(s * 0.115, -0.150 + dy, 0.0)
             rg.add("head", K.whisker(f"DorWh{s}{i}", a, a + Vector((s * L, -0.10, dz)), wm, bow=0.10, r=0.0013))
 
     # ---------------------------------------------------------------- hood, ears through the cloth
@@ -236,7 +237,7 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
         e = K.round_ear(f"DorEar{s}", 0.128, 0.042, 0.050, "#EBCBB8", "#F0A08E", esk, inset=0.78)
         ef = rg.coat(e, f"EarFur{s}", U.cols("#DDBBA6", "#FFEBDA"), lambda p, n: np.c_[p[:, 0] * 3, p[:, 0] * 0, p[:, 2] - 0.06], 0.020, under=26000, locks=0, lift=0.5,
                      density=lambda p, n: 0.10 + 0.90 * fur.smoothstep(-0.35, 0.10, n[:, 1]))
-        M_ = Matrix.Translation(Vector((s * 0.470, -0.150, 1.545))) @ Euler((math.radians(-6), math.radians(s * 38), math.radians(-s * 14))).to_matrix().to_4x4()
+        M_ = Matrix.Translation(Vector((s * 0.495, -0.140, 1.530))) @ Euler((math.radians(-6), math.radians(s * 38), math.radians(-s * 14))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * 8.0, to=M_)
 
     # ---------------------------------------------------------------- body
@@ -248,18 +249,18 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     down = lambda p, n: np.c_[p[:, 0] * 0.7, p[:, 1] * 0.2 - 0.05, -np.ones(len(p))]
     body = U.ellipsoid("DorBody", (0, 0, 0.440), (0.520, 0.455, 0.440), lambda c: (1 - 0.14 * max(0, c.z), 1 - 0.10 * max(0, c.z) + 0.05 * max(0, -c.z), 1))
     rg.skin(body, bcol)
-    bf = rg.coat(body, "BodyFur", bcol, down, 0.085, under=230000, locks=1900, strands=48, spread=0.019, lift=0.24, density=lambda p, n: fur.smoothstep(0.02, 0.08, p[:, 2]))
+    bf = rg.coat(body, "BodyFur", bcol, down, 0.085, under=230000, locks=1900, strands=48, spread=0.019, lift=0.24, density=lambda p, n: fur.smoothstep(0.02, 0.08, p[:, 2]) * (1 - fur.smoothstep(-0.10, 0.02, p[:, 1]) * fur.smoothstep(0.45, 0.60, p[:, 2])))
     rg.add("body", body, mesh=True)
     rg.add("body", bf)
 
     # arms with little pink hands that hold the lantern
     lcol = U.cols("#C9AB92", "#F6E4D2")
-    hands = ((-1, (-0.185, -0.590, 0.600), (0.92, -0.36, -0.04), (-0.1, -0.35, 1)), (1, (0.235, -0.575, 0.630), (-0.80, -0.55, -0.05), (0.2, -0.45, 1)))
+    hands = ((-1, (-0.185, -0.615, 0.560), (0.92, -0.36, -0.04), (-0.1, -0.35, 1)), (1, (0.225, -0.600, 0.585), (-0.80, -0.55, -0.05), (0.2, -0.45, 1)))
     for s, at, aim, back in hands:
         at = Vector(at)
         w = at - Vector(aim).normalized() * 0.085
         arm = K.limb(f"DorArm{s}", [(s * 0.40, -0.12, 0.76), (s * 0.44, -0.36, 0.64), tuple(w)], [0.120, 0.118, 0.080], U.velvet("DorArmSkin", CR, grain=0.2))
-        af = rg.coat(arm, f"ArmFur{s}", lcol, lambda p, n, a=Vector(aim): np.tile(np.array(a), (len(p), 1)), 0.075, under=52000, locks=420, strands=42, spread=0.017, lift=0.30)
+        af = rg.coat(arm, f"ArmFur{s}", lcol, lambda p, n, a=Vector(aim): np.tile(np.array(a), (len(p), 1)), 0.075, under=52000, locks=420, strands=42, spread=0.017, lift=0.30, density=lambda p, n: fur.smoothstep(-0.30, -0.40, p[:, 1]))
         hd = K.paw(f"DorHand{s}", at, aim, back, 0.066, 4, pink, long=0.62, fan=0.34, curl=0.55)
         rg.joint(f"Arm{s}", (s * 0.40, -0.10, 0.76), [arm] + af + hd, "body", "x", 6.0)
         ft = K.paw(f"DorFoot{s}", (s * 0.255, -0.415, 0.052), (s * 0.20, -1, -0.06), (0, 0, 1), 0.082, 4, pink, long=0.60, fan=0.40, curl=0.10, thick=0.60)
@@ -268,43 +269,46 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     # squirrel tail
     sp = [(-0.10, 0.42, 0.20), (-0.34, 0.60, 0.26), (-0.56, 0.62, 0.46), (-0.66, 0.58, 0.74), (-0.66, 0.54, 1.00)]
     tc, tcomb = K.plume("DorTail", sp, [0.10, 0.17, 0.200, 0.190, 0.110], U.velvet("DorTailSkin", TAN, grain=0.2), res=0.024)
-    tf = rg.coat(tc, "TailFur", U.cols("#8E6C58", "#D9B89C"), tcomb, 0.215, under=150000, locks=1300, strands=66, spread=0.024, lift=0.36, curl=0.09)
+    tf = rg.coat(tc, "TailFur", U.cols("#6E5A52", "#C0AA9C"), tcomb, 0.215, under=150000, locks=1300, strands=66, spread=0.024, lift=0.36, curl=0.09)
     rg.joint("Tail", sp[0], [tc] + tf, "body", "y", 11.0)
 
     # ---------------------------------------------------------------- cape
-    a0, a1 = math.radians(-62), math.radians(242)          # open at the front (front = -90 deg)
+    def span(v):                                            # closed at the clasp, open below it
+        g = math.radians(3 + 70 * min(1.0, v / 0.9) ** 1.25)
+        return -math.pi / 2 + g, 1.5 * math.pi - g
 
     def cape(u, v):
+        a0, a1 = span(v)
         a = a0 + (a1 - a0) * u
-        open_ = math.exp(-(min(u, 1 - u) / 0.10) ** 2)
-        rad = 0.385 + 0.330 * v ** 0.72 + 0.060 * v * math.sin(a * 7 + 0.8) + 0.02 * v * math.sin(a * 13)
-        left = max(0, -math.cos(a)) * v ** 2 * 0.17        # train on the left
-        x, y = math.cos(a) * (rad + left) * 1.02, math.sin(a) * rad * 0.92 + 0.02
-        y -= 0.06 * open_ * (1 - v)
-        z = 0.905 - 0.03 * math.sin(a) - (0.875 - 0.12 * open_ - 0.05 * math.sin(a * 7)) * v
+        rad = float(np.interp(v, (0, .10, .25, .5, 1.0), (.420, .590, .690, .730, .800)))
+        rad += v * (0.050 * math.sin(a * 7 + 0.8) + 0.022 * math.sin(a * 13)) + 0.012 * math.sin(a * 19 + 3 * v)
+        left = max(0, -math.cos(a)) * v ** 2 * 0.34         # train on the left
+        x, y = math.cos(a) * (rad + left), math.sin(a) * rad * 0.93 + 0.01
+        front = math.exp(-((a + math.pi / 2) / 0.75) ** 2) + math.exp(-((a - 1.5 * math.pi) / 0.75) ** 2)
+        y -= 0.20 * front * (1 - v) ** 1.5
+        z = 0.880 - 0.10 * front * (1 - v) - 0.04 * math.sin(a) - (0.862 - 0.045 * math.sin(a * 7)) * v
         return (x, y, max(0.012, z))
+    out = lambda u, v: Vector((math.cos(span(v)[0] + (span(v)[1] - span(v)[0]) * u), math.sin(span(v)[0] + (span(v)[1] - span(v)[0]) * u), 0.05))
     cp = K.sheet("DorCape", cape, cloth, nu=200, nv=60, thick=0.020)
     co, _, _ = geo.mesh_arrays(cp)
     n1 = np.sin(co[:, 0] * 6 + 2.0 * np.sin(co[:, 2] * 4.5 + co[:, 1] * 3))
     k = np.clip(0.38 + 0.40 * n1 + 0.30 * (0.5 - co[:, 2]), 0, 1)[:, None]
-    U.paint(cp, lin("#CE90AC") * (1 - k) + lin("#A48FCB") * k)
-    J = [K.tube("DorHem", [Vector(cape(u, 0.93)) * 1.0 + Vector((math.cos(a0 + (a1 - a0) * u), math.sin(a0 + (a1 - a0) * u), 0)) * 0.013 for u in np.linspace(0.01, 0.99, 110)], 0.0030, gold)]
-    for q in (0.030, 0.970):
-        J.append(K.tube(f"DorHemV{q}", [Vector(cape(q, v)) + Vector((math.cos(a0 + (a1 - a0) * q), math.sin(a0 + (a1 - a0) * q), 0)) * 0.013 for v in np.linspace(0.04, 0.93, 30)], 0.0030, gold))
+    U.paint(cp, lin("#B96D8E") * (1 - k) + lin("#8370B8") * k)
+    J = [K.tube("DorHem", [Vector(cape(u, 0.93)) + out(u, .93) * 0.013 for u in np.linspace(0.01, 0.99, 110)], 0.0034, gold)]
+    for q in (0.022, 0.978):
+        J.append(K.tube(f"DorHemV{q}", [Vector(cape(q, v)) + out(q, v) * 0.013 for v in np.linspace(0.05, 0.93, 34)], 0.0034, gold))
     rnd = np.random.default_rng(9)
-    for i in range(60):
-        u, v = rnd.uniform(0.04, 0.96), rnd.uniform(0.15, 0.95)
-        a = a0 + (a1 - a0) * u
+    for i in range(110):
+        u, v = rnd.uniform(0.04, 0.96), rnd.uniform(0.10, 0.92)
         p, q = Vector(cape(u, v)), Vector(cape(u + rnd.uniform(-0.012, 0.012), v + 0.05))
-        o_ = Vector((math.cos(a), math.sin(a), 0.1)) * 0.012
-        J.append(K.tube(f"DorCFleck{i}", [p + o_, p.lerp(q, 0.5) + o_, q + o_], 0.0021, gold, radii=[0.3, 1, 0.3]))
-    collar = K.tube("DorCollar", [(math.cos(a) * 0.400, 0.01 + math.sin(a) * 0.400 - 0.05 * math.exp(-((a + math.pi / 2) / 0.6) ** 2), 0.905 - 0.03 * math.sin(a)) for a in np.linspace(math.radians(-88), math.radians(268), 60)],
-                    0.030, U.velvet("DorCollarCloth", "#C98CAE", grain=0.5, scale=95, sss=0.1, sheen=0.7, rough=0.75), radii=None)
+        J.append(K.tube(f"DorCFleck{i}", [p + out(u, v) * .012, p.lerp(q, 0.5) + out(u, v) * .012, q + out(u, v) * .012], 0.0023, gold, radii=[0.3, 1, 0.3]))
+    collar = K.tube("DorCollar", [Vector(cape(u, 0.0)) + Vector((0, 0, 0.008)) for u in np.linspace(0, 1, 70)], 0.026,
+                    U.velvet("DorCollarCloth", "#B06B90", grain=0.5, scale=95, sss=0.1, sheen=0.7, rough=0.75))
     rg.joint("Cape", (0, 0.1, 0.9), [cp, collar] + J, "body", "x", 3.5)
 
     # ---------------------------------------------------------------- clasp + lantern
-    fz = Vector((0, -0.560, 0.880))
-    rg.add("body", K.put(_clasp(gold), Matrix.Translation(fz) @ Matrix.Rotation(math.radians(-6), 4, "X") @ Matrix.Scale(0.92, 4)))
+    fz = Vector((0, -0.600, 0.765))
+    rg.add("body", K.put(_clasp(gold), Matrix.Translation(fz) @ Matrix.Rotation(math.radians(-6), 4, "X") @ Matrix.Scale(0.80, 4)))
     lk = [K.tube(f"DorLink{i}", [(math.cos(a) * (0.011 if i % 2 else 0.004), math.sin(a) * 0 + (0 if i % 2 else math.cos(a) * 0.010), math.sin(a) * 0.017) for a in np.linspace(0, 6.283, 11)[:-1]], 0.0034, gold, cyclic=True)
           for i in range(3)]
     for i, o in enumerate(lk):
