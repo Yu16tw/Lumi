@@ -17,9 +17,9 @@ R = (0.560, 0.49, 0.470)
 FACE = dict(
     eye_sep=0.262, eye_y=-0.045, eye_r=0.110, eye_sx=0.97, eye_sy=1.04, eye_depth=0.62, eye_embed=0.30, eye_toe=0.42,
     pupil_r=0.68, iris_r=1.0, highlights=((0.10, 0.52, 0.150, 1.0), (0.36, 0.30, 0.065, 1.0), (-0.30, -0.44, 0.05, 1.0)),
-    nose_y=-0.128, nose_size=0.053, mouth_y=-0.208, mouth_w=0.165, mouth_h=0.62, teeth=False, brows=False, brow_y=0.12, brow_len=0.1,
+    nose_y=-0.176, nose_size=0.056, mouth_y=-0.246, mouth_w=0.158, mouth_h=0.60, teeth=False, brows=False, brow_y=0.12, brow_len=0.1,
     cheek_x=0.33, cheek_y=-0.20, cheek_r=0.08, plate_a=0.46, plate_b=0.34, plate_cy=-0.10, plate_edge=0.30, plate_soft=1.0,
-    iris="#4E1F0A", iris_light="#A8561E", ring="#1E0A05", pupil="#050304", skin="#F4E3D8", nose_col="#3A2320", line_w=0.0044,
+    iris="#4E1F0A", iris_light="#A8561E", ring="#1E0A05", pupil="#050304", skin="#F4E3D8", nose_col="#3A2320", line_w=0.0040,
 )
 POSES = {
     "idle": dict(h=0.0, tilt=(0, 0, 0), head=(-9, -17, 0), sq=(1, 1, 1)),
@@ -34,7 +34,7 @@ LIGHT = dict(key=390, fill=80, rim=1050, top=330, world=0.36, key_col="#FFEBD2",
              rim_l="#FFD69C", rim_r="#FFE2B4", top_col="#FFF3E2", sky="#EEF0FF", ground="#EBD2B8")
 
 
-# --------------------------------------------------------------------------- Apri's own jewellery
+# --------------------------------------------------------------------------- Shin's own jewellery
 def _gem(name, r, h, mats, waist=0.35, sides=6):
     """Pointed hex gem, hanging from the origin; every facet has its own tone."""
     vs = [(0, 0, 0)]
@@ -104,9 +104,9 @@ def _sapphire(name, r, material, heart):
 
 def _lantern(loc):
     """Bronze forest lantern with a blue finial and arching bellflowers."""
-    br = K.mat("ApriBronze", "#8A5A34", metal=1.0, rough=0.36)
-    glow = K.mat("ApriFlame", "#FFD890", emit=9.0, ecol="#FFC266")
-    glass = K.mat("ApriPane", "#FFC24A", rough=0.12, emit=0.75, ecol="#FF8A12", alpha=0.70)
+    br = K.mat("ShinBronze", "#8A5A34", metal=1.0, rough=0.36)
+    glow = K.mat("ShinFlame", "#FFE07A", emit=5.0, ecol="#FFD24A")
+    glass = K.mat("ShinPane", "#FFCE2E", rough=0.12, emit=0.60, ecol="#FFC800", alpha=0.42)
     L, obs = Vector(loc), []
 
     def ringm(n, prof, sides=6, mt=br, rot=0.0):
@@ -125,44 +125,44 @@ def _lantern(loc):
         md.width, md.segments = 0.003, 2
         obs.append(o)
         return o
-    ringm("ApriLanBase", ((0, .098), (.012, .104), (.022, .088), (.036, .100), (.050, .100), (.056, .092)))
-    ringm("ApriLanGlass", ((.056, .078), (.255, .078)), mt=glass)
-    ringm("ApriLanRoof", ((.252, .100), (.264, .132), (.274, .128), (.300, .088), (.322, .050), (.334, .046), (.342, .030), (.356, .032), (.362, .014)))
+    ringm("ShinLanBase", ((0, .098), (.012, .104), (.022, .088), (.036, .100), (.050, .100), (.056, .092)))
+    ringm("ShinLanGlass", ((.056, .078), (.255, .078)), mt=glass)
+    ringm("ShinLanRoof", ((.252, .100), (.264, .132), (.274, .128), (.300, .088), (.322, .050), (.334, .046), (.342, .030), (.356, .032), (.362, .014)))
     for i in range(6):
         a = 2 * math.pi * i / 6
         x, y = math.cos(a) * .086, math.sin(a) * .086
-        obs.append(K.tube(f"ApriLanPost{i}", [(x, y, .05), (x * 1.04, y * 1.04, .15), (x, y, .256)], .0065, br))
+        obs.append(K.tube(f"ShinLanPost{i}", [(x, y, .05), (x * 1.04, y * 1.04, .15), (x, y, .256)], .0065, br))
         b = a + math.pi / 6                                   # pointed arch in every window
         c, s = Vector((math.cos(b), math.sin(b), 0)), Vector((-math.sin(b), math.cos(b), 0))
-        obs.append(K.tube(f"ApriLanArch{i}", [c * .076 + s * .040 + Vector((0, 0, .19)), c * .078 + s * .030 + Vector((0, 0, .228)), c * .079 + Vector((0, 0, .246)),
+        obs.append(K.tube(f"ShinLanArch{i}", [c * .076 + s * .040 + Vector((0, 0, .19)), c * .078 + s * .030 + Vector((0, 0, .228)), c * .079 + Vector((0, 0, .246)),
                                                c * .078 - s * .030 + Vector((0, 0, .228)), c * .076 - s * .040 + Vector((0, 0, .19))], .0036, br))
-        obs.append(K.tube(f"ApriLanCurl{i}", [Vector((x, y, .262)) * 1.0, Vector((x * 1.62, y * 1.62, .268)), Vector((x * 1.72, y * 1.72, .288))], .0042, br))
-    fl = U.ellipsoid("ApriLanFlame", (0, 0, .128), (.026, .026, .062), lambda c: (1 - .55 * max(0, c.z), 1 - .55 * max(0, c.z), 1), seg=24, rings=16)
+        obs.append(K.tube(f"ShinLanCurl{i}", [Vector((x, y, .262)) * 1.0, Vector((x * 1.62, y * 1.62, .268)), Vector((x * 1.72, y * 1.72, .288))], .0042, br))
+    fl = U.ellipsoid("ShinLanFlame", (0, 0, .128), (.026, .026, .062), lambda c: (1 - .55 * max(0, c.z), 1 - .55 * max(0, c.z), 1), seg=24, rings=16)
     fl.data.materials.append(glow)
-    gm = _gem("ApriLanGem", 0.022, 0.078, [K.crystal_mat("LanGem", "#3C8CF0", 0.5), K.crystal_mat("LanGemL", "#C7E8FF", 0.8)], waist=0.62)
+    gm = _gem("ShinLanGem", 0.022, 0.078, [K.crystal_mat("LanGem", "#3C8CF0", 0.5), K.crystal_mat("LanGemL", "#C7E8FF", 0.8)], waist=0.62)
     K.put([gm], Matrix.Translation((0, 0, .438)))
     obs += [fl, gm]
     # vine with four violet bells
-    leaf = K.mat("ApriVine", "#5E8E3C", rough=0.5, sss=0.2)
-    bellm = K.blade_mat("ApriBell", "#8E6FD6", "#D9C4FB", glow=0.05, alpha=1.0)
+    leaf = K.mat("ShinVine", "#5E8E3C", rough=0.5, sss=0.2)
+    bellm = K.blade_mat("ShinBell", "#8E6FD6", "#D9C4FB", glow=0.05, alpha=1.0)
     arc = [Vector(v) for v in ((-.13, -.02, .0), (-.175, -.02, .16), (-.165, -.02, .32), (-.105, -.02, .430), (-.02, -.02, .462), (.055, -.02, .430), (.088, -.02, .375))]
-    obs.append(K.tube("ApriVineStem", arc, .0062, leaf, radii=[1.3, 1.2, 1, .9, .8, .7, .5]))
+    obs.append(K.tube("ShinVineStem", arc, .0062, leaf, radii=[1.3, 1.2, 1, .9, .8, .7, .5]))
     for q, (b, sc) in enumerate(((arc[1] + Vector((-.055, 0, .06)), 1.0), (arc[2] + Vector((-.040, 0, .035)), 1.05), (arc[3] + Vector((.012, 0, -.005)), 0.95), (arc[6], 0.62))):
-        obs.append(K.tube(f"ApriBellStem{q}", [b + Vector((.03, .01, .012)), b + Vector((.008, 0, .018)), b], .0035, leaf))
+        obs.append(K.tube(f"ShinBellStem{q}", [b + Vector((.03, .01, .012)), b + Vector((.008, 0, .018)), b], .0035, leaf))
         for i in range(6):
             t = 2 * math.pi * i / 6
             d = Vector((math.cos(t), math.sin(t), 0))
-            p = U.leaf(f"ApriBellP{q}{i}", b, b + (d * .046 + Vector((0, 0, -.085))) * sc, .034 * sc, normal=d, nu=7, nv=12, cup=0.35, sharp=0.55)
+            p = U.leaf(f"ShinBellP{q}{i}", b, b + (d * .046 + Vector((0, 0, -.085))) * sc, .034 * sc, normal=d, nu=7, nv=12, cup=0.35, sharp=0.55)
             p.data.materials.append(bellm)
             obs.append(p)
     for i, (x, z, dx, dz, ln) in enumerate(((-.17, .05, -1, .15, .11), (-.12, .03, .7, .35, .09), (-.175, .16, -.8, .5, .08), (-.16, .33, -.7, .7, .06), (-.10, .43, -.5, .8, .06),
                                             (-.02, .46, .4, .9, .05), (-.15, .10, .9, .2, .07), (.11, .02, .9, .4, .08), (.13, .0, .8, .1, .09))):
-        f = U.leaf(f"ApriVineLeaf{i}", (x, -.03, z), Vector((x, -.03, z)) + Vector((dx, -.3, dz)).normalized() * ln, ln * .30, nu=7, nv=12, cup=0.25)
+        f = U.leaf(f"ShinVineLeaf{i}", (x, -.03, z), Vector((x, -.03, z)) + Vector((dx, -.3, dz)).normalized() * ln, ln * .30, nu=7, nv=12, cup=0.25)
         f.data.materials.append(leaf)
         obs.append(f)
-    ld = bpy.data.lights.new("ApriLanLight", "POINT")
+    ld = bpy.data.lights.new("ShinLanLight", "POINT")
     ld.energy, ld.color, ld.shadow_soft_size = 5.0, tuple(lin("#FFB257")), 0.06
-    lo = bpy.data.objects.new("ApriLanLight", ld)
+    lo = bpy.data.objects.new("ShinLanLight", ld)
     lo.location = (0, 0, .15)
     geo.link(lo)
     lo.lightgroup = U.RIM_GROUP
@@ -201,24 +201,24 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     expr = expr if expr is not None else EXPR_DEFAULT[pose]
     hs = hair_scale
     K.reset()
-    root = B.pivot("Apri", (0, 0, 0))
-    bd = B.Build("apri", root)
-    furm = fur.fur_material("ApriFur", sheen=0.5, roughness=0.34, radial=0.78, coat=0.05, ambient=0.10, tip_power=0.9)
-    skin = U.velvet("ApriSkin", CR, attr="skin_col", grain=0.2)
-    white = U.velvet("ApriPaw", "#F6EAE2", grain=0.3, sss=0.4, sss_radius=(0.8, 0.45, 0.35))
+    root = B.pivot("Shin", (0, 0, 0))
+    bd = B.Build("shinyinli", root)
+    furm = fur.fur_material("ShinFur", sheen=0.5, roughness=0.34, radial=0.78, coat=0.05, ambient=0.10, tip_power=0.9)
+    skin = U.velvet("ShinSkin", CR, attr="skin_col", grain=0.2)
+    white = U.velvet("ShinPaw", "#F6EAE2", grain=0.3, sss=0.4, sss_radius=(0.8, 0.45, 0.35))
 
     # ------------------------------------------------ head
     def shape(c):
         f = c.y < 0
-        mz = math.exp(-((c.x / 0.30) ** 2 + ((c.z + 0.44) / 0.22) ** 2)) if f else 0
-        pf = math.exp(-(((abs(c.x) - 0.13) / 0.13) ** 2 + ((c.z + 0.47) / 0.12) ** 2)) if f else 0
+        mz = math.exp(-((c.x / 0.30) ** 2 + ((c.z + 0.50) / 0.22) ** 2)) if f else 0
+        pf = math.exp(-(((abs(c.x) - 0.12) / 0.12) ** 2 + ((c.z + 0.53) / 0.11) ** 2)) if f else 0
         ck = math.exp(-((c.z + 0.36) / 0.40) ** 2)
-        return (1 + 0.11 * ck, 1 + 0.36 * mz + 0.07 * pf, 1)
-    head = U.ellipsoid("ApriHead", HEAD, R, shape)
-    spec = F.FaceSpec(head_center=tuple(HEAD), direction=(0, -1, 0), name="apri", **FACE)
+        return (1 + 0.11 * ck, 1 + 0.36 * mz + 0.12 * pf, 1)
+    head = U.ellipsoid("ShinHead", HEAD, R, shape)
+    spec = F.FaceSpec(head_center=tuple(HEAD), direction=(0, -1, 0), name="shinyinli", **FACE)
     face = U.Face2(spec, geo.Surface(head), hi_tint="#FFFFFF", fibre=0.6, iris_glow=0.16, sclera="#E9D9D2", iris_size=0.972, iris_off=(0.0, 0.018),
-                   rim=("#4A2419", 0.0034, 0, 360), ink="#3A1E18", lash=2, lash_w=0.0060, lash_len=0.16,
-                   mouth_map={"open": "cub", "grin": "cub"}, cub_w=0.58, mouth_in="#5E1614", tongue="#E4605A", lip="#6A3A30").build(expr)
+                   rim=("#3A1C12", 0.0026, 0, 360), ink="#6A3E30", lash=2, lash_w=0.0060, lash_len=0.16,
+                   mouth_map={"open": "cub", "grin": "cub", "cat": "wcat", "smile": "wcat"}, o_scale=0.48, cub_w=0.58, mouth_in="#7A1E1A", tongue="#F0706A", lip="#6A3A30").build(expr)
     bd.face = face
     HC = np.array(HEAD)
 
@@ -232,7 +232,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         top = fur.smoothstep(0.26, 0.46, y) * 0.35
         k = np.maximum.reduce([low, blaze, brow, top]) * np.where(z > -0.9, 1, 0.3)
         r, t = K.tint(r, t, k, CR, CRT)
-        mg = np.exp(-((x / 0.19) ** 2 + ((y + 0.21) / 0.14) ** 2))
+        mg = np.exp(-((x / 0.19) ** 2 + ((y + 0.25) / 0.14) ** 2))
         r, t = K.tint(r, t, mg * 0.9, "#F1E4DD", "#FFFFFF")
         ck = U.cheeks(face, p, soft=(0.2, 1.6)) * 0.22 * face.blush
         r, t = K.tint(r, t, ck, "#F0A08C", "#FFC9B8")
@@ -259,7 +259,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     def clear(p, n):
         k = face.clear_mask(p) * fur.smoothstep(0.035, 0.060, np.linalg.norm(p - mark, axis=1))
         return k
-    hair_h = K.coat(head, "ApriHead", furm, hcol, hflow, 0.128, under=300000, locks=2900, strands=56, spread=0.020, density=clear, length_fn=hlen,
+    hair_h = K.coat(head, "ShinHead", furm, hcol, hflow, 0.128, under=300000, locks=2900, strands=56, spread=0.020, density=clear, length_fn=hlen,
                     lift_fn=lambda p, n: 0.22 + 0.22 * fur.smoothstep(0.30, 0.52, np.abs(p[:, 0])) + 0.12 * fur.smoothstep(-0.2, 0.5, n[:, 1]),
                     fly=0, hs=hs, seed=seed)
     headstuff = [head] + hair_h + face.objs
@@ -269,13 +269,13 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     # ------------------------------------------------ ears
     soft = []
     ears = []
-    esk = U.velvet("ApriEar", "#E59A6C", attr="skin_col", grain=0.25, sss=0.5, sss_radius=(1.0, 0.4, 0.25))
+    esk = U.velvet("ShinEar", "#E59A6C", attr="skin_col", grain=0.25, sss=0.5, sss_radius=(1.0, 0.4, 0.25))
     gold = K.gold()
     sapph = K.blade_mat("Sapphire", "#1B2E9E", "#4F74F0", glow=0.10, alpha=1.0)
     glass = K.blade_mat("GlassLeaf", "#8F86E6", "#D6D2FF", glow=0.10, alpha=0.80)
     drop = [K.crystal_mat("LilacGem", "#B9A6F2", 0.25), K.crystal_mat("LilacGemL", "#EFE6FF", 0.45), K.crystal_mat("LilacGemD", "#8E7BD8", 0.15)]
     for side in (-1, 1):
-        e = K.ear(f"ApriEar{side}", 0.285, 0.66, 0.070, 0.085, esk, sharp=2.6)
+        e = K.ear(f"ShinEar{side}", 0.285, 0.66, 0.070, 0.085, esk, sharp=2.6)
         c0, n0, _ = geo.mesh_arrays(e)
         inn = (fur.smoothstep(0.15, -0.55, n0[:, 1]) * fur.smoothstep(0.25, 0.15, np.abs(c0[:, 0]) / np.maximum(0.25, 1 - (c0[:, 2] / 0.70) ** 2.6)))[:, None]
         U.paint(e, lin("#F0B07C") * (1 - inn) + lin("#E8906A") * inn)
@@ -287,41 +287,41 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
             r, t = K.tint(r, t, fur.smoothstep(0.1, -0.6, n[:, 1]) * 0.7, "#EDA27C", "#FBD2B8")
             return K.vary(r, t, rng)
         up = lambda p, n: np.c_[p[:, 0] * 1.2, p[:, 0] * 0 + 0.1, np.ones(len(p))]
-        h1 = K.coat(e, f"ApriEarFur{side}", furm, ecol, up, 0.075, under=90000, locks=1000, strands=36, spread=0.014, lift=0.40, density=out, hs=hs, seed=seed + 11 + side)
-        h1 += K.coat(e, f"ApriEarFine{side}", furm, ecol, up, 0.045, under=70000, locks=0, lift=0.22, density=lambda p, n: fur.smoothstep(0.1, -0.2, n[:, 1]),
+        h1 = K.coat(e, f"ShinEarFur{side}", furm, ecol, up, 0.075, under=90000, locks=1000, strands=36, spread=0.014, lift=0.40, density=out, hs=hs, seed=seed + 11 + side)
+        h1 += K.coat(e, f"ShinEarFine{side}", furm, ecol, up, 0.045, under=70000, locks=0, lift=0.22, density=lambda p, n: fur.smoothstep(0.1, -0.2, n[:, 1]),
                      hs=hs, seed=seed + 13 + side)
 
         # long cream hair growing over the opening from the inner side
         def dn(p, n, side=side):
             u = -side * p[:, 0]
             return np.where((n[:, 1] < 0.1) & (u > 0.035) & (u < 0.19) & (p[:, 2] < 0.40) & (p[:, 2] > 0.02), 1.0, 0.0)
-        h2 = fur.grow(e, fur.Groom(count=int(8500 * hs), length=0.27, length_var=0.45, lift=0.24, bend=0.20, frizz=0.05, curl_amp=0.010, clump=0.55,
-                                   clump_size=0.022, clump2=0, radius_root=0.0019, radius_tip=0.0002, density=dn, color_fn=U.cols("#F2B48E", "#FFF8EE"),
-                                   comb=lambda p, n, s=side: np.c_[np.full(len(p), s * 0.45), p[:, 0] * 0 - 0.10, np.ones(len(p))], seed=seed + 15 + side), f"ApriEarIn{side}", furm)
+        h2 = fur.grow(e, fur.Groom(count=int(6500 * hs), length=0.29, length_var=0.45, lift=0.24, bend=0.20, frizz=0.05, curl_amp=0.010, clump=0.55,
+                                   clump_size=0.022, clump2=0, radius_root=0.0019, radius_tip=0.0002, density=dn, color_fn=U.cols("#F0A06A", "#FFF6E6"),
+                                   comb=lambda p, n, s=side: np.c_[np.full(len(p), s * 0.45), p[:, 0] * 0 - 0.10, np.ones(len(p))], seed=seed + 15 + side), f"ShinEarIn{side}", furm)
         # jewellery at the ear root
         J = []
-        fl = _sapphire(f"ApriSaph{side}", 0.072, sapph, gold)
+        fl = _sapphire(f"ShinSaph{side}", 0.072, sapph, gold)
         J += K.put(fl, K.frame((side * 0.02, -0.17, 0.045), (side * 0.15, -1, 0.05)))
-        lf = U.leaf(f"ApriLeaf{side}", (-side * 0.05, -0.15, 0.08), (-side * 0.13, -0.16, 0.25), 0.052, bow=0.05 * side)
+        lf = U.leaf(f"ShinLeaf{side}", (-side * 0.05, -0.15, 0.08), (-side * 0.13, -0.16, 0.25), 0.052, bow=0.05 * side)
         lf.data.materials.append(glass)
         J.append(lf)
         for i in range(7):                                              # gold filigree sprig
             a = Vector((side * (0.035 + 0.012 * i), -0.170, -0.030 - 0.013 * i))
-            g1 = U.leaf(f"ApriGold{side}{i}", a, a + Vector((side * (0.058 if i % 2 else -0.042), -0.014, -0.020)), 0.020, nu=5, nv=8, cup=0.4)
+            g1 = U.leaf(f"ShinGold{side}{i}", a, a + Vector((side * (0.058 if i % 2 else -0.042), -0.014, -0.020)), 0.020, nu=5, nv=8, cup=0.4)
             g1.data.materials.append(gold)
-            b1 = geo.uv_sphere(f"ApriBead{side}{i}", r=0.0085, seg=12, rings=8, loc=tuple(a + Vector((side * (-0.012 if i % 2 else 0.018), -0.012, 0.010))))
+            b1 = geo.uv_sphere(f"ShinBead{side}{i}", r=0.0085, seg=12, rings=8, loc=tuple(a + Vector((side * (-0.012 if i % 2 else 0.018), -0.012, 0.010))))
             b1.data.materials.append(gold)
             J += [g1, b1]
-        J.append(K.tube(f"ApriStem{side}", [(side * 0.03, -0.165, 0.0), (side * 0.075, -0.170, -0.06), (side * 0.13, -0.165, -0.155)], 0.0045, gold))
+        J.append(K.tube(f"ShinStem{side}", [(side * 0.03, -0.165, 0.0), (side * 0.075, -0.170, -0.06), (side * 0.13, -0.165, -0.155)], 0.0045, gold))
         ch = [Vector((side * 0.132, -0.170, -0.150 - 0.016 * i)) for i in range(6)]
         for i, c in enumerate(ch):
-            q = geo.uv_sphere(f"ApriChain{side}{i}", r=0.0062, seg=10, rings=6, loc=tuple(c))
+            q = geo.uv_sphere(f"ShinChain{side}{i}", r=0.0062, seg=10, rings=6, loc=tuple(c))
             q.data.materials.append(gold)
             J.append(q)
-        J += K.put([_gem(f"ApriDrop{side}", 0.021, 0.115, drop)], Matrix.Translation(ch[-1]))
+        J += K.put([_gem(f"ShinDrop{side}", 0.021, 0.115, drop)], Matrix.Translation(ch[-1]))
         K.put(J, Matrix.Translation(jewels[0 if side < 0 else 1] + Vector((0, -0.045, -0.045))) @ Matrix.Rotation(math.radians(-side * 14), 4, "Z") @ Matrix.Scale(1.25, 4) @ Matrix.Translation((0, 0.16, 0)))
         headstuff += J
-        ep = B.pivot(f"ApriEarPivot{side}", (0, 0, 0))
+        ep = B.pivot(f"ShinEarPivot{side}", (0, 0, 0))
         B.attach([e] + h1 + [h2], ep)
         ep.matrix_world = Matrix.Translation(HEAD + Vector((side * 0.335, 0.03, 0.190))) @ Euler((math.radians(-4), math.radians(side * 33), math.radians(-side * 16))).to_matrix().to_4x4()
         ears.append(ep)
@@ -333,16 +333,16 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     # forehead crystal flower
     ice = [K.crystal_mat("IceA", "#1238FF", 0.75), K.crystal_mat("IceB", "#5B74FF", 0.85), K.crystal_mat("IceC", "#A58CFF", 0.80)]
     core = K.mat("IceCore", "#EAF4FF", emit=2.2, ecol="#BFE0FF")
-    q, nq = face.on_face(0.0, 0.215, 0.050)
-    fl = K.put(_ice_flower("ApriMark", 0.102, 6, ice, core), K.frame(q, nq, roll=0.2))
+    q, nq = face.on_face(0.0, 0.215, 0.026)
+    fl = K.put(_ice_flower("ShinMark", 0.102, 6, ice, core), K.frame(q, nq, roll=0.2))
     headstuff += fl
     bd.extra += fl
 
     # ------------------------------------------------ body
     CC, CR3 = Vector((0, -0.10, 0.70)), (0.365, 0.325, 0.405)
     RC, RR = Vector((0, 0.34, 0.385)), (0.395, 0.420, 0.375)
-    chest = U.ellipsoid("ApriChest", CC, CR3, lambda c: (1 + 0.10 * max(0, -c.z), 1, 1))
-    rump = U.ellipsoid("ApriRump", RC, RR)
+    chest = U.ellipsoid("ShinChest", CC, CR3, lambda c: (1 + 0.10 * max(0, -c.z), 1, 1))
+    rump = U.ellipsoid("ShinRump", RC, RR)
     lil = "#9A8FDC"
 
     def bcol(p, n, rng):
@@ -363,9 +363,9 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         ob.data.materials.append(skin)
     inside = lambda p, c, r: np.linalg.norm((p - np.array(c)) / np.array(r), axis=1)
     clen = lambda p, n: 0.45 + 0.55 * fur.smoothstep(0.05, -0.20, p[:, 1]) * fur.smoothstep(0.42, 0.70, p[:, 2])
-    h_ch = K.coat(chest, "ApriChest", furm, bcol, down, 0.235, under=110000, locks=950, strands=80, spread=0.026, leaf=1.25, lift=0.30,
+    h_ch = K.coat(chest, "ShinChest", furm, bcol, down, 0.235, under=110000, locks=950, strands=80, spread=0.026, leaf=1.25, lift=0.30,
                   density=lambda p, n: fur.smoothstep(0.9, 1.02, inside(p, RC, RR)), length_fn=clen, curl=0.10, fly=0, hs=hs, seed=seed + 21)
-    h_ru = K.coat(rump, "ApriRump", furm, bcol, down, 0.125, under=130000, locks=1100, strands=50, spread=0.020, lift=0.26,
+    h_ru = K.coat(rump, "ShinRump", furm, bcol, down, 0.125, under=130000, locks=1100, strands=50, spread=0.020, lift=0.26,
                   density=lambda p, n: fur.smoothstep(0.9, 1.02, inside(p, CC, CR3)) * fur.smoothstep(0.01, 0.06, p[:, 2]), hs=hs, seed=seed + 25)
     bodystuff = [chest, rump] + h_ch + h_ru
     bd.meshes += [chest, rump]
@@ -382,26 +382,26 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     for side in (-1, 1):
         x = side * 0.190
         tx = [((x + (i - 1) * 0.070, -0.535 + 0.014 * abs(i - 1), 0.058), 0.050) for i in range(3)]
-        fl_ = K.limb(f"ApriFore{side}", [(x * 0.95, -0.20, 0.52), (x, -0.30, 0.26), (x, -0.36, 0.10), (x, -0.44, 0.085)], [0.165, 0.132, 0.116, 0.104], white)
-        hf = K.coat(fl_, f"ApriForeFur{side}", furm, lcol, lambda p, n: np.c_[p[:, 0] * 0, -0.25 * np.ones(len(p)), -np.ones(len(p))], 0.085, under=52000, locks=420,
+        fl_ = K.limb(f"ShinFore{side}", [(x * 0.95, -0.20, 0.52), (x, -0.30, 0.26), (x, -0.36, 0.10), (x, -0.44, 0.085)], [0.165, 0.132, 0.116, 0.104], white)
+        hf = K.coat(fl_, f"ShinForeFur{side}", furm, lcol, lambda p, n: np.c_[p[:, 0] * 0, -0.25 * np.ones(len(p)), -np.ones(len(p))], 0.085, under=52000, locks=420,
                     strands=44, spread=0.016, lift=0.28, length_fn=lambda p, n: 0.16 + 0.84 * fur.smoothstep(0.10, 0.34, p[:, 2]),
                     density=lambda p, n: fur.smoothstep(0.004, 0.03, p[:, 2]), hs=hs, seed=seed + 31 + side)
         hx = side * 0.360
         tx = [((hx + (i - 1) * 0.058, -0.195 + 0.012 * abs(i - 1), 0.058), 0.046) for i in range(3)]
-        hl = K.limb(f"ApriHind{side}", [(hx, 0.12, 0.13), (hx, -0.02, 0.088), (hx, -0.12, 0.078)], [0.120, 0.096, 0.090], white)
-        hh = K.coat(hl, f"ApriHindFur{side}", furm, U.cols("#EADBD0", CRT), lambda p, n: np.c_[p[:, 0] * 0, -np.ones(len(p)), -0.3 * np.ones(len(p))], 0.040,
+        hl = K.limb(f"ShinHind{side}", [(hx, 0.12, 0.13), (hx, -0.02, 0.088), (hx, -0.12, 0.078)], [0.120, 0.096, 0.090], white)
+        hh = K.coat(hl, f"ShinHindFur{side}", furm, U.cols("#EADBD0", CRT), lambda p, n: np.c_[p[:, 0] * 0, -np.ones(len(p)), -0.3 * np.ones(len(p))], 0.040,
                     under=26000, locks=0, lift=0.3, density=lambda p, n: fur.smoothstep(0.004, 0.03, p[:, 2]), hs=hs, seed=seed + 35 + side)
         tb = []
         for tag2, (cx, cy, cz), wd in (("f", (x, -0.505, 0.062), 0.064), ("h", (hx, -0.185, 0.058), 0.058)):
             for i in range(3):
                 u_ = i - 1
-                o = U.ellipsoid(f"ApriToe{tag2}{side}{i}", (cx + u_ * wd, cy + 0.018 * abs(u_), cz), (wd * 0.60, 0.078, cz * 0.98), seg=32, rings=20)
+                o = U.ellipsoid(f"ShinToe{tag2}{side}{i}", (cx + u_ * wd, cy + 0.018 * abs(u_), cz), (wd * 0.52, 0.084, cz * 0.98), seg=32, rings=20)
                 o.data.materials.append(white)
                 tf = fur.grow(o, fur.Groom(count=int(3200 * hs), length=0.013, length_var=0.4, lift=0.4, bend=0.4, frizz=0.1, clump=0.1, clump_size=0.02, clump2=0,
-                                           radius_root=0.0018, radius_tip=0.0003, color_fn=U.cols("#E3CFC4", CRT), seed=seed + 60 + i), f"ApriToeFur{tag2}{side}{i}", furm)
+                                           radius_root=0.0018, radius_tip=0.0003, color_fn=U.cols("#E3CFC4", CRT), seed=seed + 60 + i), f"ShinToeFur{tag2}{side}{i}", furm)
                 tb.append((tag2, o, tf))
         for tag, obs, loc in (("F", [fl_] + hf, (x, -0.2, 0.5)), ("H", [hl] + hh, (hx, 0.1, 0.2))):
-            fp = B.pivot(f"Apri{tag}{side}", loc)
+            fp = B.pivot(f"Shin{tag}{side}", loc)
             mine = [q_ for g_, o_, f_ in tb if g_ == tag.lower() for q_ in (o_, f_)]
             B.attach(obs + mine, fp)
             bd.meshes += mine[::2]
@@ -412,7 +412,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
 
     # ------------------------------------------------ tail: orange -> cream -> lilac tip
     sp = [(-0.10, 0.70, 0.24), (-0.38, 0.80, 0.26), (-0.60, 0.80, 0.48), (-0.66, 0.78, 0.76), (-0.62, 0.76, 1.00), (-0.70, 0.75, 1.20), (-0.86, 0.74, 1.32)]
-    core_t, tcomb = K.plume("ApriTail", sp, [0.11, 0.19, 0.250, 0.255, 0.205, 0.120, 0.035], U.velvet("ApriTailSkin", OR, grain=0.2), res=0.024)
+    core_t, tcomb = K.plume("ShinTail", sp, [0.11, 0.19, 0.250, 0.255, 0.205, 0.120, 0.035], U.velvet("ShinTailSkin", OR, grain=0.2), res=0.024)
 
     def tcol(p, n, rng):
         z = p[:, 2] + 0.04 * np.sin(p[:, 0] * 23 + p[:, 1] * 17)
@@ -420,10 +420,10 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         r, t = K.tint(r, t, fur.smoothstep(0.72, 0.98, z), "#DCCFD8", "#FFFBF8")
         r, t = K.tint(r, t, fur.smoothstep(1.02, 1.22, z), "#8E84E0", "#D9D2FF")
         return K.vary(r, t, rng)
-    h_t = K.coat(core_t, "ApriTailFur", furm, tcol, tcomb, 0.25, under=170000, locks=1700, strands=78, spread=0.026, leaf=1.1, lift=0.27, curl=0.10, fly=0, hs=hs, seed=seed + 41)
+    h_t = K.coat(core_t, "ShinTailFur", furm, tcol, tcomb, 0.25, under=170000, locks=1700, strands=78, spread=0.026, leaf=1.1, lift=0.27, curl=0.10, fly=0, hs=hs, seed=seed + 41)
     ts = Vector((-0.66, 0.385, 0.66))
-    J = K.put(_ice_flower("ApriTailFl", 0.108, 6, ice, core), K.frame(ts, (-0.25, -1, 0.1)))
-    tp = B.pivot("ApriTailPivot", sp[0])
+    J = K.put(_ice_flower("ShinTailFl", 0.108, 6, ice, core), K.frame(ts, (-0.25, -1, 0.1)))
+    tp = B.pivot("ShinTailPivot", sp[0])
     B.attach([core_t] + h_t + J, tp)
     bd.meshes.append(core_t)
     bd.hair += h_t
@@ -431,16 +431,16 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     soft.append((tp, "y", 11.0))
 
     # ------------------------------------------------ lilac glass feathers on the shoulders
-    wing = K.blade_mat("LilacFeather", "#6E68D4", "#B9B2F6", glow=0.05, alpha=0.95)
+    wing = K.blade_mat("LilacFeather", "#7F7ADF", "#D2CDFF", glow=0.08, alpha=0.95)
     wp = []
     for side in (-1, 1):
-        w = B.pivot(f"ApriWing{side}", (side * 0.27, 0.02, 0.88))
+        w = B.pivot(f"ShinWing{side}", (side * 0.27, 0.02, 0.88))
         for i, (bx, by, bz, dx, dy, dz, L, wd) in enumerate((
                 (0.27, 0.00, 0.80, 0.90, 0.72, 0.20, 0.62, 0.100), (0.30, -0.02, 0.76, 0.92, 0.70, 0.00, 0.50, 0.095), (0.32, -0.04, 0.72, 0.92, 0.68, -0.20, 0.37, 0.080),
                 (0.33, -0.06, 0.68, 0.86, 0.60, -0.36, 0.28, 0.066), (0.345, -0.20, 0.74, 0.86, 0.40, -0.02, 0.27, 0.062), (0.350, -0.21, 0.70, 0.84, 0.35, -0.34, 0.25, 0.060),
                 (0.345, -0.23, 0.67, 0.62, 0.20, -0.70, 0.21, 0.052), (0.290, -0.37, 0.72, 0.70, -0.30, -0.10, 0.22, 0.050), (0.290, -0.38, 0.68, 0.55, -0.35, -0.60, 0.20, 0.046))):
             a0 = Vector((side * bx, by - 0.05, bz))
-            f = U.leaf(f"ApriFeather{side}{i}", a0, a0 + Vector((side * dx, dy, dz)).normalized() * L, wd, normal=(side * 0.55, -1, 0.30), bow=-side * 0.12, cup=0.20, sharp=0.62)
+            f = U.leaf(f"ShinFeather{side}{i}", a0, a0 + Vector((side * dx, dy, dz)).normalized() * L, wd, normal=(side * 0.55, -1, 0.30), bow=-side * 0.12, cup=0.16, sharp=0.92)
             f.data.materials.append(wing)
             B.attach([f], w)
             bd.extra.append(f)
@@ -450,39 +450,39 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     # ------------------------------------------------ collar, star, pendant
     an = np.linspace(math.radians(-200), math.radians(20), 40)
     ring = [(math.cos(a) * 0.405, -0.10 + math.sin(a) * 0.465, 0.850 + 0.070 * math.sin(a)) for a in an]
-    neck = _braid("ApriCollar", ring, 0.020, [K.mat("Cord1", "#A99BC9", rough=0.7), K.mat("Cord2", "#C99A7E", rough=0.7), K.mat("Cord3", "#8C93C0", rough=0.7)], turns=16)
+    neck = _braid("ShinCollar", ring, 0.020, [K.mat("Cord1", "#A99BC9", rough=0.7), K.mat("Cord2", "#C99A7E", rough=0.7), K.mat("Cord3", "#8C93C0", rough=0.7)], turns=16)
     fz = Vector((0, -0.605, 0.762))
-    st = K.put(_star("ApriStar", 0.055, gold), K.frame(fz, (0, -1, 0.1)))
-    lk = K.tube("ApriLink", [(math.cos(a) * 0.012, 0, math.sin(a) * 0.012) for a in np.linspace(0, 6.28, 13)[:-1]], 0.0035, gold, cyclic=True)
+    st = K.put(_star("ShinStar", 0.055, gold), K.frame(fz, (0, -1, 0.1)))
+    lk = K.tube("ShinLink", [(math.cos(a) * 0.012, 0, math.sin(a) * 0.012) for a in np.linspace(0, 6.28, 13)[:-1]], 0.0035, gold, cyclic=True)
     K.put([lk], Matrix.Translation(fz + Vector((0, 0, -0.058))))
-    ld = bpy.data.lights.new("ApriGemLight", "POINT")
+    ld = bpy.data.lights.new("ShinGemLight", "POINT")
     ld.energy, ld.color, ld.shadow_soft_size = 1.8, tuple(lin("#5AA8FF")), 0.05
-    lo = bpy.data.objects.new("ApriGemLight", ld)
+    lo = bpy.data.objects.new("ShinGemLight", ld)
     lo.location = fz + Vector((0, -0.12, -0.16))
     geo.link(lo)
     lo.lightgroup = U.RIM_GROUP
-    l2 = bpy.data.lights.new("ApriMarkLight", "POINT")
+    l2 = bpy.data.lights.new("ShinMarkLight", "POINT")
     l2.energy, l2.color, l2.shadow_soft_size = 0.55, tuple(lin("#6E8CFF")), 0.04
-    lm = bpy.data.objects.new("ApriMarkLight", l2)
+    lm = bpy.data.objects.new("ShinMarkLight", l2)
     lm.location = q + nq * 0.10
     geo.link(lm)
     lm.lightgroup = U.RIM_GROUP
     headstuff.append(lm)
-    gem = _gem("ApriGem", 0.050, 0.205, [K.crystal_mat("BlueGem", "#1668FF", 0.90), K.crystal_mat("BlueGemL", "#7CCBFF", 1.35), K.crystal_mat("BlueGemD", "#0B35D6", 0.60)], waist=0.42)
-    gp = B.pivot("ApriGemPivot", tuple(fz + Vector((0, -0.005, -0.065))))
+    gem = _gem("ShinGem", 0.050, 0.205, [K.crystal_mat("BlueGem", "#1E7BFF", 1.25), K.crystal_mat("BlueGemL", "#8FDCFF", 2.1), K.crystal_mat("BlueGemD", "#1450F0", 0.95)], waist=0.42)
+    gp = B.pivot("ShinGemPivot", tuple(fz + Vector((0, -0.005, -0.065))))
     K.put([gem], Matrix.Translation(fz + Vector((0, -0.005, -0.068))))
     B.attach([gem], gp)
     soft.append((gp, "x", 14.0))
     bd.extra += neck + st + [lk, gem]
 
     rg = np.random.default_rng(seed)
-    dust, dm = [], K.mat("ApriDust", "#E9E2FF", emit=1.6, ecol="#D8D0FF")
+    dust, dm = [], K.mat("ShinDust", "#E9E2FF", emit=1.6, ecol="#D8D0FF")
     for ob, off, n_, pv in ((rump, 0.075, 34, None), (core_t, 0.10, 34, tp), (head, 0.070, 26, "head")):
         co, nr, tri = geo.mesh_arrays(ob)
         for k in rg.choice(len(co), n_, replace=False):
             if nr[k][1] > 0.6 or co[k][2] < 0.12:
                 continue
-            o = geo.uv_sphere(f"ApriDust{len(dust)}", r=rg.uniform(0.0022, 0.0050), seg=8, rings=6, loc=tuple(co[k] + nr[k] * off))
+            o = geo.uv_sphere(f"ShinDust{len(dust)}", r=rg.uniform(0.0022, 0.0050), seg=8, rings=6, loc=tuple(co[k] + nr[k] * off))
             o.data.materials.append(dm)
             o.visible_shadow = False
             dust.append(o)
@@ -495,12 +495,12 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     lamp = _lantern((-0.62, -0.50, 0.0)) if props else []
     bd.extra += lamp
     if lamp:
-        lp = B.pivot("ApriLampPivot", (0, 0, 0))
+        lp = B.pivot("ShinLampPivot", (0, 0, 0))
         B.attach(lamp, lp)
 
     # ------------------------------------------------ rig
-    piv = B.pivot("ApriPivot", (0, 0, 0.25), root)
-    hp = B.pivot("ApriHeadPivot", (0, -0.06, 0.98), piv)
+    piv = B.pivot("ShinPivot", (0, 0, 0.25), root)
+    hp = B.pivot("ShinHeadPivot", (0, -0.06, 0.98), piv)
     for o in headstuff + ears:
         B.parent_keep(o, hp)
     for o in bodystuff + [tp] + wp + neck + st + [lk, gp, lo]:
