@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/cues.dart';
 import '../core/models.dart';
 import '../core/scheduler.dart';
 import '../core/services.dart';
@@ -88,6 +89,16 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
   }
 
   void _react(Reminder r, OccStatus s) {
+    switch (s) {
+      case OccStatus.done:
+        cue(r.med != null ? Cue.medTaken : Cue.noticeDone);
+        voiceCue(r.companion, 'happy');
+      case OccStatus.snoozed:
+        cue(Cue.noticeSnooze);
+      case OccStatus.skipped:
+        cue(Cue.noticeSkip);
+      default:
+    }
     final c = creatureById(r.companion);
     final who = c.zh;
     final reaction = switch (s) {

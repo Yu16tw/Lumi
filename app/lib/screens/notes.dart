@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/cues.dart';
 import '../core/models.dart';
 import '../core/notes.dart';
 import '../core/services.dart';
@@ -291,6 +292,7 @@ class _NoteEditorState extends State<NoteEditor> {
     }
     final id = await store.notes.save(cur);
     n = (await store.notes.byId(id))!;
+    cue(Cue.craftDone);
     if (pop && mounted) Navigator.of(context).pop();
     return id;
   }
