@@ -7,6 +7,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+from . import face as F
 from . import fur, geo
 from . import ultra as U
 from .creatures import base as B
@@ -179,11 +180,11 @@ def plume(name, spine, radii, skin, res=0.02):
 
 
 def coat(ob, name, material, colors, comb, length, under=100000, locks=1200, strands=50, spread=0.022, lift=0.35, lift_fn=None,
-         density=None, length_fn=None, curl=0.08, leaf=0.9, thin=0.55, wander=0.25, gather=0.86, bend=0.5, fly=0, hs=1.0, seed=1, r=0.0020):
+         density=None, length_fn=None, curl=0.08, leaf=0.9, thin=0.60, wander=0.30, gather=0.80, bend=0.5, fly=0, hs=1.0, seed=1, r=0.0017):
     """Undercoat + hand-groomed tufts + optional flyaways as one coat."""
     lf = lift_fn or (lambda p, n: np.full(len(p), lift))
-    out = [fur.grow(ob, fur.Groom(count=int(under * hs), length=length * 0.55, length_var=0.4, lift_fn=lf, bend=bend, comb=comb, frizz=0.08,
-                                  curl_amp=0.010, clump=0.3, clump_size=0.03, clump2=0, radius_root=r * 1.08, radius_tip=0.0003,
+    out = [fur.grow(ob, fur.Groom(count=int(under * 1.2 * hs), length=length * 0.62, length_var=0.45, lift_fn=lf, bend=bend, comb=comb, frizz=0.07,
+                                  curl_amp=0.012, clump=0.18, clump_size=0.022, clump2=0, radius_root=r * 1.08, radius_tip=0.0003,
                                   density=density, length_fn=length_fn, color_fn=colors, seed=seed), name + "Under", material)]
     if locks:
         out.append(U.tufts(ob, name + "Tufts", material, count=int(locks * max(hs, .1)), strands=max(6, int(strands * hs)), length=length, spread=spread,
@@ -207,3 +208,366 @@ def fullc(p, a, b):
 def vary(r, t, rng, v=0.05):
     j = 1 + rng.normal(0, v, (len(r), 1))
     return np.clip(r * j, 0, 1), np.clip(t * (1 + (j - 1) * 0.4), 0, 1)
+
+
+# --------------------------------------------------------------------------- bookkeeping
+def flat(x):
+    for o in x:
+        if isinstance(o, (list, tuple)):
+            yield from flat(o)
+        elif o is not None:
+            yield o
+
+
+class Rig:
+    """One friend under construction: which part hangs on which pivot, the coat
+    material, seeds, and the joints that move late (ears, tail, pendants)."""
+
+    def __init__(self, fid, pose, poses, expr, default, seed, hs, **furkw):
+        reset()
+        self.id, self.t, self.pose, self.pz = fid, fid.capitalize(), pose, poses[pose]
+        self.expr = expr if expr is not None else default[pose]
+        self.hs, self._seed = hs, seed
+        self.root = B.pivot(self.t, (0, 0, 0))
+        self.bd = B.Build(fid, self.root)
+        self.bd.joints = {}
+        self.fur = fur.fur_material(self.t + "Fur", **{**dict(sheen=0.42, roughness=0.36, radial=0.80, coat=0.04, ambient=0.09, tip_power=0.85), **furkw})
+        self.on = {"head": [], "body": [], "root": [], "feet": []}
+        self.soft, self.rng = [], np.random.default_rng(seed)
+
+    def seed(self):
+        self._seed += 7
+        return self._seed
+
+    def reg(self, obs, mesh=False):
+        for o in obs:
+            if o.type == "CURVES":
+                self.bd.hair.append(o)
+            elif o.type in ("MESH", "CURVE"):
+                (self.bd.meshes if mesh else self.bd.extra).append(o)
+
+    def add(self, where, *obs, mesh=False):
+        obs = list(flat(obs))
+        self.reg(obs, mesh)
+        self.on[where] += obs
+        return obs
+
+    def joint(self, name, loc, obs, where="body", axis=None, amp=0.0, to=None):
+        """Pivot that carries `obs`. `to` = matrix: parts were built at the origin
+        and the finished group is then moved there."""
+        obs = list(flat(obs))
+        p = B.pivot(self.t + name, (0, 0, 0) if to is not None else loc)
+        B.attach(obs, p)
+        if to is not None:
+            p.matrix_world = to
+            B.update()
+        self.reg(obs)
+        self.on[where].append(p)
+        self.bd.joints[name] = p
+        if axis:
+            self.soft.append((p, axis, amp))
+        return p
+
+    def coat(self, ob, name, colors, comb, length, **kw):
+        return coat(ob, self.t + name, kw.pop("material", self.fur), colors, comb, length, hs=self.hs, seed=self.seed(), **kw)
+
+    def skin(self, ob, colors, material=None, sss=0.4, radius=(0.8, 0.45, 0.35), grain=0.22):
+        """Paint the skin under the coat with the root colours of the coat."""
+        co, nr, _ = geo.mesh_arrays(ob)
+        U.paint(ob, colors(co, nr, np.random.default_rng(1))[0])
+        ob.data.materials.append(material or U.velvet(self.t + "Skin", "#FFFFFF", attr="skin_col", grain=grain, sss=sss, sss_radius=radius))
+        return ob
+
+    # ---- head
+    def head(self, center, R, shape, face, **eye):
+        self.H, self.R = Vector(center), R
+        ob = U.ellipsoid(self.t + "Head", self.H, R, shape)
+        spec = F.FaceSpec(head_center=tuple(self.H), direction=(0, -1, 0), name=self.id, **face)
+        self.face = U.Face2(spec, geo.Surface(ob), **{**dict(hi_tint="#FFFFFF", fibre=0.6, iris_glow=0.16), **eye}).build(self.expr)
+        self.bd.face = self.face
+        self.headm = ob
+        return ob, self.face
+
+    def head_coat(self, col, length, front=0.30, cheek=0.5, spots=(), under=300000, locks=2700, strands=52, spread=0.020, flow=None, lift=0.22,
+                  side_lift=0.22, cheek_z=(0.18, -0.07), density=None, len_fn=None, droop=0.35, edge=(0.35, 1.0), **kw):
+        """Coat that is short velvet round the features and long at the rim.
+        spots = [(point, r0, r1)] keeps the fur away from ornaments."""
+        fc, H, R, face = np.array(self.H + Vector((0, -self.R[1] - 0.17, -0.11))), self.H, self.R, self.face
+        self.skin(self.headm, col)
+
+        def hflow(p, n):
+            v = U.unit(p - fc)
+            v[:, 1] = np.maximum(v[:, 1], 0.05)
+            v[:, 2] -= droop * fur.smoothstep(H.z + 0.08, H.z - 0.22, p[:, 2])
+            return v
+
+        def hlen(p, n):
+            x, y, z = face.plate_coords(p)
+            e = fur.smoothstep(edge[0], edge[1], np.sqrt((x / (R[0] * 0.89)) ** 2 + ((y + 0.05) / (R[2] * 0.85)) ** 2))
+            ck = fur.smoothstep(R[0] * 0.61, R[0] * 0.93, np.abs(p[:, 0] - H.x)) * fur.smoothstep(H.z + cheek_z[0], H.z + cheek_z[1], p[:, 2])
+            k = (front + (1 - front) * e) * face.short_mask(p) * (1 + cheek * ck)
+            return k * len_fn(p, n) if len_fn else k
+
+        def dens(p, n):
+            k = face.clear_mask(p)
+            for q, a, b in spots:
+                k = k * fur.smoothstep(a, b, np.linalg.norm(p - np.array(q), axis=1))
+            return k * density(p, n) if density else k
+        return self.coat(self.headm, "HeadFur", col, flow or hflow, length, under=under, locks=locks, strands=strands, spread=spread, density=dens, length_fn=hlen,
+                         lift_fn=lambda p, n: lift + side_lift * fur.smoothstep(R[0] * 0.54, R[0] * 0.93, np.abs(p[:, 0] - H.x)) + 0.12 * fur.smoothstep(-0.2, 0.5, n[:, 1]), **kw)
+
+    def surf(self, ob):
+        return geo.Surface(ob)
+
+    def finish(self, head_at, body_at=(0, 0, 0.25), center=(0, 0, 1.05), nod=3.0, feet_follow=("happy",)):
+        pz, bd = self.pz, self.bd
+        piv = B.pivot(self.t + "Pivot", body_at, self.root)
+        hp = B.pivot(self.t + "HeadPivot", head_at, piv)
+        for o in self.on["head"]:
+            B.parent_keep(o, hp)
+        for o in self.on["body"]:
+            B.parent_keep(o, piv)
+        for o in self.on["feet"]:
+            B.parent_keep(o, piv if self.pose in feet_follow else self.root)
+        for o in self.on["root"]:
+            B.parent_keep(o, self.root)
+        B.update()
+        hp.rotation_euler = [math.radians(a) for a in pz.get("head", (0, 0, 0))]
+        piv.rotation_euler = [math.radians(a) for a in pz.get("tilt", (0, 0, 0))]
+        piv.scale = pz.get("sq", (1, 1, 1))
+        self.root.location.z = pz.get("h", 0.0)
+        self.soft.append((hp, "x", nod))
+        bd.parts = {"body": piv, "head": hp}
+        bd.soft, bd.feet = self.soft, self.on["feet"]
+        bd.center = Vector(center) + Vector((0, 0, pz.get("h", 0.0)))
+        bd.pose = self.pose
+        return bd
+
+
+# --------------------------------------------------------------------------- anatomy
+def axes(aim, back):
+    """Rotation with local Y along `aim` and local Z towards `back`."""
+    y = Vector(aim).normalized()
+    z = (Vector(back) - y * Vector(back).dot(y)).normalized()
+    return Matrix((y.cross(z), y, z)).transposed().to_4x4()
+
+
+def paw(name, at, aim, back, r, n, material, long=0.62, fan=0.30, curl=0.35, thick=0.62, finger=None, out=0.72, claw=None, claw_len=0.5):
+    """Little hand or foot: palm + n separate rounded fingers. aim = direction of
+    the fingers, back = direction of the back of the hand."""
+    M_ = Matrix.Translation(at) @ axes(aim, back)
+    f = finger or 0.92 / n
+    obs = [U.ellipsoid(name + "Palm", (0, 0, 0), (r, r * 0.92, r * thick), seg=40, rings=24)]
+    for i in range(n):
+        u = (i - (n - 1) / 2) / max(1, (n - 1) / 2) if n > 1 else 0
+        L = r * long * (1 - 0.16 * u * u)
+        o = U.ellipsoid(f"{name}Fg{i}", (0, L * 0.75, 0), (r * f, L, r * f * 1.05), seg=28, rings=18)
+        T = Matrix.Translation((u * r * (0.98 - f), r * out * (1 - 0.13 * u * u), 0)) @ Matrix.Rotation(-u * fan, 4, "Z") @ Matrix.Rotation(-curl, 4, "X")
+        o.data.transform(T)
+        obs.append(o)
+        if claw:
+            c = U.ellipsoid(f"{name}Cl{i}", (0, L * 1.72 + r * claw_len * 0.35, -r * f * 0.25), (r * f * 0.48, r * claw_len, r * f * 0.5),
+                            lambda c: (1 - 0.7 * max(0, c.y), 1, 1 - 0.6 * max(0, c.y)), seg=16, rings=12)
+            c.data.transform(T)
+            c.data.materials.append(claw)
+            obs.append(c)
+    for o in obs:
+        if not o.data.materials:
+            o.data.materials.append(material)
+    return put(obs, M_)
+
+
+def fuzz(rg, obs, color, length=0.014, dens=26000, lift=0.45, r=0.0016, comb=None):
+    """Very short velvet fuzz on paws and skin parts."""
+    out = []
+    for o in obs:
+        co, _, tri = geo.mesh_arrays(o)
+        a = 0.5 * np.linalg.norm(np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]]), axis=1).sum()
+        out.append(fur.grow(o, fur.Groom(count=max(40, int(dens * a * 6 * rg.hs)), length=length, length_var=0.4, lift=lift, bend=0.4, frizz=0.1, clump=0.1, clump_size=0.02,
+                                         clump2=0, radius_root=r, radius_tip=0.0003, comb=comb, color_fn=color, seed=rg.seed()), o.name + "Fz", rg.fur))
+    return out
+
+
+def round_ear(name, r, thick, cup, outer, inner, material, tall=1.0, inset=0.74, low=0.0):
+    """Round cupped ear facing -Y; the root sits at the origin, colours painted
+    (outer rim / inner bowl)."""
+    o = geo.uv_sphere(name, r=1.0, seg=72, rings=48)
+    cols = []
+    a, b = U.lin(outer), U.lin(inner)
+    for v in o.data.vertices:
+        x, y, z = v.co
+        q = math.sqrt(x * x + z * z)
+        yy = y * thick * (1.0 + 0.25 * (1 - q))
+        k = 0.0
+        if y < 0:
+            k = max(0.0, 1 - (q / inset) ** 2.6)
+            yy += cup * k ** 0.6
+        cols.append(a * (1 - min(1, k * 2.4)) + b * min(1, k * 2.4))
+        v.co = (x * r * (1 - 0.10 * max(0, -z)), yy - 0.10 * r * x * x, (z * tall + 0.82 * tall - low) * r)
+    o.data.update()
+    U.paint(o, np.array(cols))
+    o.data.materials.append(material)
+    return o
+
+
+def sweep(name, C, W, material, H=None, nu=72, nv=80, up=(0, 0, 1), dent=None, close=True, start=0.0):
+    """Tube with an elliptic cross-section along the smooth path `C`. W / H are the
+    half widths at the path points; dent(u, v) -> relative radius (folds)."""
+    from scipy.interpolate import PchipInterpolator, CubicSpline
+    C = np.array(C, float)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]
+    s /= s[-1]
+    t = np.linspace(0, 1, nv)
+    P_ = CubicSpline(s, C)(t)
+    w = PchipInterpolator(s, W)(t)
+    h = PchipInterpolator(s, H if H is not None else W)(t)
+    T = U.unit(np.gradient(P_, axis=0))
+    X = np.cross(np.array(up, float), T[0])
+    X = X / (np.linalg.norm(X) + 1e-9)
+    vs, at = [], []
+    for j in range(nv):
+        X = X - T[j] * (X @ T[j])
+        X = X / np.linalg.norm(X)
+        Y = np.cross(T[j], X)
+        for i in range(nu):
+            a = 2 * math.pi * i / nu
+            k = dent(a, t[j]) if dent else 1.0
+            vs.append(P_[j] + (X * math.cos(a) * w[j] + Y * math.sin(a) * h[j]) * k)
+            at.append((t[j], a))
+    fs = [(j * nu + i, j * nu + (i + 1) % nu, (j + 1) * nu + (i + 1) % nu, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu)]
+    if close:
+        vs.append(P_[-1] + T[-1] * min(w[-1], h[-1]) * 0.6)
+        at.append((1.0, 0.0))
+        n0 = (nv - 1) * nu
+        fs += [(n0 + i, n0 + (i + 1) % nu, len(vs) - 1) for i in range(nu)]
+    return surface(name, vs, fs, at, material)
+
+
+def surface(name, vs, fs, at, material, thick=0.0):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in vs], [], fs)
+    me.polygons.foreach_set("use_smooth", [True] * len(fs))
+    at = np.array(at, dtype=np.float32)
+    for n, c in (("wt", 0), ("we", 1)):
+        me.attributes.new(n, "FLOAT", "POINT").data.foreach_set("value", at[:, c])
+    me.materials.append(material)
+    o = bpy.data.objects.new(name, me)
+    geo.link(o)
+    if thick:
+        m = o.modifiers.new("Solid", "SOLIDIFY")
+        m.thickness, m.offset = thick, 0
+    return o
+
+
+def sheet(name, fn, material, nu=60, nv=30, thick=0.0, cyclic=False):
+    """Cloth: fn(u 0..1, v 0..1) -> xyz."""
+    vs, at = [], []
+    for j in range(nv + 1):
+        for i in range(nu + (0 if cyclic else 1)):
+            vs.append(fn(i / nu, j / nv))
+            at.append((j / nv, i / nu))
+    w = nu if cyclic else nu + 1
+    fs = [(j * w + i, j * w + (i + 1) % w, (j + 1) * w + (i + 1) % w, (j + 1) * w + i) for j in range(nv) for i in range(nu)]
+    return surface(name, vs, fs, at, material, thick)
+
+
+def whisker(name, a, b, material, bow=0.06, r=0.0016):
+    a, b = Vector(a), Vector(b)
+    m = (a + b) / 2 + Vector((0, 0, -bow * (b - a).length))
+    return tube(name, [a, a.lerp(m, 0.6), m.lerp(b, 0.3), b], r, material, radii=[1.0, 0.8, 0.55, 0.12])
+
+
+# --------------------------------------------------------------------------- light and glass
+def halo(name, loc, r, col, strength=1.0, power=2.4, alpha=0.75):
+    """Soft glow around a light: a ball whose opacity falls from the middle to
+    nothing at the rim, so it looks the same from every side."""
+    if name not in _m or _m[name].name not in bpy.data.materials:
+        g = U.N(name)
+        lw = g.add("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.5
+        k = g.math("MULTIPLY", g.math("POWER", g.math("SUBTRACT", 1.0, lw.outputs["Facing"]), power), alpha, clamp=True)
+        em = g.add("ShaderNodeEmission")
+        em.inputs["Color"].default_value = (*U.lin(col), 1)
+        em.inputs["Strength"].default_value = strength
+        tr = g.add("ShaderNodeBsdfTransparent")
+        geom = g.add("ShaderNodeNewGeometry")
+        k = g.math("MULTIPLY", k, g.math("SUBTRACT", 1.0, geom.outputs["Backfacing"]))
+        mx = g.add("ShaderNodeMixShader")
+        g.link(k, mx.inputs[0])
+        g.link(tr.outputs[0], mx.inputs[1])
+        g.link(em.outputs[0], mx.inputs[2])
+        g.link(mx.outputs[0], g.out.inputs["Surface"])
+        _m[name] = g.m
+    o = geo.uv_sphere(name, r=r, seg=48, rings=32, loc=tuple(loc))
+    o.data.materials.append(_m[name])
+    F._camera_only(o)
+    o.lightgroup = U.RIM_GROUP
+    return o
+
+
+def lamp(name, loc, power, col, size=0.05):
+    ld = bpy.data.lights.new(name, "POINT")
+    ld.energy, ld.color, ld.shadow_soft_size = power, tuple(U.lin(col)), size
+    o = bpy.data.objects.new(name, ld)
+    o.location = loc
+    geo.link(o)
+    o.lightgroup = U.RIM_GROUP
+    return o
+
+
+def film(name, root, tip, vein="#FFFFFF", glitter="#FFFFFF", alpha=0.55, rim=0.9, glow=0.18, sparkle=0.5, scale=60.0, iris=None):
+    """Fairy-wing glass: translucent film with bright rim, glitter specks and an
+    optional rainbow sheen. Uses the wt / we attributes (length / edge)."""
+    if name in _m and _m[name].name in bpy.data.materials:
+        return _m[name]
+    g = U.N(name)
+    t = g.add("ShaderNodeAttribute", attribute_name="wt").outputs["Fac"]
+    e = g.add("ShaderNodeAttribute", attribute_name="we").outputs["Fac"]
+    c = g.mix(g.ramp(t, ((0.0, 0.0), (1.0, 1.0))), root, tip)
+    tc = g.add("ShaderNodeTexCoord")
+    if iris:
+        nz = g.add("ShaderNodeTexNoise")
+        nz.inputs["Scale"].default_value = 3.0
+        g.link(tc.outputs["Object"], nz.inputs["Vector"])
+        c = g.mix(g.ramp(nz.outputs["Fac"], ((0.42, 0.0), (0.62, 0.75))), c, iris)
+    vo = g.add("ShaderNodeTexVoronoi")
+    vo.inputs["Scale"].default_value = scale
+    g.link(tc.outputs["Object"], vo.inputs["Vector"])
+    sp = g.math("MULTIPLY", g.ramp(vo.outputs["Distance"], ((0.10, 1.0), (0.22, 0.0))), sparkle)
+    edge = g.math("MULTIPLY", g.ramp(e, ((0.86, 0.0), (0.97, 1.0))), rim)
+    c = g.mix(edge, c, vein)
+    c = g.mix(sp, c, glitter)
+    b = g.add("ShaderNodeBsdfPrincipled")
+    b.inputs["Roughness"].default_value = 0.18
+    b.inputs["Coat Weight"].default_value = 0.6
+    g.link(c, b.inputs["Base Color"])
+    g.link(c, b.inputs["Emission Color"])
+    g.link(g.math("ADD", g.math("MULTIPLY", g.math("ADD", sp, edge), 0.75), glow), b.inputs["Emission Strength"])
+    tl = g.add("ShaderNodeBsdfTranslucent")
+    g.link(c, tl.inputs["Color"])
+    m1 = g.add("ShaderNodeMixShader")
+    m1.inputs[0].default_value = 0.5
+    g.link(b.outputs[0], m1.inputs[1])
+    g.link(tl.outputs[0], m1.inputs[2])
+    tr = g.add("ShaderNodeBsdfTransparent")
+    m2 = g.add("ShaderNodeMixShader")
+    g.link(g.math("ADD", g.math("MAXIMUM", edge, sp), alpha, clamp=True), m2.inputs[0])
+    g.link(tr.outputs[0], m2.inputs[1])
+    g.link(m1.outputs[0], m2.inputs[2])
+    g.link(m2.outputs[0], g.out.inputs["Surface"])
+    _m[name] = g.m
+    return g.m
+
+
+def dust(rg, ob, n, off, material, r=(0.0022, 0.0050), keep=None):
+    """Fairy dust: tiny glowing specks floating at the tips of the coat."""
+    co, nr, _ = geo.mesh_arrays(ob)
+    out = []
+    for k in rg.rng.choice(len(co), n, replace=False):
+        if nr[k][1] > 0.6 or co[k][2] < 0.12 or (keep and not keep(co[k])):
+            continue
+        o = geo.uv_sphere(f"{ob.name}Dust{len(out)}", r=rg.rng.uniform(*r), seg=8, rings=6, loc=tuple(co[k] + nr[k] * off))
+        o.data.materials.append(material)
+        o.visible_shadow = False
+        out.append(o)
+    return out

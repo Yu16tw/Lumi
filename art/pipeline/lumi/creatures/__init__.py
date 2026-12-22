@@ -8,7 +8,7 @@ import importlib
 import os
 
 LEGACY6 = ("puff", "stella", "luna", "mushie", "fluff", "misty")
-FRIENDS10 = ("chumilon", "yamboya", "ligudo", "nomotuan", "shinyinli", "umiaran", "aoyurin", "yuemisa", "fuyamien", "guzuron")
+FRIENDS10 = ("lumia", "puffy", "fiona", "noah", "milulu", "yulian", "nimo", "vera", "doris", "chichiro")
 _RENDERS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "renders"))
 
 

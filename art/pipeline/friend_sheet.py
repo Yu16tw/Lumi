@@ -1,7 +1,7 @@
 """Gate sheet for one of the ten friends: the user's picture next to the 3D
 model, turnaround, expressions and a real-size 48 px avatar.
 
-python3 friend_sheet.py shinyinli <raw_dir> [--crop x0,y0,x1,y1]
+python3 friend_sheet.py fiona <raw_dir> [--crop x0,y0,x1,y1]
 -> art/renders/friends10/<id>/compare.png
 """
 import argparse
@@ -12,8 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 FONT = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
-NAMES = dict(chumilon="啾米朧 Chumilon", yamboya="漾啵芽 Yamboya", ligudo="栗咕朵 Ligudo", nomotuan="糯墨糰 Nomotuan", shinyinli="杏嚶璃 Shinyinli", umiaran="霧喵嵐 Umiaran",
-             aoyurin="嗷芋鈴 Aoyurin", yuemisa="月咪紗 Yuemisa", fuyamien="呼芽綿 Fuyamien", guzuron="咕燭絨 Guzuron")
+NAMES = dict(lumia="露米婭 Lumia", puffy="帕菲 Puffy", fiona="菲歐娜 Fiona", noah="諾亞星 Noah", milulu="米露露 Milulu",
+             yulian="尤莉安 Yulian", nimo="妮夢 Nimo", vera="薇拉 Vera", doris="桃莉絲 Doris", chichiro="奇奇洛 Chichiro")
 BG, INK, SOFT = (255, 248, 240), (74, 56, 80), (216, 226, 216)
 
 

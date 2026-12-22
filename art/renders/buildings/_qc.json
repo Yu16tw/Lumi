@@ -1591,5 +1591,26 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "mushie_toadstool_ring": {
+  "id": "mushie_toadstool_ring",
+  "frames": 12,
+  "res": 768,
+  "step_median": 0.0010340232402086258,
+  "step_max": 0.001098105451092124,
+  "wrap": 0.0011198683641850948,
+  "loop_seamless": true,
+  "transparent_frac": 0.8053504096137153,
+  "corners_clear": true,
+  "edge_pixels": 8693,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9921568632125854,
+  "emit_cover_frac": 0.5227562590631933,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.004422022961080074,
+  "emit_wrap_ok": true,
+  "emissive_ok": true,
+  "pass": true
  }
 }
