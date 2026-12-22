@@ -94,6 +94,7 @@ flutter:
     - assets/world/buildings/bell_tower/
     - assets/world/buildings/berry_bush/
     - assets/world/buildings/blossom_tree/
+    - assets/world/buildings/cafe_cart/
     - assets/world/buildings/candle_cluster/
     - assets/world/buildings/classroom_hall/
     - assets/world/buildings/cloud_bench/
@@ -107,6 +108,7 @@ flutter:
     - assets/world/buildings/crystal_lamp/
     - assets/world/buildings/crystal_lectern/
     - assets/world/buildings/crystal_path/
+    - assets/world/buildings/dew_basin/
     - assets/world/buildings/garden_gate/
     - assets/world/buildings/glowmote_jar/
     - assets/world/buildings/hammock_tree/
@@ -115,11 +117,13 @@ flutter:
     - assets/world/buildings/herb_planter/
     - assets/world/buildings/hot_spring/
     - assets/world/buildings/library_rotunda/
+    - assets/world/buildings/lily_pond/
     - assets/world/buildings/magic_greenhouse/
     - assets/world/buildings/meteor_catcher/
     - assets/world/buildings/mini_lighthouse/
     - assets/world/buildings/mint_puff_house/
     - assets/world/buildings/moon_dial/
+    - assets/world/buildings/moon_lamp/
     - assets/world/buildings/moonbeam_loft/
     - assets/world/buildings/moss_steps/
     - assets/world/buildings/mushroom_lamp/
@@ -137,6 +141,7 @@ flutter:
     - assets/world/buildings/shell_house/
     - assets/world/buildings/spellbook_stack/
     - assets/world/buildings/star_hourglass/
+    - assets/world/buildings/star_lantern/
     - assets/world/buildings/star_observatory/
     - assets/world/buildings/star_post_office/
     - assets/world/buildings/star_tile/
@@ -144,6 +149,7 @@ flutter:
     - assets/world/buildings/starry_fountain/
     - assets/world/buildings/stepping_stones/
     - assets/world/buildings/strawberry_cloud_cottage/
+    - assets/world/buildings/string_light_arch/
     - assets/world/buildings/sunflower_patch/
     - assets/world/buildings/swing_seat/
     - assets/world/buildings/tea_gazebo/
@@ -154,6 +160,7 @@ flutter:
     - assets/world/buildings/tulip_bed/
     - assets/world/buildings/twin_cloud_villa/
     - assets/world/buildings/vegetable_garden/
+    - assets/world/buildings/waterfall_rock/
     - assets/world/buildings/wooden_boardwalk/
     # LUMI-ASSETS-END
 
