@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -30,15 +31,39 @@ class SoundFile {
   };
 }
 
-/// The part that really makes noise; faked in tests.
+/// Independent loops. Each has two lanes, so that one piece can fade out while
+/// the next one fades in.
+enum LoopSlot {
+  bgm(AudioTrack.bgm),
+  ambience(AudioTrack.ambience),
+
+  /// Something close to the camera: a fountain, a greenhouse, the cloud sea.
+  spot(AudioTrack.ambience);
+
+  const LoopSlot(this.track);
+  final AudioTrack track;
+}
+
+/// The part that really makes noise; faked in tests. A lane is a name such as
+/// `bgm/0`; every lane has its own looping player.
 abstract class AudioBackend {
-  Future<void> startLoop(AudioTrack track, String asset, double volume);
-  Future<void> setLoopVolume(AudioTrack track, double volume);
-  Future<void> stopLoop(AudioTrack track);
+  Future<void> startLoop(String lane, String asset, double volume);
+  Future<void> setLoopVolume(String lane, double volume);
+  Future<void> stopLoop(String lane);
   Future<void> playOnce(String asset, double volume);
   Future<void> pauseLoops();
   Future<void> resumeLoops();
   Future<void> dispose();
+}
+
+class _Lane {
+  _Lane(this.key, this.slot, this.id);
+  final String key, id;
+  final LoopSlot slot;
+
+  /// 0..1 position of the fade and where it is going.
+  double level = 0, sent = -1;
+  bool rising = true;
 }
 
 /// Sound for the whole app.
@@ -48,16 +73,27 @@ abstract class AudioBackend {
 /// of the player never reaches the user. Reminders do not depend on this class;
 /// their sounds belong to the Android notification channels.
 class AudioService extends ChangeNotifier {
-  AudioService(this.prefs, this.backend);
+  AudioService(this.prefs, this.backend, {this.crossfade = const Duration(milliseconds: 2400), DateTime Function()? clock})
+    : clock = clock ?? DateTime.now;
 
   final Prefs prefs;
   final AudioBackend backend;
 
+  /// How long music and ambience take to blend into the next piece. Zero
+  /// switches at once.
+  final Duration crossfade;
+  final DateTime Function() clock;
+
   final Map<String, SoundFile> _files = {};
   Set<String> _bundled = const {};
-  final Map<AudioTrack, String?> _wanted = {AudioTrack.bgm: null, AudioTrack.ambience: null};
-  final Map<AudioTrack, String?> _playing = {AudioTrack.bgm: null, AudioTrack.ambience: null};
+  final Map<LoopSlot, String?> _wanted = {};
+  final Map<LoopSlot, List<_Lane>> _lanes = {for (final s in LoopSlot.values) s: []};
+  final Map<LoopSlot, double> _gain = {LoopSlot.bgm: 1, LoopSlot.ambience: 1, LoopSlot.spot: 0};
+  final Map<LoopSlot, double> _gainTo = {LoopSlot.bgm: 1, LoopSlot.ambience: 1, LoopSlot.spot: 0};
+  final Map<String, DateTime> _lastShot = {};
+  final List<DateTime> _burst = [];
   final Set<String> _reported = {};
+  Timer? _mixer;
   bool _active = true;
 
   /// Sounds listed in the manifest (id -> file).
@@ -97,67 +133,176 @@ class AudioService extends ChangeNotifier {
     await _applyVolumes();
   }
 
+  /// A moved slider or the mute switch works at once, without a fade.
   Future<void> _applyVolumes() async {
-    for (final t in const [AudioTrack.bgm, AudioTrack.ambience]) {
-      final v = volumeOf(t);
-      if (v <= 0 && _playing[t] != null) {
-        await _safe(() => backend.stopLoop(t));
-        _playing[t] = null;
-      } else if (v > 0 && _playing[t] == null && _wanted[t] != null) {
-        await _startWanted(t);
-      } else if (_playing[t] != null) {
-        await _safe(() => backend.setLoopVolume(t, v));
+    for (final s in LoopSlot.values) {
+      if (volumeOf(s.track) <= 0) {
+        for (final l in _lanes[s]!.toList()) {
+          await _drop(l);
+        }
+      } else if (_wanted[s] != null && _lanes[s]!.every((l) => l.id != _wanted[s])) {
+        await _bringIn(s, at: 1);
       }
     }
+    await _send();
     notifyListeners();
   }
 
   // ---- loops
-  Future<void> _loop(AudioTrack t, String? id) async {
-    if (_wanted[t] == id) return;
-    _wanted[t] = id;
-    if (_playing[t] != null) {
-      await _safe(() => backend.stopLoop(t));
-      _playing[t] = null;
-    }
-    await _startWanted(t);
+  Future<void> _loop(LoopSlot s, String? id) async {
+    if (_wanted[s] == id) return;
+    _wanted[s] = id;
+    await _bringIn(s);
+    await _mix();
   }
 
-  Future<void> _startWanted(AudioTrack t) async {
-    final id = _wanted[t];
-    if (id == null || !_active || volumeOf(t) <= 0) return;
+  /// Lets the wanted piece of [s] rise and everything else in it fall.
+  Future<void> _bringIn(LoopSlot s, {double at = 0}) async {
+    final id = _wanted[s], lanes = _lanes[s]!;
+    for (final l in lanes) {
+      l.rising = l.id == id;
+    }
+    if (id == null || !_active || volumeOf(s.track) <= 0 || lanes.any((l) => l.id == id)) return;
     if (!has(id)) return _skip(id);
-    _playing[t] = id;
-    await _safe(() => backend.startLoop(t, _files[id]!.asset, volumeOf(t)));
+    // both lanes busy: the quieter one makes room
+    if (lanes.length == 2) await _drop(lanes[0].level <= lanes[1].level ? lanes[0] : lanes[1]);
+    final key = '${s.name}/${lanes.any((l) => l.key.endsWith('/0')) ? 1 : 0}';
+    final l = _Lane(key, s, id)..level = at;
+    lanes.add(l);
+    l.sent = _volume(l);
+    if (!await _safe(() => backend.startLoop(key, _files[id]!.asset, l.sent))) lanes.remove(l);
+  }
+
+  Future<void> _drop(_Lane l) async {
+    _lanes[l.slot]!.remove(l);
+    await _safe(() => backend.stopLoop(l.key));
+  }
+
+  /// Equal power, so the sum of two pieces never dips in the middle.
+  double _volume(_Lane l) => volumeOf(l.slot.track) * _gain[l.slot]! * math.sin(l.level * math.pi / 2);
+
+  Future<void> _send() async {
+    for (final s in LoopSlot.values) {
+      for (final l in _lanes[s]!.toList()) {
+        final v = _volume(l);
+        if ((v - l.sent).abs() < 0.004 && (l.level > 0 && l.level < 1 || v == l.sent)) continue;
+        l.sent = v;
+        await _safe(() => backend.setLoopVolume(l.key, v));
+      }
+    }
+  }
+
+  bool get _settled =>
+      LoopSlot.values.every((s) => _gain[s] == _gainTo[s] && _lanes[s]!.every((l) => l.rising && l.level == 1));
+
+  static const _beat = Duration(milliseconds: 60);
+
+  Future<void> _mix() async {
+    if (crossfade == Duration.zero) return advance(const Duration(days: 1));
+    if (_settled || _mixer != null) return;
+    _mixer = Timer.periodic(_beat, (t) {
+      unawaited(advance(_beat));
+      if (_settled) {
+        t.cancel();
+        _mixer = null;
+      }
+    });
+  }
+
+  /// Moves all fades on by [dt]. The mixer calls this by itself.
+  @visibleForTesting
+  Future<void> advance(Duration dt) async {
+    final step = crossfade == Duration.zero ? 1.0 : dt.inMicroseconds / crossfade.inMicroseconds;
+    double toward(double v, double to, double d) => v < to ? math.min(to, v + d) : math.max(to, v - d);
+    for (final s in LoopSlot.values) {
+      _gain[s] = toward(_gain[s]!, _gainTo[s]!, step * 1.6);
+      for (final l in _lanes[s]!.toList()) {
+        l.level = toward(l.level, l.rising ? 1 : 0, step);
+        if (!l.rising && l.level == 0) await _drop(l);
+      }
+    }
+    await _send();
   }
 
   /// Music and ambience of a time of day: 'dawn', 'day', 'dusk' or 'night'.
   /// A piece that is still missing falls back to the daytime music.
   Future<void> scene(String phase, {String? ambience}) async {
     final bgm = 'bgm_$phase';
-    await _loop(AudioTrack.bgm, has(bgm) ? bgm : 'bgm_day');
-    await _loop(AudioTrack.ambience, ambience ?? (phase == 'night' ? 'amb_night_meadow' : 'amb_sky_breeze'));
+    await _loop(LoopSlot.bgm, has(bgm) ? bgm : 'bgm_day');
+    await _loop(LoopSlot.ambience, ambience ?? (phase == 'night' ? 'amb_night_meadow' : 'amb_sky_breeze'));
+  }
+
+  /// What the camera is close to: sound id -> 0 (far) .. 1 (right here). The
+  /// closest one is heard on top of the general ambience, which steps back.
+  Future<void> surroundings(Map<String, double> near) async {
+    String? best = _wanted[LoopSlot.spot];
+    // a small lead is needed to take over, so two equal sources do not flicker
+    var top = best == null ? 0.05 : (near[best] ?? 0) + 0.08;
+    for (final e in near.entries) {
+      if (e.value > top) {
+        top = e.value;
+        best = e.key;
+      }
+    }
+    final k = best == null ? 0.0 : (near[best] ?? 0).clamp(0.0, 1.0);
+    _gainTo[LoopSlot.spot] = k;
+    _gainTo[LoopSlot.ambience] = 1 - 0.5 * k;
+    await _loop(LoopSlot.spot, k <= 0.02 ? null : best);
+    await _mix();
   }
 
   Future<void> stopScene() async {
-    await _loop(AudioTrack.bgm, null);
-    await _loop(AudioTrack.ambience, null);
+    _gainTo[LoopSlot.spot] = 0;
+    _gainTo[LoopSlot.ambience] = 1;
+    for (final s in LoopSlot.values) {
+      await _loop(s, null);
+    }
+    await _mix();
   }
 
   /// The app went to the background / came back.
   Future<void> setActive(bool active) async {
     if (_active == active) return;
     _active = active;
-    if (!active) return _safe(backend.pauseLoops);
+    if (!active) {
+      _mixer?.cancel();
+      _mixer = null;
+      await _safe(backend.pauseLoops);
+      return;
+    }
     await _safe(backend.resumeLoops);
     await _applyVolumes();
+    await _mix();
   }
 
   // ---- one-shots
+  /// The same sound again within this time is left out: quick taps would only
+  /// pile up into a crackle.
+  Duration cooldownOf(String id) => switch (_files[id]?.category) {
+    'creatures' => const Duration(milliseconds: 350),
+    'ui' => const Duration(milliseconds: 80),
+    _ => const Duration(milliseconds: 120),
+  };
+
+  /// At most this many different sounds may start within a quarter second.
+  static const kBurst = 5;
+
+  bool _tooSoon(String id) {
+    final now = clock();
+    final last = _lastShot[id];
+    if (last != null && !now.isBefore(last) && now.difference(last) < cooldownOf(id)) return true;
+    _burst.removeWhere((t) => now.isBefore(t) || now.difference(t) > const Duration(milliseconds: 250));
+    if (_burst.length >= kBurst) return true;
+    _burst.add(now);
+    _lastShot[id] = now;
+    return false;
+  }
+
   /// Plays a short sound by its id, e.g. `sfx_ui_tap`. Unknown ids are silent.
   Future<void> play(String id) async {
     if (!_active || volumeOf(AudioTrack.sfx) <= 0) return;
     if (!has(id)) return _skip(id);
+    if (_tooSoon(id)) return;
     await _safe(() => backend.playOnce(_files[id]!.asset, volumeOf(AudioTrack.sfx)));
   }
 
@@ -168,25 +313,29 @@ class AudioService extends ChangeNotifier {
     if (_reported.add(id)) debugPrint('audio: "$id" is not in this build, staying quiet');
   }
 
-  Future<void> _safe(Future<void> Function() f) async {
+  /// False when the player refused; the app goes on without that sound.
+  Future<bool> _safe(Future<void> Function() f) async {
     try {
       await f();
+      return true;
     } catch (e) {
       if (_reported.add('$e')) debugPrint('audio: $e');
+      return false;
     }
   }
 
   @override
   void dispose() {
+    _mixer?.cancel();
     unawaited(_safe(backend.dispose));
     super.dispose();
   }
 }
 
-/// audioplayers implementation: one looping player per track and a small pool
+/// audioplayers implementation: one looping player per lane and a small pool
 /// for overlapping short sounds.
 class PlayersBackend implements AudioBackend {
-  final _loops = <AudioTrack, AudioPlayer>{};
+  final _loops = <String, AudioPlayer>{};
   final _pool = <AudioPlayer>[];
   var _next = 0;
   static const _poolSize = 6;
@@ -202,18 +351,18 @@ class PlayersBackend implements AudioBackend {
   static Source _source(String asset) => AssetSource(asset.replaceFirst('assets/', ''));
 
   @override
-  Future<void> startLoop(AudioTrack track, String asset, double volume) async {
-    final p = _loops.putIfAbsent(track, AudioPlayer.new);
+  Future<void> startLoop(String lane, String asset, double volume) async {
+    final p = _loops.putIfAbsent(lane, AudioPlayer.new);
     await p.setAudioContext(_mix);
     await p.setReleaseMode(ReleaseMode.loop);
     await p.play(_source(asset), volume: volume);
   }
 
   @override
-  Future<void> setLoopVolume(AudioTrack track, double volume) async => _loops[track]?.setVolume(volume);
+  Future<void> setLoopVolume(String lane, double volume) async => _loops[lane]?.setVolume(volume);
 
   @override
-  Future<void> stopLoop(AudioTrack track) async => _loops[track]?.stop();
+  Future<void> stopLoop(String lane) async => _loops[lane]?.stop();
 
   @override
   Future<void> playOnce(String asset, double volume) async {

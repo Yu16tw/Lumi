@@ -58,7 +58,7 @@ class _IslandScreenState extends State<IslandScreen> {
   int _starlight = 0;
   IslandLife? _life;
   Lore? _lore;
-  Timer? _tick;
+  Timer? _tick, _ears;
   String? _error;
   String? _selected; // selected creature id
   bool _build = false;
@@ -86,6 +86,7 @@ class _IslandScreenState extends State<IslandScreen> {
       final catalog = BuildingCatalog.parse(json);
       final repo = IslandRepo(store.db, catalog, clock: store.clock);
       final snap = await repo.load();
+      if (!mounted) return;
       final game = IslandGame(
         catalog: catalog,
         snapshot: snap,
@@ -102,6 +103,11 @@ class _IslandScreenState extends State<IslandScreen> {
         ..farLowFps = store.prefs.farLowFps
         ..particleDensity = store.prefs.particles / 100;
       unawaited(Services.audio?.scene(game.phase.name));
+      // the fountain, the greenhouse and the cloud sea get louder when the camera is close
+      _ears = Timer.periodic(const Duration(milliseconds: 700), (_) {
+        final here = (ModalRoute.of(context)?.isCurrent ?? true) ? game.soundscape() : const <String, double>{};
+        unawaited(Services.audio?.surroundings(here));
+      });
       game.changes.addListener(_onGameChange);
       if (!mounted) return;
       setState(() {
@@ -257,6 +263,7 @@ class _IslandScreenState extends State<IslandScreen> {
   void dispose() {
     unawaited(Services.audio?.stopScene());
     _tick?.cancel();
+    _ears?.cancel();
     _life
       ?..removeListener(_onLife)
       ..dispose();
