@@ -222,6 +222,9 @@ class IslandGrid {
   final Map<int, Placement> placements = {};
   final Map<int, int> _cells = {}; // cell index -> placement id
 
+  /// Counts every building that comes, goes or moves.
+  int changes = 0;
+
   static int cellIndex(int x, int y) => y * kGrid + x;
   static bool inBounds(int x, int y) => x >= 0 && y >= 0 && x < kGrid && y < kGrid;
 
@@ -261,6 +264,7 @@ class IslandGrid {
     final d = catalog[p.defId];
     if (d == null) return;
     placements[p.id] = p;
+    changes++;
     for (final c in footprint(d, p.x, p.y)) {
       _cells[cellIndex(c.x, c.y)] = p.id;
     }
@@ -270,6 +274,7 @@ class IslandGrid {
   void remove(int id) {
     final p = placements.remove(id);
     if (p == null) return;
+    changes++;
     _cells.removeWhere((_, v) => v == id);
     _stairs = null;
   }

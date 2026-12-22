@@ -14,18 +14,22 @@ import '../core/economy/rules.dart' show Bundle, Res, kAuraRange;
 import '../core/island.dart';
 import '../core/texture_cache.dart';
 import '../data.dart';
+import '../core/themes.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
+import 'day_phase.dart';
+import 'ground_paint.dart';
+import 'iso.dart';
 import 'loops.dart';
+import 'moods.dart';
+import 'roaming.dart';
+
+export 'day_phase.dart';
+export 'iso.dart';
 
 /// 雲海空島 game. Nothing here is a Flutter widget: the 2,304 cells, the
 /// buildings and the creatures are painted straight onto one canvas, culled
 /// to the viewport (+2 cells), depth-sorted, and lit for the time of day.
-///
-/// World space: cell (gx, gy) is the diamond whose centre is
-///   wx = (gx - gy + 0) * kTileW / 2,  wy = (gx + gy + 1) * kTileH / 2.
-/// gx grows toward the screen's lower right, gy toward the lower left.
-const kTileW = 64.0;
-const kTileH = 32.0;
+/// Coordinates, heights and who covers whom: iso.dart.
 const kMinZoom = 0.35;
 const kMaxZoom = 2.0;
 const kLowDetailZoom = 0.55;
@@ -34,33 +38,13 @@ const kCullBuffer = 2;
 /// One creature unit (the Blender model) in building units: a 1.8-unit
 /// fluffball stands about door-high next to the cloud cottage.
 const kCreatureScale = 0.34;
-const kWalkSpeed = 2.4; // cells per second
+/// So many friends stroll at the same time at most.
+const kMostWalking = 6;
 
 /// Level at which a building gets its floating halo.
 const kMaxLevelGlow = 5;
 
 AnimClip? _clip(String id) => clips.where((c) => c.id == id).firstOrNull;
-
-Offset gridToWorld(double u, double v) => Offset((u - v) * kTileW / 2, (u + v) * kTileH / 2);
-
-/// Inverse of [gridToWorld] (continuous grid coordinates).
-(double, double) worldToGrid(Offset w) {
-  final a = w.dx / (kTileW / 2);
-  final b = w.dy / (kTileH / 2);
-  return ((a + b) / 2, (b - a) / 2);
-}
-
-enum DayPhase { dawn, day, dusk, night }
-
-const dayPhaseNames = {DayPhase.dawn: '清晨', DayPhase.day: '白天', DayPhase.dusk: '黃昏', DayPhase.night: '星空'};
-
-DayPhase phaseForHour(int h) => h >= 5 && h < 8
-    ? DayPhase.dawn
-    : h >= 8 && h < 17
-        ? DayPhase.day
-        : h >= 17 && h < 19
-            ? DayPhase.dusk
-            : DayPhase.night;
 
 class Lighting {
   final Color sky1, sky2;
@@ -122,13 +106,21 @@ enum CreatureMode { idle, walk, held, interact, sit }
 
 /// Movement of a friend that still has one single picture: hops of 0.44 s while
 /// walking (height in world pixels), slow breathing while standing or asleep.
-({double up, double stretch, double tilt}) portraitStep(double t, {required bool walking, bool still = false}) {
+/// Floating friends never touch the ground and drift in slow waves.
+({double up, double stretch, double tilt}) portraitStep(double t, {required bool walking, bool still = false, bool floats = false}) {
+  if (floats) {
+    final up = 9 + 3.5 * math.sin(t * 1.7);
+    return (up: up, stretch: 1 + 0.014 * math.sin(t * 1.7 + 1), tilt: (walking ? 0.05 : 0.02) * math.sin(t * 0.85));
+  }
   if (!walking || still) return (up: 0, stretch: 1 + 0.016 * math.sin(t * (still ? 1.4 : 2.1)), tilt: 0);
   final p = (t % 0.44) / 0.44;
   final air = math.sin(math.pi * p);
   final side = (t / 0.44).floor().isEven ? 1 : -1;
   return (up: 6.5 * air, stretch: 0.95 + 0.09 * air, tilt: side * 0.055 * air);
 }
+
+/// Little signs above the head: drawn, not typed.
+enum Sign { heart, note, spark, sleep }
 
 class CreatureActor {
   CreatureActor(this.creature, this.x, this.y);
@@ -142,6 +134,15 @@ class CreatureActor {
   /// The frame drawn last (texture key and its measures).
   (String, SpriteMeta)? shown;
   double animT = 0, hop = 0, bubbleT = 0, nextWander = 3, interactT = 0;
+
+  /// What it does at the end of its walk, for how long, and at which building.
+  Stroll? stroll;
+  Stop? stop;
+  double stopT = 0;
+  int? visiting;
+  Sign? sign;
+  double signT = 0, sinceStep = 0;
+  bool leftFoot = false;
   String? bubble;
   String? pendingFriend; // walking over to play with this creature
   int? sittingOn;
@@ -153,6 +154,13 @@ class CreatureActor {
   SpriteMeta? idleMeta;
 
   math.Point<int> get cell => math.Point(x.floor(), y.floor());
+  FriendHabit get habit => friendHabits[id] ?? const FriendHabit();
+  bool get floats => habit.floats;
+  void show(Sign s, [double seconds = 1.6]) {
+    sign = s;
+    signT = seconds;
+  }
+
   void say(String text, [double seconds = 3.2]) {
     bubble = text;
     bubbleT = seconds;
@@ -182,11 +190,14 @@ class IslandGame extends FlameGame {
     this.contextLines = const [],
     this.toast,
     this.loadMeta,
+    this.ownLines,
     TextureCache<ui.Image>? textures,
-  }) : textures = textures ?? (kIsWeb ? imageTextureCache(budgetBytes: 96 << 20) : imageTextureCache()) {
+    Future<ui.Image?> Function(String asset)? loadGround,
+  }) : groundArt = GroundPainter(loadGround ?? loadAssetImage),
+       textures = textures ?? (kIsWeb ? imageTextureCache(budgetBytes: 96 << 20) : imageTextureCache()) {
     // Everything the Flutter overlay reads is ready before the first frame;
     // onLoad only adds the async parts (shaders, sprite metadata).
-    grid = IslandGrid(catalog: catalog, unlocked: snapshot.unlocked, placements: snapshot.placements);
+    grid = IslandGrid(catalog: catalog, unlocked: snapshot.unlocked, placements: snapshot.placements, ground: snapshot.ground);
     zoom = snapshot.zoom.clamp(kMinZoom, kMaxZoom);
     cam = gridToWorld(snapshot.camX, snapshot.camY);
     companionId = snapshot.companion;
@@ -204,6 +215,11 @@ class IslandGame extends FlameGame {
   List<String> contextLines;
   IslandToast? toast;
   final Future<String?> Function(String asset)? loadMeta;
+
+  /// The friends' own words (core/lore.dart).
+  final List<String> Function(String id, String group, [String? key])? ownLines;
+  final GroundPainter groundArt;
+  late final BubbleDirector bubbles = BubbleDirector(_rng);
   final TextureCache<ui.Image> textures;
 
   late IslandGrid grid;
@@ -330,6 +346,20 @@ class IslandGame extends FlameGame {
 
   (double, double) screenToGrid(Offset s) => worldToGrid(screenToWorld(s));
 
+  /// The ground under the finger, on whichever level it is.
+  (double, double) screenToGround(Offset s) => worldToGround(grid, screenToWorld(s));
+  math.Point<int>? cellAt(Offset s) {
+    final g = screenToGround(s), c = math.Point(g.$1.floor(), g.$2.floor());
+    return IslandGrid.inBounds(c.x, c.y) ? c : null;
+  }
+
+  /// Where a friend's feet are on the picture. Floating friends keep their height
+  /// over water, but rise with a terrace.
+  Offset feetOf(CreatureActor a) => groundToWorld(grid, a.x, a.y);
+
+  double _liftOf(int x, int y) => kRise * grid.ground.heightAt(x, y);
+  Offset _middleOf(Placement p, BuildingDef d) => gridToWorld(p.x + d.w / 2, p.y + d.h / 2) - Offset(0, _liftOf(p.x, p.y));
+
   Offset? _camGoal;
 
   /// Glides until a building stands in the upper part of the screen, so the
@@ -338,7 +368,7 @@ class IslandGame extends FlameGame {
     final p = grid.placements[id];
     if (p == null || size.y <= 0) return;
     final d = catalog[p.defId]!;
-    _camGoal = gridToWorld(p.x + d.w / 2, p.y + d.h / 2) + Offset(0, size.y * 0.20 / zoom);
+    _camGoal = _middleOf(p, d) + Offset(0, size.y * 0.20 / zoom);
   }
 
   /// Glides to a place on the island (map, guide).
@@ -387,8 +417,8 @@ class IslandGame extends FlameGame {
 
   /// The whole layout has changed (blueprint): new buildings, and friends that
   /// would stand inside one hop to the nearest free spot.
-  void rebuild(List<Placement> all) {
-    grid = IslandGrid(catalog: catalog, unlocked: grid.unlocked, placements: all);
+  void rebuild(List<Placement> all, {IslandGround? ground}) {
+    grid = IslandGrid(catalog: catalog, unlocked: grid.unlocked, placements: all, ground: ground ?? grid.ground);
     selectedPlacement = null;
     setGhost(null);
     for (final p in all) {
@@ -468,6 +498,12 @@ class IslandGame extends FlameGame {
     for (final a in actors) {
       _updateActor(a, dt);
     }
+    final answer = bubbles.update(dt);
+    if (answer != null) {
+      final a = actor(answer.$1);
+      if (a != null) _bubble(a, answer.$2, answer.$3);
+    }
+    _prints.removeWhere((p) => time - p.$2 > 7);
     _groupCheck(dt);
     for (final p in _particles) {
       p.update(dt);
@@ -494,6 +530,7 @@ class IslandGame extends FlameGame {
       a.bubbleT -= dt;
       if (a.bubbleT <= 0) a.bubble = null;
     }
+    if (a.signT > 0) a.signT -= dt;
     if (a.hop > 0) a.hop = math.max(0, a.hop - dt * 1.6);
     if (a.mode == CreatureMode.interact) {
       a.interactT -= dt;
@@ -502,21 +539,17 @@ class IslandGame extends FlameGame {
     }
     if (a.mode == CreatureMode.walk) {
       if (a.path.isEmpty) {
-        a.mode = CreatureMode.idle;
-        onCreatureMoved(a.id, a.cell.x, a.cell.y);
-        final f = a.pendingFriend == null ? null : actor(a.pendingFriend!);
-        a.pendingFriend = null;
-        if (f != null && f.mode != CreatureMode.held) groupMoment(a, f);
+        _arrive(a);
         return;
       }
       final target = a.path.first;
       final tx = target.x + 0.5, ty = target.y + 0.5;
       final dx = tx - a.x, dy = ty - a.y;
       final dist = math.sqrt(dx * dx + dy * dy);
-      final step = kWalkSpeed * dt;
-      if (dx.abs() > 0.01 || dy.abs() > 0.01) {
-        a.dir = dx.abs() >= dy.abs() ? (dx > 0 ? 'fr' : 'bl') : (dy > 0 ? 'fl' : 'br');
-      }
+      // steps are climbed a little slower
+      final climbing = a.floats ? 1.0 : (grid.heightUnder(a.x, a.y) % 1 == 0 ? 1.0 : 0.62);
+      final step = a.habit.speed * climbing * dt;
+      if (dx.abs() > 0.01 || dy.abs() > 0.01) _face(a, dx, dy);
       if (dist <= step) {
         a.x = tx;
         a.y = ty;
@@ -525,55 +558,128 @@ class IslandGame extends FlameGame {
         a.x += dx / dist * step;
         a.y += dy / dist * step;
       }
+      _leavePrint(a, dt);
       return;
     }
-    if (a.mode == CreatureMode.idle) {
-      a.nextWander -= dt;
-      if (a.nextWander <= 0) {
-        a.nextWander = 6 + _rng.nextDouble() * 10;
-        if (_rng.nextDouble() < 0.45) {
-          _contextBubble(a);
-        } else if ((a.hasMoveFrames || (!a.creature.moving && !a.creature.stillAsleep)) && !(following && a.id == companionId)) {
-          final c = a.cell;
-          final t = math.Point(c.x + _rng.nextInt(7) - 3, c.y + _rng.nextInt(7) - 3);
-          walkTo(a, t.x, t.y);
-        }
+    if (a.mode == CreatureMode.sit) {
+      // comfortable, but not for ever
+      a.stopT -= dt;
+      if (a.stopT <= 0) {
+        a.mode = CreatureMode.idle;
+        a.sittingOn = null;
+      }
+      return;
+    }
+    if (a.mode != CreatureMode.idle) return;
+    if (a.stop != null) {
+      a.stopT -= dt;
+      switch (a.stop!) {
+        case Stop.nap:
+          if (a.signT <= 0) a.show(Sign.sleep, 2.4);
+        case Stop.look:
+          // left, right, and left again
+          a.dir = (a.stopT / 0.9).floor().isEven ? 'fl' : 'fr';
+        case Stop.gaze || Stop.rest:
+          break;
+      }
+      if (a.stopT <= 0) {
+        a.stop = null;
+        a.visiting = null;
+      }
+      return;
+    }
+    a.nextWander -= dt;
+    if (a.nextWander > 0) return;
+    a.nextWander = 2.5 + _rng.nextDouble() * 6;
+    if (following && a.id == companionId) return;
+    // never everybody at once: a calm island, not a parade
+    if (actors.where((o) => o.mode == CreatureMode.walk).length >= kMostWalking) return;
+    if (_canMove(a)) {
+      final s = nextStroll(id: a.id, from: a.cell, phase: phase, grid: grid, rng: _rng, reserved: _reserved(a));
+      if (s != null) {
+        a
+          ..stroll = s
+          ..path = s.way.sublist(1)
+          ..mode = CreatureMode.walk
+          ..sittingOn = null;
+        if (_rng.nextDouble() < 0.25) _chat(a, walking: true);
+        return;
       }
     }
+    _chat(a);
   }
+
+  void _face(CreatureActor a, double dx, double dy) =>
+      a.dir = dx.abs() >= dy.abs() ? (dx > 0 ? 'fr' : 'bl') : (dy > 0 ? 'fl' : 'br');
+
+  void _arrive(CreatureActor a) {
+    a.mode = CreatureMode.idle;
+    onCreatureMoved(a.id, a.cell.x, a.cell.y);
+    final f = a.pendingFriend == null ? null : actor(a.pendingFriend!);
+    a.pendingFriend = null;
+    if (f != null && f.mode != CreatureMode.held) {
+      groupMoment(a, f);
+      return;
+    }
+    final s = a.stroll;
+    a.stroll = null;
+    if (s == null) return;
+    a
+      ..stop = s.stop
+      ..stopT = s.seconds
+      ..visiting = s.placement;
+    final p = grid.placements[s.placement];
+    if (p != null && s.stop != Stop.look) {
+      final d = catalog[p.defId]!;
+      _face(a, p.x + d.w / 2 - a.x, p.y + d.h / 2 - a.y);
+    }
+    if (s.stop == Stop.gaze && _rng.nextDouble() < 0.4) a.show(_rng.nextBool() ? Sign.note : Sign.spark);
+    if (s.stop == Stop.nap) a.dir = 'fl';
+    if (_rng.nextDouble() < 0.6) _chat(a);
+  }
+
+  /// Friends with a portrait hop or drift, the others have their own pictures.
+  bool _canMove(CreatureActor a) => a.hasMoveFrames || !a.creature.moving;
 
   final math.Random _rng = math.Random(7);
 
-  /// Gentle context lines: time of day, today's letters, a nearby building.
-  void _contextBubble(CreatureActor a) {
-    final lines = <String>[
-      ...contextLines,
-      switch (phase) {
-        DayPhase.dawn => '早安，雲海好像粉紅色的棉花糖～',
-        DayPhase.day => '今天的風軟軟的，好舒服',
-        DayPhase.dusk => '夕陽把雲染成蜜桃色了',
-        DayPhase.night => '星星出來了，燈都亮起來囉',
-      },
-    ];
-    final near = _nearestBuilding(a, 2.5);
-    if (near != null) lines.add('我喜歡${near.nameZh}！');
-    a.say(lines[_rng.nextInt(lines.length)]);
+  /// Somebody says something that fits what it is doing, if it is quiet right now.
+  void _chat(CreatureActor a, {bool walking = false}) {
+    if (photoMode) return;
+    final line = bubbles.offer(a.id, linesFor(
+      id: a.id, phase: phase, grid: grid, at: a.cell, stop: a.stop, walking: walking, placement: a.visiting, own: ownLines, letters: contextLines,
+    ));
+    if (line != null) _bubble(a, line, bubbles.left);
   }
 
-  BuildingDef? _nearestBuilding(CreatureActor a, double radius) {
-    BuildingDef? best;
-    var bd = radius;
-    for (final p in grid.placements.values) {
-      final d = catalog[p.defId];
-      if (d == null) continue;
-      final cx = p.x + d.w / 2, cy = p.y + d.h / 2;
-      final dist = math.sqrt(math.pow(cx - a.x, 2) + math.pow(cy - a.y, 2)) - d.w / 2;
-      if (dist < bd) {
-        bd = dist;
-        best = d;
-      }
+  /// An answer to the player: at once, instead of whatever is being said.
+  /// [lines] are different ways to say it; the one that was just said is left out.
+  void _reply(CreatureActor a, List<String> lines, [double seconds = 3.2]) {
+    final line = bubbles.offer(a.id, lines, seconds: seconds, reply: true);
+    if (line != null) _bubble(a, line, seconds);
+  }
+
+  void _bubble(CreatureActor a, String text, double seconds) {
+    for (final o in actors) {
+      o.bubble = null;
+      o.bubbleT = 0;
     }
-    return best;
+    a.say(text, seconds);
+  }
+
+  // footprints in the snow
+  final List<(Offset, double)> _prints = [];
+  void _leavePrint(CreatureActor a, double dt) {
+    if (a.floats || saver || calm || a.sinceStep < 0.30) {
+      a.sinceStep += dt;
+      return;
+    }
+    a.sinceStep = 0;
+    final c = a.cell;
+    if (grid.ground.terrainAt(c.x, c.y) != Terrain.snow || grid.ground.pathAt(c.x, c.y) != null) return;
+    a.leftFoot = !a.leftFoot;
+    _prints.add((feetOf(a) + Offset(a.leftFoot ? -4 : 4, a.leftFoot ? -1 : 1), time));
+    if (_prints.length > 120) _prints.removeAt(0);
   }
 
   double _groupCooldown = 4;
@@ -587,7 +693,8 @@ class IslandGame extends FlameGame {
     for (var i = 0; i < actors.length; i++) {
       for (var j = i + 1; j < actors.length; j++) {
         final a = actors[i], b = actors[j];
-        if (a.mode != CreatureMode.idle || b.mode != CreatureMode.idle) continue;
+        if (a.mode != CreatureMode.idle || b.mode != CreatureMode.idle || a.stop == Stop.nap || b.stop == Stop.nap) continue;
+        if (bubbles.speaker != null || bubbles.quiet > 0) return; // they wait until it is quiet
         if ((a.x - b.x).abs() + (a.y - b.y).abs() > 1.6) continue;
         if (_rng.nextDouble() > 0.5) continue;
         groupMoment(a, b);
@@ -601,15 +708,28 @@ class IslandGame extends FlameGame {
     final lines = [
       ('${b.creature.zh}，一起看雲！', '好呀～'),
       ('我們來玩鬼抓人！', '等等我～'),
+      ('你看你看，那朵雲！', '哇，像不像一塊蛋糕？'),
+      ('借我靠一下', '靠久一點也可以'),
       ('${b.creature.zh}的毛好軟', '你的也是！'),
+      ('剛剛那陣風你有聞到嗎？', '有！是烤餅乾的味道'),
+      ('等一下要去哪裡呀？', '還沒想好，先一起發呆'),
+      ('分你一半的雲', '那我分你一半的星星'),
     ];
-    final l = lines[_rng.nextInt(lines.length)];
-    a.say(l.$1);
-    Future.delayed(const Duration(milliseconds: 900), () => b.say(l.$2));
+    final fresh = lines.where((l) => !bubbles.recent.contains(l.$1) && !bubbles.recent.contains(l.$2)).toList();
+    if (fresh.isNotEmpty) {
+      final l = fresh[_rng.nextInt(fresh.length)];
+      _reply(a, [l.$1], 2.2);
+      bubbles.answer(b.id, l.$2);
+    }
+    _face(a, b.x - a.x, b.y - a.y);
+    _face(b, a.x - b.x, a.y - b.y);
+    a.show(Sign.heart);
+    b.show(Sign.note, 2.4);
+    a.stop = b.stop = null;
     a.hop = b.hop = 1;
     a.mode = b.mode = CreatureMode.interact;
     a.interactT = b.interactT = 2.4;
-    final mid = gridToWorld((a.x + b.x) / 2, (a.y + b.y) / 2);
+    final mid = Offset.lerp(feetOf(a), feetOf(b), 0.5)!;
     _burst(mid - const Offset(0, 40), const Color(0xFFF6A9BC), 8, heart: true);
     unawaited(onInteract(a.id, 'group'));
     unawaited(onInteract(b.id, 'group'));
@@ -620,28 +740,37 @@ class IslandGame extends FlameGame {
   CreatureActor? actor(String id) => actors.where((a) => a.id == id).firstOrNull;
 
   bool walkTo(CreatureActor a, int x, int y) {
-    if (!a.hasMoveFrames) {
-      // Never slide a creature on idle frames: without its walk/float loop it
-      // stays put and says so gently.
-      return false;
-    }
+    // never slide on idle pictures: friends with a portrait hop or drift instead
+    if (!_canMove(a)) return false;
     final from = a.cell;
-    final p = grid.path(from, math.Point(x, y));
+    final p = grid.path(from, math.Point(x, y), floating: a.floats);
     if (p.length < 2) return false;
     a.path = p.sublist(1);
     a.mode = CreatureMode.walk;
     a.sittingOn = null;
+    a.stroll = null;
+    a.stop = null;
     return true;
   }
 
   /// 撫摸: tap a creature.
   Future<void> pet(CreatureActor a) async {
-    a.hop = 1;
-    a.mode = CreatureMode.interact;
-    a.interactT = 1.4;
-    _burst(gridToWorld(a.x, a.y) - const Offset(0, 70), const Color(0xFFF6A9BC), 7, heart: true);
+    a
+      ..hop = 1
+      ..path = []
+      ..stroll = null
+      ..stop = null
+      ..pendingFriend = null
+      ..dir = 'fl'
+      ..mode = CreatureMode.interact
+      ..interactT = 1.9;
+    a.show(const [Sign.heart, Sign.note, Sign.spark][_rng.nextInt(3)], 1.9);
+    _burst(feetOf(a) - const Offset(0, 70), const Color(0xFFF6A9BC), 7, heart: true);
     final bonded = await onInteract(a.id, 'pet');
-    a.say(bonded ? '嘿嘿，好舒服～（好感 +1）' : '最喜歡你摸摸了～');
+    final own = ownLines?.call(a.id, 'touch') ?? const <String>[];
+    const soft = ['最喜歡你摸摸了～', '嘿嘿，好舒服～', '再一下下就好', '你來啦！我正想著你'];
+    // its own words first, then the ones everybody knows
+    _reply(a, bonded ? [for (final l in [...own, ...soft]) '$l（好感 +1）'] : [...own, ...soft]);
   }
 
   /// 餵點心: a strawberry-cloud snack.
@@ -649,9 +778,12 @@ class IslandGame extends FlameGame {
     a.hop = 1;
     a.mode = CreatureMode.interact;
     a.interactT = 1.8;
-    _burst(gridToWorld(a.x, a.y) - const Offset(0, 60), const Color(0xFFFFD58A), 10);
+    a.path = [];
+    a.stop = null;
+    a.show(Sign.heart);
+    _burst(feetOf(a) - const Offset(0, 60), const Color(0xFFFFD58A), 10);
     final bonded = await onInteract(a.id, 'snack');
-    a.say(bonded ? '草莓雲點心！謝謝你～' : '吃飽飽了，等等再吃～');
+    _reply(a, bonded ? const ['草莓雲點心！謝謝你～', '哇，是我最喜歡的口味！', '分你一口要不要？'] : const ['吃飽飽了，等等再吃～', '肚子圓滾滾的，先收著', '留到晚上當消夜好了']);
   }
 
   /// 拿起: long-press picks a creature up; [drop] puts it on a cell or a
@@ -661,13 +793,15 @@ class IslandGame extends FlameGame {
     a.heldAt = screen;
     a.path = [];
     a.sittingOn = null;
-    a.say('哇～飛起來了！', 1.6);
+    a.stroll = null;
+    a.stop = null;
+    _reply(a, const ['哇～飛起來了！', '好高好高！', '抱緊一點喔'], 1.6);
   }
 
   void drag(CreatureActor a, Offset screen) => a.heldAt = screen;
 
   Future<void> drop(CreatureActor a, Offset screen) async {
-    final g = screenToGrid(screen + const Offset(0, 24));
+    final g = screenToGround(screen + const Offset(0, 24));
     final cx = g.$1.floor(), cy = g.$2.floor();
     a.heldAt = null;
     final pid = IslandGrid.inBounds(cx, cy) ? grid.occupantAt(cx, cy) : null;
@@ -681,18 +815,19 @@ class IslandGame extends FlameGame {
       a.sittingOn = pid;
       a.mode = CreatureMode.interact;
       a.interactT = 3.5;
-      a.say(_poseLine(def));
-      _burst(gridToWorld(a.x, a.y) - const Offset(0, 50), const Color(0xFFFFF1C4), 8);
+      a.stopT = 25;
+      _reply(a, [_poseLine(def), '${def.nameZh}，我來了！', '這裡是我的特等席']);
+      _burst(feetOf(a) - const Offset(0, 50), const Color(0xFFFFF1C4), 8);
       unawaited(onInteract(a.id, 'building'));
     } else {
-      final spot = grid.standable(cx, cy) ? math.Point(cx, cy) : grid.nearestFree(cx, cy, reserved: _reserved(a));
+      final spot = grid.standable(cx, cy, floating: a.floats) ? math.Point(cx, cy) : grid.nearestFree(cx, cy, reserved: _reserved(a), floating: a.floats);
       if (spot != null) {
         a.x = spot.x + 0.5;
         a.y = spot.y + 0.5;
       }
       a.mode = CreatureMode.idle;
       a.hop = 0.6;
-      a.say('安全降落！', 1.6);
+      _reply(a, const ['安全降落！', '這裡的風景不錯耶', '謝謝你載我一程'], 1.6);
     }
     onCreatureMoved(a.id, a.cell.x, a.cell.y);
   }
@@ -728,7 +863,7 @@ class IslandGame extends FlameGame {
       groupMoment(a, b);
       return;
     }
-    final walker = a.hasMoveFrames ? a : (b.hasMoveFrames ? b : null);
+    final walker = _canMove(a) ? a : (_canMove(b) ? b : null);
     if (walker == null) {
       groupMoment(a, b); // both wave from where they are; nobody slides
       return;
@@ -738,7 +873,7 @@ class IslandGame extends FlameGame {
     final spot = grid.nearestFree(target.cell.x + 1, target.cell.y, reserved: reserved);
     if (spot != null && walkTo(walker, spot.x, spot.y)) {
       walker.pendingFriend = target.id;
-      walker.say('${target.creature.zh}，我來找你玩！', 2);
+      _reply(walker, ['${target.creature.zh}，我來找你玩！', '${target.creature.zh}～等等我！', '去找${target.creature.zh}聊天囉'], 2);
     } else {
       groupMoment(a, b);
     }
@@ -748,10 +883,6 @@ class IslandGame extends FlameGame {
   bool followTo(int x, int y) {
     final a = companionId == null ? null : actor(companionId!);
     if (a == null) return false;
-    if (!a.hasMoveFrames) {
-      a.say('我的散步動畫還在準備中，先在這裡陪你～', 2.6);
-      return false;
-    }
     final ok = walkTo(a, x, y);
     if (ok) unawaited(onInteract(a.id, 'walk'));
     return ok;
@@ -763,7 +894,7 @@ class IslandGame extends FlameGame {
     CreatureActor? best;
     var bestD = double.infinity;
     for (final a in actors) {
-      final s = worldToScreen(gridToWorld(a.x, a.y));
+      final s = worldToScreen(feetOf(a) - Offset(0, a.floats ? 9 : 0));
       final h = 70 * zoom;
       final r = Rect.fromCenter(center: s - Offset(0, h * 0.5), width: h * 0.9, height: h * 1.1);
       if (r.contains(screen)) {
@@ -778,10 +909,20 @@ class IslandGame extends FlameGame {
   }
 
   int? placementAt(Offset screen) {
-    final g = screenToGrid(screen);
-    final x = g.$1.floor(), y = g.$2.floor();
-    if (!IslandGrid.inBounds(x, y)) return null;
-    return grid.occupantAt(x, y);
+    final c = cellAt(screen);
+    final on = c == null ? null : grid.occupantAt(c.x, c.y);
+    if (on != null) return on;
+    // not the ground plan but the house itself: the front one of those under the finger
+    final w = screenToWorld(screen);
+    for (final b in _standing.reversed) {
+      final p = b.item;
+      if (p is! Placement) continue;
+      final d = catalog[p.defId]!;
+      if (d.category == 'paths' || d.id == 'picnic_blanket') continue;
+      final m = _middleOf(p, d), wide = d.w * kTileW * 0.30, tall = 26 + 26.0 * d.w;
+      if ((w.dx - m.dx).abs() < wide && w.dy < m.dy && w.dy > m.dy - tall) return p.id;
+    }
+    return null;
   }
 
   /// The glowing find under the finger, with a generous touch area.
@@ -789,7 +930,7 @@ class IslandGame extends FlameGame {
     FoundItem? best;
     var bestD = math.max(26.0, 34 * zoom);
     for (final f in finds) {
-      final d = (worldToScreen(gridToWorld(f.x + 0.5, f.y + 0.5) - const Offset(0, 14)) - screen).distance;
+      final d = (worldToScreen(groundToWorld(grid, f.x + 0.5, f.y + 0.5) - const Offset(0, 14)) - screen).distance;
       if (d < bestD) {
         bestD = d;
         best = f;
@@ -800,7 +941,7 @@ class IslandGame extends FlameGame {
 
   Offset _aboveBuilding(Placement p) {
     final d = catalog[p.defId]!;
-    return gridToWorld(p.x + d.w / 2, p.y + d.h / 2) - Offset(0, 52 + 34.0 * d.w);
+    return _middleOf(p, d) - Offset(0, 52 + 34.0 * d.w);
   }
 
   /// "+3 星露" floating up from a building or a find, with a burst of light.
@@ -821,7 +962,7 @@ class IslandGame extends FlameGame {
       for (final f in all) {
         if (f.friend == null || seen.contains(f.id)) continue;
         _fallAge[f.id] = 0;
-        _burst(gridToWorld(f.x + 0.5, f.y + 0.5) - const Offset(0, 14), resColors[f.res]!, 6);
+        _burst(groundToWorld(grid, f.x + 0.5, f.y + 0.5) - const Offset(0, 14), resColors[f.res]!, 6);
       }
     }
     _dropsSeen = ids;
@@ -829,7 +970,7 @@ class IslandGame extends FlameGame {
     finds = all;
   }
 
-  void popAtCell(int x, int y, String text, Res res) => _popAt(gridToWorld(x + 0.5, y + 0.5) - const Offset(0, 20), text, res);
+  void popAtCell(int x, int y, String text, Res res) => _popAt(groundToWorld(grid, x + 0.5, y + 0.5) - const Offset(0, 20), text, res);
 
   void _popAt(Offset world, String text, Res res) {
     _pops.add(_Pop(world, text, res));
@@ -892,7 +1033,7 @@ class IslandGame extends FlameGame {
   void moveGhostTo(Offset screen) {
     final d = ghostDef;
     if (d == null) return;
-    final g = screenToGrid(screen);
+    final g = screenToGround(screen);
     ghostX = (g.$1 - d.w / 2 + 0.5).floor();
     ghostY = (g.$2 - d.h / 2 + 0.5).floor();
     _recheck();
@@ -910,14 +1051,16 @@ class IslandGame extends FlameGame {
     grid.add(p);
     _placePop[p.id] = 0;
     final d = catalog[p.defId]!;
-    _burst(gridToWorld(p.x + d.w / 2, p.y + d.h / 2), const Color(0xFFFFF4E8), 14);
+    _burst(_middleOf(p, d), const Color(0xFFFFF4E8), 14);
     // a building landing on a creature: the creature hops to the nearest free cell
     for (final a in actors) {
       final c = a.cell;
       if (grid.occupantAt(c.x, c.y) == p.id && !grid.standable(c.x, c.y)) {
         final spot = grid.nearestFree(c.x, c.y, reserved: _reserved(a));
         if (spot == null) continue;
-        if (a.hasMoveFrames) {
+        a.stroll = null;
+        a.stop = null;
+        if (_canMove(a)) {
           a.path = [spot];
           a.mode = CreatureMode.walk;
         } else {
@@ -926,7 +1069,7 @@ class IslandGame extends FlameGame {
           a.hop = 1;
           onCreatureMoved(a.id, spot.x, spot.y);
         }
-        a.say('嘿咻，讓個位子～', 1.8);
+        _reply(a, const ['嘿咻，讓個位子～', '好的好的，這裡給你', '哇，新房子！'], 1.8);
       }
     }
     _recheck();
@@ -937,7 +1080,7 @@ class IslandGame extends FlameGame {
     grid.remove(id);
     if (p != null) {
       final d = catalog[p.defId]!;
-      _burst(gridToWorld(p.x + d.w / 2, p.y + d.h / 2), const Color(0xFFD9C9F2), 12);
+      _burst(_middleOf(p, d), const Color(0xFFD9C9F2), 12);
     }
     _recheck();
   }
@@ -1010,7 +1153,8 @@ class IslandGame extends FlameGame {
     _drawGround(canvas, vis, l);
     if (!buildMode && !photoMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);
-    if (!photoMode) _drawFinds(canvas, vis);
+    _drawDistricts(canvas, vis, l);
+    if (!photoMode) _drawFindHints(canvas, vis);
     if (!buildMode && !photoMode) _drawReady(canvas, vis);
     _drawLockedZones(canvas);
     if (buildMode) _drawBuildOverlay(canvas, vis);
@@ -1049,35 +1193,43 @@ class IslandGame extends FlameGame {
           ..strokeWidth = 2 / zoom);
   }
 
-  void _drawFinds(Canvas canvas, ({int x0, int x1, int y0, int y1}) v) {
-    for (final f in finds) {
-      if (f.x < v.x0 || f.x > v.x1 || f.y < v.y0 || f.y > v.y1) continue;
-      final ground = gridToWorld(f.x + 0.5, f.y + 0.5);
-      // let go by a friend: it drops out of the air and bounces once
-      final age = f.friend == null ? null : _fallAge[f.id];
-      final air = age == null || calm ? 0.0 : (age < 0.45 ? 90 * (1 - math.pow(age / 0.45, 2)) : 16 * math.sin((age - 0.45) / 0.35 * math.pi).abs() * (1 - (age - 0.45) / 0.35));
-      final up = 14 + 4 * math.sin(_t * 2.4 + f.id) + air;
-      final c = ground - Offset(0, up);
-      final col = resColors[f.res]!;
-      canvas.drawOval(Rect.fromCenter(center: ground, width: 22, height: 9), Paint()..color = col.withValues(alpha: 0.28));
-      final glow = 17 + 3 * math.sin(_t * 3 + f.id * 1.7) + (f.rare ? 6 : 0);
-      canvas.drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.55), col.withValues(alpha: 0)]));
-      if (f.friend != null) {
-        // three slow motes that circle upwards, easy to notice from afar
-        for (var i = 0; i < 3; i++) {
-          final k = calm ? i / 3 : (_t * 0.45 + i / 3 + f.id * 0.13) % 1;
-          final a = k * 5 + i * 2.1 + f.id;
-          canvas.drawCircle(c + Offset(math.cos(a) * 15, 8 - 34 * k), 2.6 * (1 - k) + 0.6, Paint()..color = Color.lerp(col, const Color(0xFFFFFFFF), 0.5)!.withValues(alpha: 0.9 * math.sin(math.pi * k)));
-        }
+  Offset _findAt(FoundItem f) {
+    // let go by a friend: it drops out of the air and bounces once
+    final age = f.friend == null ? null : _fallAge[f.id];
+    final air = age == null || calm ? 0.0 : (age < 0.45 ? 90 * (1 - math.pow(age / 0.45, 2)) : 16 * math.sin((age - 0.45) / 0.35 * math.pi).abs() * (1 - (age - 0.45) / 0.35));
+    return groundToWorld(grid, f.x + 0.5, f.y + 0.5) - Offset(0, 14 + 4 * math.sin(_t * 2.4 + f.id) + air);
+  }
+
+  void _drawFind(Canvas canvas, FoundItem f) {
+    final ground = groundToWorld(grid, f.x + 0.5, f.y + 0.5), c = _findAt(f), col = resColors[f.res]!;
+    canvas.drawOval(Rect.fromCenter(center: ground, width: 22, height: 9), Paint()..color = col.withValues(alpha: 0.28));
+    final glow = 17 + 3 * math.sin(_t * 3 + f.id * 1.7) + (f.rare ? 6 : 0);
+    canvas.drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.55), col.withValues(alpha: 0)]));
+    if (f.friend != null) {
+      // three slow motes that circle upwards, easy to notice from afar
+      for (var i = 0; i < 3; i++) {
+        final k = calm ? i / 3 : (_t * 0.45 + i / 3 + f.id * 0.13) % 1;
+        final a = k * 5 + i * 2.1 + f.id;
+        canvas.drawCircle(c + Offset(math.cos(a) * 15, 8 - 34 * k), 2.6 * (1 - k) + 0.6, Paint()..color = Color.lerp(col, const Color(0xFFFFFFFF), 0.5)!.withValues(alpha: 0.9 * math.sin(math.pi * k)));
       }
-      paintRes(canvas, f.res, c, f.rare ? 26 : 21);
+    }
+    paintRes(canvas, f.res, c, f.rare ? 26 : 21);
+  }
+
+  /// A find behind a house stays easy to notice: a faint ring shines through.
+  void _drawFindHints(Canvas canvas, ({int x0, int x1, int y0, int y1}) v) {
+    for (final f in finds) {
+      if (f.x < v.x0 || f.x > v.x1 || f.y < v.y0 || f.y > v.y1 || !_hidden.contains(f.id)) continue;
+      final c = _findAt(f), col = resColors[f.res]!;
+      canvas.drawCircle(c, 13, Paint()..color = col.withValues(alpha: 0.30));
+      paintRes(canvas, f.res, c, 17);
     }
   }
 
   /// Lv.4 and 5: a soft ring of light on the ground.
   void _drawLevelRing(Canvas canvas, Placement p) {
     final d = catalog[p.defId]!;
-    final c = gridToWorld(p.x + d.w / 2, p.y + d.h / 2);
+    final c = _middleOf(p, d);
     final k = 0.5 + 0.5 * math.sin(_t * 1.6 + p.id);
     for (final (grow, a) in [(1.02, 0.34), (1.16, 0.16 + 0.12 * k)]) {
       canvas.drawOval(
@@ -1092,7 +1244,7 @@ class IslandGame extends FlameGame {
   /// Twinkles that grow with the level; Lv.5 also gets a floating halo.
   void _drawLevelSparkle(Canvas canvas, Placement p) {
     final d = catalog[p.defId]!;
-    final c = gridToWorld(p.x + d.w / 2, p.y + d.h / 2);
+    final c = _middleOf(p, d);
     final n = ((p.level + 1) * (saver ? 0.5 : 1) * math.max(0.4, particleDensity)).round();
     for (var i = 0; i < n; i++) {
       final a = time * 0.5 + p.id + i * 2 * math.pi / n;
@@ -1168,49 +1320,64 @@ class IslandGame extends FlameGame {
   }
 
   void _drawGround(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
-    final grass = Paint()..colorFilter = l.filter;
-    final side = Paint()..colorFilter = l.filter;
-    for (var zy = 0; zy < kZonesPerSide; zy++) {
-      for (var zx = 0; zx < kZonesPerSide; zx++) {
-        final id = zoneId(zx, zy);
-        if (!grid.unlocked.contains(id) && !_dissolving.containsKey(id)) continue;
-        // cull whole zones outside the view
-        if ((zx + 1) * kZoneCells < v.x0 || zx * kZoneCells > v.x1) continue;
-        if ((zy + 1) * kZoneCells < v.y0 || zy * kZoneCells > v.y1) continue;
-        // earthy cliff under the two front edges when nothing is in front
-        final frontX = zx + 1 >= kZonesPerSide || !grid.unlocked.contains(zoneId(zx + 1, zy));
-        final frontY = zy + 1 >= kZonesPerSide || !grid.unlocked.contains(zoneId(zx, zy + 1));
-        final x1 = (zx + 1) * kZoneCells.toDouble(), y1 = (zy + 1) * kZoneCells.toDouble();
-        final x0 = zx * kZoneCells.toDouble(), y0 = zy * kZoneCells.toDouble();
-        const depth = 46.0;
-        if (frontX) {
-          final a = gridToWorld(x1, y0), b = gridToWorld(x1, y1);
-          side.shader = ui.Gradient.linear(a, a + const Offset(0, depth), [const Color(0xFFC9A68F), const Color(0xFF8F7AA8)]);
-          canvas.drawPath(Path()..addPolygon([a, b, b + const Offset(0, depth), a + const Offset(0, depth * 0.7)], true), side);
-        }
-        if (frontY) {
-          final a = gridToWorld(x0, y1), b = gridToWorld(x1, y1);
-          side.shader = ui.Gradient.linear(a, a + const Offset(0, depth), [const Color(0xFFB99784), const Color(0xFF7E6B99)]);
-          canvas.drawPath(Path()..addPolygon([a, b, b + const Offset(0, depth), a + const Offset(0, depth * 0.7)], true), side);
-        }
-        final top = gridToWorld(x0, y0), bottom = gridToWorld(x1, y1);
-        grass.shader = ui.Gradient.linear(top, bottom, [const Color(0xFFC6E6A0), const Color(0xFFA9D68A)]);
-        canvas.drawPath(_zonePath(zx, zy), grass);
-      }
-    }
-    // soft clover dots so the lawn is not flat (only visible cells, never widgets)
-    if (zoom > 0.6) {
-      final dot = Paint()..color = const Color(0xFF9ACB78).withValues(alpha: 0.55);
-      for (var y = v.y0; y <= v.y1; y++) {
-        for (var x = v.x0; x <= v.x1; x++) {
-          if (!grid.isOpen(x, y) || grid.occupantAt(x, y) != null) continue;
-          final h = (x * 73856093 ^ y * 19349663) & 1023;
-          if (h % 5 != 0) continue;
-          final c = gridToWorld(x + (h % 7) / 7, y + (h % 11) / 11);
-          canvas.drawOval(Rect.fromCenter(center: c, width: 6, height: 3), dot);
+    final filter = l.filter, rich = !saver && !lowDetail;
+    void zones(bool high) {
+      for (var d = 0; d <= 2 * (kZonesPerSide - 1); d++) {
+        for (var zx = math.max(0, d - kZonesPerSide + 1); zx <= math.min(d, kZonesPerSide - 1); zx++) {
+          final zy = d - zx, id = zoneId(zx, zy);
+          if (!grid.unlocked.contains(id) && !_dissolving.containsKey(id)) continue;
+          // cull whole zones outside the view
+          if ((zx + 1) * kZoneCells < v.x0 || zx * kZoneCells > v.x1) continue;
+          if ((zy + 1) * kZoneCells < v.y0 || zy * kZoneCells > v.y1) continue;
+          groundArt.zone(canvas, grid, zx, zy,
+              high: high, light: (l.r, l.g, l.b, l.glow, grid.unlocked.length), buildings: grid.changes, filter: filter, glow: l.glow,
+              under: (c) => _zoneBase(c, zx, zy, filter));
         }
       }
     }
+
+    zones(false);
+    groundArt.ripples(canvas, grid, _t, l.night, calm: calm, rich: rich);
+    for (final (at, since) in _prints) {
+      canvas.drawOval(Rect.fromCenter(center: at, width: 5, height: 2.6), Paint()..color = const Color(0xFF8FA9D0).withValues(alpha: 0.42 * (1 - (time - since) / 7).clamp(0, 1)));
+    }
+    zones(true);
+    groundArt.falls(canvas, grid, v, _t, l.night, calm: calm, rich: rich);
+  }
+
+  /// Lawn of a zone, and the earth below its two front edges when nothing is there.
+  void _zoneBase(Canvas canvas, int zx, int zy, ColorFilter filter) {
+    final side = Paint()..colorFilter = filter;
+    final frontX = zx + 1 >= kZonesPerSide || !grid.unlocked.contains(zoneId(zx + 1, zy));
+    final frontY = zy + 1 >= kZonesPerSide || !grid.unlocked.contains(zoneId(zx, zy + 1));
+    final x1 = (zx + 1) * kZoneCells, y1 = (zy + 1) * kZoneCells, x0 = zx * kZoneCells, y0 = zy * kZoneCells;
+    const depth = 46.0;
+    if (frontX) {
+      final a = gridToWorld(x1, y0), b = gridToWorld(x1, y1);
+      side.shader = ui.Gradient.linear(a, a + const Offset(0, depth), [const Color(0xFFC9A68F), const Color(0xFF8F7AA8)]);
+      canvas.drawPath(Path()..addPolygon([a, b, b + const Offset(0, depth), a + const Offset(0, depth * 0.7)], true), side);
+    }
+    if (frontY) {
+      final a = gridToWorld(x0, y1), b = gridToWorld(x1, y1);
+      side.shader = ui.Gradient.linear(a, a + const Offset(0, depth), [const Color(0xFFB99784), const Color(0xFF7E6B99)]);
+      canvas.drawPath(Path()..addPolygon([a, b, b + const Offset(0, depth), a + const Offset(0, depth * 0.7)], true), side);
+    }
+    final lawn = _zonePath(zx, zy, grow: 0.012);
+    canvas.drawPath(lawn, groundArt.terrainPaint(Terrain.grass, filter));
+    // large soft patches of light and shade, so that the lawn does not look like wallpaper
+    canvas.save();
+    canvas.clipPath(lawn);
+    for (var i = 0; i < 9; i++) {
+      final h = (zx * 7919 + zy * 104729 + i * 15485863) & 0xFFFFF;
+      final c = gridToWorld(x0 + (h % 120) / 10, y0 + (h ~/ 128 % 120) / 10), r = 60.0 + h % 70;
+      final col = i.isEven ? const Color(0xFFE6F6B8) : const Color(0xFF7FB56A);
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.scale(1, 0.5);
+      canvas.drawCircle(Offset.zero, r, Paint()..colorFilter = filter..shader = ui.Gradient.radial(Offset.zero, r, [col.withValues(alpha: 0.30), col.withValues(alpha: 0)]));
+      canvas.restore();
+    }
+    canvas.restore();
   }
 
   void _drawCloudSea(Canvas canvas, Rect screenRect, Path? clip, double opacity, {double dissolve = 0, Object? key}) {
@@ -1275,32 +1442,110 @@ class IslandGame extends FlameGame {
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
   }
 
-  void _drawEntities(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
-    final items = <(double, int, Object)>[];
+  List<DepthBox> _standing = const [];
+  Object? _standingOf;
+  List<ThemeDistrict> _districts = const [];
+  final Set<int> _hidden = {};
+
+  /// Buildings, and the cells of terraces that can cover what stands behind them,
+  /// from back to front. Sorted only when the island has changed.
+  void _sortStanding() {
+    final now = (identityHashCode(grid), grid.changes, grid.ground.revision, movingPlacement);
+    if (_standingOf == now) return;
+    _standingOf = now;
+    final g = grid.ground, boxes = <DepthBox>[];
     for (final p in grid.placements.values) {
       final d = catalog[p.defId];
-      if (d == null) continue;
-      if (p.x + d.w < v.x0 || p.x > v.x1 || p.y + d.h < v.y0 || p.y > v.y1) continue;
-      if (p.id == movingPlacement) continue;
-      items.add(((p.x + d.w - 1 + p.y + d.h - 1).toDouble(), 0, p));
+      if (d == null || p.id == movingPlacement) continue;
+      boxes.add(DepthBox(p, p.id, p.x.toDouble(), p.y.toDouble(), p.x + d.w.toDouble(), p.y + d.h.toDouble()));
     }
-    for (final a in actors) {
-      if (a.mode == CreatureMode.held) continue;
-      if (a.x < v.x0 - 1 || a.x > v.x1 + 1 || a.y < v.y0 - 1 || a.y > v.y1 + 1) continue;
-      items.add((a.x.floor() + a.y.floor() + 0.5, 1, a));
+    for (final e in g.cells.entries) {
+      if (e.value.elevation == 0) continue;
+      final x = e.key % kGrid, y = e.key ~/ kGrid;
+      if (g.heightAt(x - 1, y) == 1 && g.heightAt(x, y - 1) == 1 && g.heightAt(x - 1, y - 1) == 1) continue;
+      boxes.add(DepthBox(math.Point(x, y), e.key, x.toDouble(), y.toDouble(), x + 1.0, y + 1.0, layer: 0));
     }
-    // equal depth must not depend on the sorting method: neighbours would swap places
-    int tie(Object o) => o is Placement ? o.id : actors.indexOf(o as CreatureActor);
-    items.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : (a.$2 != b.$2 ? a.$2.compareTo(b.$2) : tie(a.$3).compareTo(tie(b.$3))));
-    for (final it in items) {
-      final o = it.$3;
-      if (o is Placement) {
-        if (o.level >= 4) _drawLevelRing(canvas, o);
-        _drawBuilding(canvas, o, l);
-        if (o.level > 1 && !lowDetail) _drawLevelSparkle(canvas, o);
-      } else if (o is CreatureActor) {
-        _drawCreature(canvas, o, l);
+    _standing = depthSorted(boxes);
+    _districts = districtsOf(grid.placements.values, catalog);
+  }
+
+  @visibleForTesting
+  List<Object> drawingOrder() => [for (final b in _inDepth((x0: 0, x1: kGrid - 1, y0: 0, y1: kGrid - 1))) b.item];
+
+  List<DepthBox> _inDepth(({int x0, int x1, int y0, int y1}) v) {
+    _sortStanding();
+    final seen = [
+      for (final b in _standing)
+        if (b.x1 >= v.x0 && b.x0 <= v.x1 && b.y1 >= v.y0 && b.y0 <= v.y1) b,
+    ];
+    final walkers = <DepthBox>[
+      for (final (i, a) in actors.indexed)
+        if (a.mode != CreatureMode.held && a.x >= v.x0 - 1 && a.x <= v.x1 + 1 && a.y >= v.y0 - 1 && a.y <= v.y1 + 1) DepthBox(a, i, a.x - 0.28, a.y - 0.28, a.x + 0.28, a.y + 0.28, layer: 2),
+      if (!photoMode)
+        for (final f in finds)
+          if (f.x >= v.x0 && f.x <= v.x1 && f.y >= v.y0 && f.y <= v.y1) DepthBox(f, 1000 + f.id, f.x + 0.3, f.y + 0.3, f.x + 0.7, f.y + 0.7, layer: 2),
+    ]..sort((a, b) => a.depth != b.depth ? a.depth.compareTo(b.depth) : a.id - b.id);
+    // walkers among themselves are already in order; each goes behind the last thing it hides
+    final slots = List.generate(seen.length + 1, (_) => <DepthBox>[]);
+    for (final w in walkers) {
+      slots[depthIndex(seen, w)].add(w);
+    }
+    return [
+      for (var i = 0; i <= seen.length; i++) ...[...slots[i], if (i < seen.length) seen[i]],
+    ];
+  }
+
+  void _drawEntities(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
+    final all = _inDepth(v), g = grid.ground;
+    // edges of terraces are only drawn again where somebody lower stands right behind
+    final low = <int>{};
+    for (final b in all) {
+      if (b.layer == 0 || g.heightAt(b.x0.floor(), b.y0.floor()) == 1) continue;
+      for (var y = b.y0.floor(); y <= b.y1.floor() + 1; y++) {
+        for (var x = b.x0.floor(); x <= b.x1.floor() + 1; x++) {
+          low.add(IslandGrid.cellIndex(x, y));
+        }
       }
+    }
+    _hidden.clear();
+    final filter = l.filter;
+    for (final (i, b) in all.indexed) {
+      switch (b.item) {
+        case final Placement p:
+          if (p.level >= 4) _drawLevelRing(canvas, p);
+          _drawBuilding(canvas, p, l);
+          if (p.level > 1 && !lowDetail) _drawLevelSparkle(canvas, p);
+        case final CreatureActor a:
+          _drawCreature(canvas, a, l);
+        case final FoundItem f:
+          _drawFind(canvas, f);
+          if (_coveredLater(all, i, f)) _hidden.add(f.id);
+        case math.Point(:final x, :final y):
+          if (low.contains(IslandGrid.cellIndex(x.toInt(), y.toInt()))) groundArt.highCell(canvas, grid, x.toInt(), y.toInt(), filter, l.glow);
+      }
+    }
+  }
+
+  bool _coveredLater(List<DepthBox> all, int i, FoundItem f) {
+    final at = _findAt(f);
+    for (var j = i + 1; j < all.length; j++) {
+      final p = all[j].item;
+      if (p is! Placement) continue;
+      final d = catalog[p.defId]!;
+      if (d.category == 'paths') continue;
+      final m = _middleOf(p, d);
+      if ((at.dx - m.dx).abs() < d.w * kTileW * 0.34 && at.dy < m.dy && at.dy > m.dy - 30 - 26 * d.w) return true;
+    }
+    return false;
+  }
+
+  /// Three or more buildings of a series close together: their own quiet weather.
+  void _drawDistricts(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
+    if (calm || photoMode && lowDetail) return;
+    final n = (saver ? 5 : 16) * particleDensity * (lowDetail ? 0.6 : 1);
+    for (final d in _districts) {
+      if (d.x + d.radius < v.x0 || d.x - d.radius > v.x1 || d.y + d.radius < v.y0 || d.y - d.radius > v.y1) continue;
+      paintMood(canvas, d, gridToWorld(d.x, d.y), time, count: math.min(26, (n * (0.7 + d.count * 0.1)).round()), night: l.night, lift: kRise * grid.heightUnder(d.x, d.y));
     }
   }
 
@@ -1350,7 +1595,7 @@ class IslandGame extends FlameGame {
 
   void _drawBuilding(Canvas canvas, Placement p, Lighting l, {double alpha = 1, bool ghost = false}) {
     final d = catalog[p.defId]!;
-    final centre = gridToWorld(p.x + d.w / 2, p.y + d.h / 2);
+    final centre = _middleOf(p, d);
     final shadow = Paint()..color = const Color(0xFF6E5A8A).withValues(alpha: 0.16 * alpha);
     canvas.drawOval(Rect.fromCenter(center: centre + const Offset(0, 4), width: d.w * kTileW * 0.92, height: d.h * kTileH * 0.92),
         shadow);
@@ -1490,9 +1735,9 @@ class IslandGame extends FlameGame {
   void _drawCreature(Canvas canvas, CreatureActor a, Lighting l) {
     final c = a.creature;
     final light = l.forFriends.filter;
-    final feet = gridToWorld(a.x, a.y);
+    final feet = feetOf(a);
     // a friend with one picture walks in little hops, never gliding, and breathes when calm
-    final step = c.moving ? null : portraitStep(a.animT, walking: a.mode == CreatureMode.walk, still: c.stillAsleep);
+    final step = c.moving ? null : portraitStep(a.animT, walking: a.mode == CreatureMode.walk, still: c.stillAsleep || a.stop == Stop.nap, floats: a.floats);
     final hopY = math.sin(a.hop * math.pi) * 14 + (step?.up ?? 0);
     canvas.drawOval(Rect.fromCenter(center: feet, width: 30 - hopY * 0.6, height: 13 - hopY * 0.25),
         Paint()..color = const Color(0xFF6E5A8A).withValues(alpha: 0.22));
@@ -1521,6 +1766,40 @@ class IslandGame extends FlameGame {
       ..colorFilter = light
       ..filterQuality = FilterQuality.medium);
     canvas.restore();
+    if (!photoMode) _drawSign(canvas, a);
+  }
+
+  /// Little signs above the head: a heart, a note, a spark, a sleepy z.
+  void _drawSign(Canvas canvas, CreatureActor a) {
+    final s = a.sign;
+    if (s == null || a.signT <= 0) return;
+    final k = math.min(1.0, a.signT / 0.5), bob = calm ? 0.0 : 3 * math.sin(time * 4);
+    final at = feetOf(a) - Offset(-20, 84 + bob + (a.floats ? 9 : 0));
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    final p = Paint();
+    switch (s) {
+      case Sign.heart:
+        _heart(canvas, 9 * k, p..color = const Color(0xFFF07FA0).withValues(alpha: k));
+      case Sign.spark:
+        _twinkle(canvas, Offset.zero, 9 * k, const Color(0xFFFFD66B).withValues(alpha: k));
+      case Sign.note:
+        p.color = const Color(0xFF8E7CC3).withValues(alpha: k);
+        canvas.drawOval(Rect.fromCenter(center: const Offset(-3, 4), width: 7, height: 5.4), p);
+        canvas.drawLine(const Offset(0.2, 4), const Offset(0.2, -8), p..strokeWidth = 1.8..strokeCap = StrokeCap.round);
+        canvas.drawLine(const Offset(0.2, -8), const Offset(5, -5.5), p);
+      case Sign.sleep:
+        final z = Paint()
+          ..color = const Color(0xFF7D86C9).withValues(alpha: k)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round;
+        for (final (o, r) in const [(Offset(0, 0), 5.0), (Offset(9, -9), 3.6)]) {
+          canvas.drawPath(Path()..addPolygon([o + Offset(-r, -r), o + Offset(r, -r), o + Offset(-r, r), o + Offset(r, r)], false), z);
+        }
+    }
+    canvas.restore();
   }
 
   void _drawBuildOverlay(Canvas canvas, ({int x0, int x1, int y0, int y1}) v) {
@@ -1535,6 +1814,14 @@ class IslandGame extends FlameGame {
     for (var x = v.x0; x <= v.x1 + 1; x++) {
       canvas.drawLine(gridToWorld(x.toDouble(), v.y0.toDouble()), gridToWorld(x.toDouble(), v.y1 + 1.0), line);
     }
+    // terraces show their own lines on top
+    for (final e in grid.ground.cells.entries) {
+      if (e.value.elevation == 0) continue;
+      final x = e.key % kGrid, y = e.key ~/ kGrid;
+      if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+      canvas.drawPath(_cellPath(x, y), line);
+    }
+    _drawBrush(canvas);
     if (selectedPlacement != null && grid.placements[selectedPlacement] != null && ghostDef == null) {
       final p = grid.placements[selectedPlacement]!;
       final d = catalog[p.defId]!;
@@ -1550,20 +1837,125 @@ class IslandGame extends FlameGame {
     _drawBuilding(canvas, ghost, light, alpha: 0.72, ghost: true);
   }
 
+  Path _cellPath(int x, int y) {
+    final up = Offset(0, _liftOf(x, y));
+    return Path()..addPolygon([gridToWorld(x, y) - up, gridToWorld(x + 1, y) - up, gridToWorld(x + 1, y + 1) - up, gridToWorld(x, y + 1) - up], true);
+  }
+
+  // ---------------------------------------------------------------- ground editor
+
+  /// The tool in the player's hand, or null.
+  GroundBrush? brush;
+  math.Point<int>? _brushAt;
+  final Map<int, GroundCell> _strokeWas = {};
+  Map<int, GroundCell>? _undo;
+  GroundProblem strokeProblem = GroundProblem.none;
+  bool get canUndo => _undo != null;
+
+  void beginStroke() {
+    _strokeWas.clear();
+    _brushAt = null;
+    strokeProblem = GroundProblem.none;
+  }
+
+  /// Paints the cells between the last point and this one; shown at once.
+  void strokeTo(Offset screen) {
+    final b = brush, c = cellAt(screen);
+    if (b == null || c == null) return;
+    final from = _brushAt ?? c;
+    _brushAt = c;
+    final n = math.max((c.x - from.x).abs(), (c.y - from.y).abs());
+    for (var i = 0; i <= n; i++) {
+      final x = n == 0 ? c.x : (from.x + (c.x - from.x) * i / n).round(), y = n == 0 ? c.y : (from.y + (c.y - from.y) * i / n).round();
+      final was = grid.ground.at(x, y), next = b.on(was);
+      if (next == was) continue;
+      final pb = grid.checkGround(x, y, next);
+      if (pb != GroundProblem.none) {
+        strokeProblem = pb;
+        continue;
+      }
+      _strokeWas.putIfAbsent(IslandGrid.cellIndex(x, y), () => was);
+      grid.setGround(x, y, next);
+    }
+    changes.value++;
+  }
+
+  /// What the stroke has changed, for the database.
+  Map<int, GroundCell> endStroke() {
+    _brushAt = null;
+    final done = {for (final k in _strokeWas.keys) k: grid.ground.at(k % kGrid, k ~/ kGrid)};
+    done.removeWhere((k, v) => v == _strokeWas[k]);
+    if (done.isNotEmpty) {
+      _undo = {for (final k in done.keys) k: _strokeWas[k]!};
+      _makeRoom();
+    }
+    _strokeWas.clear();
+    changes.value++;
+    return done;
+  }
+
+  /// One step back; returns the cells for the database.
+  Map<int, GroundCell> undoStroke() {
+    final u = _undo;
+    if (u == null) return const {};
+    _undo = null;
+    final back = <int, GroundCell>{};
+    for (final e in u.entries) {
+      final x = e.key % kGrid, y = e.key ~/ kGrid;
+      if (grid.checkGround(x, y, e.value) != GroundProblem.none) continue; // a building has been put there since
+      grid.setGround(x, y, e.value);
+      back[e.key] = e.value;
+    }
+    _makeRoom();
+    changes.value++;
+    return back;
+  }
+
+  /// The stroke could not be stored: the island looks as it did before.
+  void revertStroke(Map<int, GroundCell> done) {
+    for (final e in (_undo ?? const <int, GroundCell>{}).entries) {
+      if (done.containsKey(e.key)) grid.setGround(e.key % kGrid, e.key ~/ kGrid, e.value);
+    }
+    _undo = null;
+    changes.value++;
+  }
+
+  /// Nobody is left standing in new water.
+  void _makeRoom() {
+    for (final a in actors) {
+      a.path = [];
+      if (a.mode == CreatureMode.walk) a.mode = CreatureMode.idle;
+      final c = a.cell;
+      if (grid.standable(c.x, c.y, floating: a.floats)) continue;
+      final spot = grid.nearestFree(c.x, c.y, reserved: _reserved(a), floating: a.floats);
+      if (spot == null) continue;
+      a
+        ..x = spot.x + 0.5
+        ..y = spot.y + 0.5
+        ..hop = 1;
+      onCreatureMoved(a.id, spot.x, spot.y);
+    }
+  }
+
+  void _drawBrush(Canvas canvas) {
+    final c = _brushAt;
+    if (brush == null || c == null) return;
+    canvas.drawPath(_cellPath(c.x, c.y), Paint()
+      ..color = const Color(0xFFFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3 / zoom);
+  }
+
   void _footprint(Canvas canvas, int x, int y, BuildingDef d, Color color) {
     for (var dy = 0; dy < d.h; dy++) {
       for (var dx = 0; dx < d.w; dx++) {
         final cx = x + dx, cy = y + dy;
         final bad = !IslandGrid.inBounds(cx, cy) || !grid.isOpen(cx, cy) ||
-            (grid.occupantAt(cx, cy) != null && grid.occupantAt(cx, cy) != movingPlacement && color != const Color(0xFFFFE9A8));
+            (grid.occupantAt(cx, cy) != null && grid.occupantAt(cx, cy) != movingPlacement && color != const Color(0xFFFFE9A8)) ||
+            (grid.ground.isOpenWater(cx, cy) && !d.onWater) ||
+            grid.ground.heightAt(cx, cy) != grid.ground.heightAt(x, y);
         final c = bad ? const Color(0xFFF59AB5) : color;
-        final path = Path()
-          ..addPolygon([
-            gridToWorld(cx.toDouble(), cy.toDouble()),
-            gridToWorld(cx + 1.0, cy.toDouble()),
-            gridToWorld(cx + 1.0, cy + 1.0),
-            gridToWorld(cx.toDouble(), cy + 1.0),
-          ], true);
+        final path = _cellPath(cx, cy);
         canvas.drawPath(path, Paint()..color = c.withValues(alpha: 0.45));
         canvas.drawPath(
             path,
@@ -1579,13 +1971,13 @@ class IslandGame extends FlameGame {
     for (final a in actors) {
       final feetScreen = a.mode == CreatureMode.held && a.heldAt != null
           ? a.heldAt!
-          : worldToScreen(gridToWorld(a.x, a.y));
+          : worldToScreen(feetOf(a));
       if (a.mode == CreatureMode.held && a.heldAt != null) {
         // the picked-up creature is drawn in screen space, under the finger
         canvas.save();
         canvas.translate(a.heldAt!.dx, a.heldAt!.dy);
         canvas.scale(zoom);
-        canvas.translate(-gridToWorld(a.x, a.y).dx, -gridToWorld(a.x, a.y).dy);
+        canvas.translate(-feetOf(a).dx, -feetOf(a).dy);
         _drawCreature(canvas, a, light);
         canvas.restore();
       }
@@ -1598,15 +1990,19 @@ class IslandGame extends FlameGame {
         ellipsis: '…',
       )..layout(maxWidth: 170);
       final top = feetScreen - Offset(0, 76 * zoom + 16 + tp.height);
-      final r = Rect.fromCenter(center: top, width: tp.width + 20, height: tp.height + 12);
+      // the whole bubble stays on the screen, the tail points at the friend
+      final wide = tp.width + 20;
+      final cx = top.dx.clamp(math.min(wide / 2 + 8, size.x / 2), math.max(size.x - wide / 2 - 8, size.x / 2)).toDouble();
+      final r = Rect.fromCenter(center: Offset(cx, top.dy), width: wide, height: tp.height + 12);
+      final tail = feetScreen.dx.clamp(r.left + 14, r.right - 14).toDouble();
       final fade = a.bubbleT < 0.4 ? a.bubbleT / 0.4 : 1.0;
       canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(14)),
           Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.93 * fade));
       canvas.drawPath(
           Path()
-            ..moveTo(r.center.dx - 6, r.bottom)
-            ..lineTo(r.center.dx, r.bottom + 7)
-            ..lineTo(r.center.dx + 6, r.bottom),
+            ..moveTo(tail - 6, r.bottom)
+            ..lineTo(tail, r.bottom + 7)
+            ..lineTo(tail + 6, r.bottom),
           Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.93 * fade));
       tp.paint(canvas, r.topLeft + const Offset(10, 6));
     }
@@ -1615,6 +2011,7 @@ class IslandGame extends FlameGame {
   @override
   void onRemove() {
     _shaders.clear();
+    groundArt.dispose();
     textures.dispose();
     super.onRemove();
   }

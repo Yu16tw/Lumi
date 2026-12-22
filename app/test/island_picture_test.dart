@@ -1,0 +1,175 @@
+// Draws the real island with its real pictures and looks at the result.
+// With LUMI_SHOTS=<folder> the pictures are kept.
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flame/components.dart' show Vector2;
+import 'package:flutter/painting.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lumi/core/db.dart';
+import 'package:lumi/core/island.dart';
+import 'package:lumi/core/starter.dart';
+import 'package:lumi/core/texture_cache.dart';
+import 'package:lumi/island/island_game.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support.dart';
+
+final catalog = BuildingCatalog.parse(File('assets/world/buildings_catalog.json').readAsStringSync());
+const w = 390.0, h = 700.0;
+
+Future<ui.Image?> loadFile(String key) async {
+  final at = key.lastIndexOf('@'), down = at < 0 ? 1 : int.parse(key.substring(at + 1));
+  final f = File(at < 0 ? key : key.substring(0, at));
+  if (!f.existsSync()) return null;
+  final desc = await ui.ImageDescriptor.encoded(await ui.ImmutableBuffer.fromUint8List(f.readAsBytesSync()));
+  final codec = await desc.instantiateCodec(targetWidth: desc.width ~/ down, targetHeight: desc.height ~/ down);
+  return (await codec.getNextFrame()).image;
+}
+
+Future<void> wait([int ms = 30]) => Future<void>.delayed(Duration(milliseconds: ms));
+
+IslandGame gameOf(IslandSnapshot snap, {int budget = 256 << 20}) => IslandGame(
+      catalog: catalog,
+      snapshot: snap,
+      onPersistCamera: (_, _, _) {},
+      onCreatureMoved: (_, _, _) {},
+      onInteract: (_, _) async => false,
+      loadMeta: (a) async => File(a).existsSync() ? File(a).readAsStringSync() : null,
+      textures: TextureCache<ui.Image>(load: loadFile, sizeOf: (i) => i.width * i.height * 4, release: (i) => i.dispose(), budgetBytes: budget),
+      loadGround: loadFile,
+    )..onGameResize(Vector2(w, h));
+
+Future<ui.Image> shoot(IslandGame g, {double ratio = 1}) async {
+  final r = ui.PictureRecorder(), c = Canvas(r)..scale(ratio);
+  g.render(c);
+  final p = r.endRecording(), i = await p.toImage((w * ratio).round(), (h * ratio).round());
+  p.dispose();
+  return i;
+}
+
+/// Runs the game until every picture that is asked for has arrived.
+Future<void> settle(IslandGame g, [int frames = 90]) async {
+  for (final a in g.actors) {
+    a.nextWander = 1e9;
+  }
+  await g.onLoad();
+  for (var i = 0; i < frames; i++) {
+    (await shoot(g)).dispose();
+    g.update(1 / 30);
+    await wait(12);
+  }
+}
+
+Future<void> keep(IslandGame g, String name) async {
+  final to = Platform.environment['LUMI_SHOTS'];
+  if (to == null) return;
+  final i = await shoot(g, ratio: 2);
+  File('$to/$name.png').writeAsBytesSync((await i.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late TestEnv env;
+  late Database db;
+  late IslandRepo repo;
+  setUp(() async {
+    env = await TestEnv.create();
+    db = await env.open(kDbVersion);
+    repo = IslandRepo(db, catalog);
+  });
+  tearDown(() async {
+    await db.close();
+    await env.dispose();
+  });
+
+  test('the opening square by day, at dusk and at night', () async {
+    await StarterLayout.applyIfNew(repo);
+    final g = gameOf(await repo.load());
+    g
+      ..cam = gridToWorld(23.5, 23)
+      ..zoom = 1.0;
+    for (final p in [DayPhase.day, DayPhase.dusk, DayPhase.night]) {
+      g.forcedPhase = p;
+      await settle(g, 60);
+      await keep(g, 'square_${p.name}');
+    }
+    expect(g.shaders.failed, isFalse);
+    expect(g.groundArt.recordedZones, greaterThan(0));
+  }, timeout: const Timeout(Duration(seconds: 90)));
+
+  test('all grounds and paths', () async {
+    final s = await repo.load();
+    final ground = IslandGround();
+    for (final (i, t) in Terrain.values.indexed) {
+      for (var y = 0; y < 5; y++) {
+        for (var x = 0; x < 5; x++) {
+          if ((x == 0 || x == 4) && (y == 0 || y == 4)) continue;
+          ground.set(12 + (i % 4) * 6 + x, 12 + (i ~/ 4) * 6 + y, GroundCell(t, t != Terrain.water && x > 0 && x < 4 && y > 0 && y < 4 && i > 0 ? 1 : 0, null));
+        }
+      }
+    }
+    for (final (i, p) in PathStyle.values.indexed) {
+      final y = 25 + (i % 5) * 2, x0 = 12 + (i ~/ 5) * 12;
+      for (var x = x0; x < x0 + 10; x++) {
+        ground.set(x, y, GroundCell(ground.terrainAt(x, y), 0, p));
+      }
+      ground.set(x0 + 3, y + 1, GroundCell(Terrain.grass, 0, p));
+    }
+    final g = gameOf(IslandSnapshot(s.unlocked, s.companion, 24, 24, 1, s.inventory, const [], s.creatures, 0, ground: ground));
+    for (final (name, x, y, z, p) in [('grounds', 23.0, 17.5, 0.62, DayPhase.day), ('paths', 23.0, 29.0, 0.62, DayPhase.day), ('paths_night', 23.0, 29.0, 0.62, DayPhase.night), ('close', 26.0, 20.0, 1.3, DayPhase.day)]) {
+      g
+        ..cam = gridToWorld(x, y)
+        ..zoom = z
+        ..forcedPhase = p;
+      await settle(g, 40);
+      await keep(g, name);
+    }
+  }, timeout: const Timeout(Duration(seconds: 90)));
+
+  for (final n in [2, 5]) {
+    test('$n glowing buildings side by side: the light is steady on the real picture', () async {
+      final s = await repo.load();
+      const ids = ['twin_cloud_villa', 'starlight_dorm', 'library_rotunda', 'cream_cloud_house', 'potion_lab'];
+      final placed = <Placement>[];
+      var x = 17;
+      for (var i = 0; i < n; i++) {
+        final d = catalog[ids[i]]!;
+        placed.add(Placement(id: i + 1, defId: d.id, x: x, y: 22 + (i.isOdd ? 1 : 0)));
+        x += d.w;
+      }
+      final g = gameOf(IslandSnapshot(s.unlocked, s.companion, 24, 24, 1, s.inventory, placed, s.creatures, 0), budget: 96 << 20)
+        ..forcedPhase = DayPhase.night
+        ..photoMode = true
+        ..cam = gridToWorld(17 + n * 1.3, 23);
+      for (final a in g.actors) {
+        a.x = a.y = 34.5; // out of the picture: only the lights are measured
+      }
+      await settle(g, 120);
+      await keep(g, 'night_$n');
+      double? last;
+      var worst = 0.0;
+      for (var i = 0; i < 90; i++) {
+        final img = await shoot(g);
+        final Uint8List px = (await img.toByteData())!.buffer.asUint8List();
+        img.dispose();
+        // brightness of the lit parts only
+        var sum = 0.0;
+        for (var k = 0; k < px.length; k += 4) {
+          final v = px[k] + px[k + 1] + px[k + 2];
+          if (v > 420) sum += v;
+        }
+        if (last != null) worst = [worst, (sum - last).abs() / last].reduce((a, b) => a > b ? a : b);
+        last = sum;
+        g.update(1 / 60);
+        await wait(4);
+      }
+      // ignore: avoid_print
+      print('$n buildings: largest change of the light from one frame to the next ${(worst * 100).toStringAsFixed(1)} %');
+      expect(worst, lessThan(0.12), reason: 'a missing light layer changes this by more than half');
+    }, timeout: const Timeout(Duration(seconds: 120)));
+  }
+}

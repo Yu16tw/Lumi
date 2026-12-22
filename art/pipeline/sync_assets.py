@@ -23,7 +23,7 @@ def animated():
 
 
 def folders():
-    out = ["assets/world/", "assets/fx/", "assets/data/", "assets/items/"]
+    out = ["assets/world/", "assets/fx/", "assets/data/", "assets/items/", "assets/ground/"]
     # sound folders are listed only when the files are really there (licensed
     # sounds are never committed, see art/audio/README.md)
     for d in sorted((APP / "assets/audio").glob("*")) if (APP / "assets/audio").exists() else []:

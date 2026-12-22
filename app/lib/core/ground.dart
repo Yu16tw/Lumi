@@ -78,6 +78,17 @@ class GroundCell {
   int get hashCode => Object.hash(terrain, elevation, path);
 }
 
+/// What the ground editor does to one cell. Fields that are null stay as they are.
+class GroundBrush {
+  final Terrain? terrain;
+  final int? height;
+  final PathStyle? path;
+  final bool erasePath;
+  const GroundBrush({this.terrain, this.height, this.path, this.erasePath = false});
+
+  GroundCell on(GroundCell c) => GroundCell(terrain ?? c.terrain, height ?? c.elevation, erasePath ? null : path ?? c.path);
+}
+
 enum GroundProblem { none, outside, building, waterHigh, waterPath, waterBuilding }
 
 const groundProblemText = <GroundProblem, String>{

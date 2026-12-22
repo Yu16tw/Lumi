@@ -282,9 +282,14 @@ void main() {
       final way = g.path(const math.Point(23, 28), const math.Point(23, 21));
       expect(way, isNotEmpty);
       expect(way.every((c) => g.ground.pathAt(c.x, c.y) != null || g.occupantAt(c.x, c.y) != null), isTrue, reason: 'the stone path leads up the steps');
+      final placed = <String, int>{};
       for (final p in s.placements) {
-        expect(s.inventory[p.defId], greaterThanOrEqualTo(1));
+        placed[p.defId] = (placed[p.defId] ?? 0) + 1;
       }
+      for (final e in placed.entries) {
+        expect(s.inventory[e.key], greaterThanOrEqualTo(e.value));
+      }
+      expect(s.inventory['cream_cloud_house'], placed['cream_cloud_house']! + 1, reason: 'the welcome house is still there for the first steps');
       await db.close();
     });
 

@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumi/core/island.dart';
+import 'package:lumi/island/island_game.dart';
 import 'package:lumi/core/db.dart';
 import 'package:lumi/core/models.dart';
 import 'package:lumi/core/notes.dart';
@@ -152,6 +154,7 @@ void main() {
     expect(find.byKey(const Key('note-to-reminder'), skipOffstage: false), findsOneWidget);
 
     final catalog = File('assets/world/buildings_catalog.json').readAsStringSync();
+    final catalogIds = {for (final d in BuildingCatalog.parse(catalog).defs) d.id};
     await tester.pumpWidget(MaterialApp(home: IslandScreen(catalogJson: catalog)));
     await settle(5);
     expect(find.byKey(const Key('island-surface')), findsOneWidget);
@@ -160,6 +163,31 @@ void main() {
     // build mode: the welcome gift is in the collection and can be placed
     await tester.tap(find.byKey(const Key('build-toggle')));
     await settle();
+
+    // ground editor: brushes, one cell, taking it back, a path style that costs
+    await tester.tap(find.byKey(const Key('shelf-terrain')));
+    await settle(1);
+    await tester.tap(find.byKey(const Key('brush-single')));
+    await tester.tap(find.byKey(const Key('brush-raise')));
+    await settle(1);
+    final game = (tester.state(find.byType(IslandScreen)) as dynamic).gameForTest as IslandGame;
+    const cell = (30, 30);
+    game.cam = gridToWorld(cell.$1, cell.$2);
+    await tester.tapAt(game.worldToScreen(gridToWorld(cell.$1 + 0.5, cell.$2 + 0.5)));
+    await settle(1);
+    expect(game.grid.ground.heightAt(cell.$1, cell.$2), 1);
+    Future<int> rows() async => (await tester.runAsync(() => Services.store.db.query('island_terrain', where: 'cell = ? AND elevation = 1', whereArgs: [IslandGrid.cellIndex(cell.$1, cell.$2)])))!.length;
+    expect(await rows(), 1);
+    await tester.tap(find.byKey(const Key('brush-undo')));
+    await settle(1);
+    expect(game.grid.ground.heightAt(cell.$1, cell.$2), 0);
+    expect(await rows(), 0);
+    await tester.tap(find.byKey(const Key('shelf-paths')));
+    await settle(1);
+    expect(find.byKey(const Key('path-stone')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shelf-owned')));
+    await settle(1);
+    expect(find.byKey(const Key('series-filter')), findsOneWidget);
     expect(find.byKey(const Key('shelf-cream_cloud_house')), findsOneWidget);
     await tester.tap(find.byKey(const Key('shelf-cream_cloud_house')));
     await settle();
@@ -172,7 +200,7 @@ void main() {
     await settle();
     final shopCard = find.byWidgetPredicate((w) {
       final k = w.key;
-      return k is ValueKey<String> && k.value.startsWith('shelf-') && k.value != 'shelf-shop';
+      return k is ValueKey<String> && catalogIds.contains(k.value.replaceFirst('shelf-', ''));
     }).first;
     await tester.tap(shopCard);
     await settle();

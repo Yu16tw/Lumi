@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/cues.dart';
+import '../core/db.dart' show kStarterDone;
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
@@ -13,7 +14,9 @@ import '../core/island.dart';
 import '../core/lore.dart';
 import '../core/prefs.dart';
 import '../core/services.dart';
+import '../core/starter.dart';
 import '../core/store.dart';
+import '../core/themes.dart';
 import '../data.dart';
 import '../island/island_game.dart';
 import '../widgets/minimap.dart';
@@ -24,6 +27,7 @@ import '../widgets/ui.dart';
 import 'achievements.dart';
 import 'blueprints.dart';
 import 'codex.dart' show RoundBack;
+import 'ground_shelf.dart';
 import 'island_camera.dart';
 import 'island_panels.dart';
 import 'mailbox.dart';
@@ -57,7 +61,7 @@ class IslandScreen extends StatefulWidget {
   State<IslandScreen> createState() => _IslandScreenState();
 }
 
-enum _Shelf { owned, shop }
+enum _Shelf { owned, shop, terrain, paths }
 
 class _IslandScreenState extends State<IslandScreen> {
   AppStore get store => Services.store;
@@ -73,7 +77,15 @@ class _IslandScreenState extends State<IslandScreen> {
   String? _selected; // selected creature id
   bool _build = false;
   _Shelf _shelf = _Shelf.owned;
-  String _shopCategory = 'cloud_homes';
+  String? _shopCategory;
+  ThemeSeries? _series;
+
+  // ground editor
+  Set<PathStyle> _styles = const {PathStyle.stone};
+  bool _smear = true, _painting = false;
+
+  /// An older island without a single building may ask for the opening square.
+  bool _offerSquare = false;
   String _time = 'auto';
   bool _photo = false;
   int _tour = Prefs.tourDone;
@@ -102,7 +114,9 @@ class _IslandScreenState extends State<IslandScreen> {
       final json = widget.catalogJson ?? await rootBundle.loadString(kCatalogAsset);
       final catalog = BuildingCatalog.parse(json);
       final repo = IslandRepo(store.db, catalog, clock: store.clock);
+      final fresh = await StarterLayout.applyIfNew(repo); // only a game that was created just now
       final snap = await repo.load();
+      final offer = !fresh && await StarterLayout.canOffer(store.db);
       if (!mounted) return;
       final game = IslandGame(
         catalog: catalog,
@@ -114,7 +128,9 @@ class _IslandScreenState extends State<IslandScreen> {
         onCreatureMoved: (id, x, y) => unawaited(repo.moveCreature(id, x, y)),
         onInteract: _interact,
         contextLines: _contextLines(),
+        ownLines: (id, group, [key]) => _lore?.linesOf(id, group, key) ?? const [],
       )
+        ..pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3
         ..forcedPhase = _phaseOf(_time)
         ..saver = store.prefs.qualityMode == 'saver'
         ..farLowFps = store.prefs.farLowFps
@@ -134,6 +150,8 @@ class _IslandScreenState extends State<IslandScreen> {
         _game = game;
         _inv = {...snap.inventory};
         _starlight = snap.starlight;
+        _styles = {...snap.styles};
+        _offerSquare = offer;
         _life = IslandLife(EconomyRepo(store.db, catalog, clock: store.clock), store.prefs)
           ..whereabouts = (() => {for (final a in game.actors) a.id: math.Point(a.x.floor(), a.y.floor())})
           ..addListener(_onLife);
@@ -142,7 +160,7 @@ class _IslandScreenState extends State<IslandScreen> {
       final welcome = await _life!.repo.welcomeWaiting;
       if (!mounted) return;
       setState(() => _welcome = welcome);
-      if (_tour == 0 && snap.placements.isNotEmpty) {
+      if (_tour == 0 && snap.placements.isNotEmpty && snap.starter != kStarterDone) {
         // someone who has long moved in needs no guide, but does get the gift
         _setTour(Prefs.tourDone);
         if (welcome) await _claimWelcome();
@@ -353,7 +371,7 @@ class _IslandScreenState extends State<IslandScreen> {
     if (changed != true || !mounted) return;
     final snap = await _repo!.load();
     if (!mounted) return;
-    _game!.rebuild(snap.placements);
+    _game!.rebuild(snap.placements, ground: snap.ground);
     setState(() => _inv = {...snap.inventory});
     await _life!.refresh();
   }
@@ -443,7 +461,6 @@ class _IslandScreenState extends State<IslandScreen> {
       if (name.isNotEmpty) '$name，今天也要好好照顧自己喔',
       if (open > 0) '星光委託所裡有 $open 件委託在陪著你',
       '星光是完成委託時攢下來的，慢慢來就好',
-      '想把哪棟建築放在我旁邊呢？',
     ];
   }
 
@@ -646,10 +663,94 @@ class _IslandScreenState extends State<IslandScreen> {
     if (mounted) setState(() {});
   }
 
+  // ------------------------------------------------------------ ground editor
+
+  void _pickBrush(GroundBrush? b) {
+    cue(Cue.select);
+    _game!
+      ..setGhost(null)
+      ..selectedPlacement = null
+      ..brush = b;
+    setState(() {});
+  }
+
+  /// Writes the finished stroke down; the island already shows it.
+  Future<void> _commitStroke() async {
+    final g = _game!, done = g.endStroke();
+    if (done.isEmpty) {
+      if (g.strokeProblem != GroundProblem.none) {
+        cue(Cue.invalid);
+        _toast(groundProblemText[g.strokeProblem]!, warn: true);
+      }
+      return;
+    }
+    cue(Cue.place);
+    await _storeStroke(done, onFail: () => g.revertStroke(done));
+  }
+
+  Future<void> _undoStroke() async {
+    final back = _game!.undoStroke();
+    if (back.isEmpty) return;
+    cue(Cue.recall);
+    await _storeStroke(back);
+  }
+
+  Future<void> _storeStroke(Map<int, GroundCell> cells, {VoidCallback? onFail}) async {
+    try {
+      await _repo!.paint(cells);
+      await _life?.refresh();
+    } on IslandError catch (e) {
+      onFail?.call();
+      _toast(e.message, warn: true);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _buyStyle(PathStyle p) async {
+    if (_starlight < p.price) return _shortfall(p.price);
+    try {
+      await _repo!.buyStyle(p);
+      await _refreshStarlight();
+      if (!mounted) return;
+      setState(() => _styles = {..._styles, p});
+      cue(Cue.craftDone);
+      _toast('學會鋪「${p.nameZh}」了，可以一直鋪');
+      _pickBrush(GroundBrush(path: p));
+    } on InsufficientStarlight catch (e) {
+      await _refreshStarlight();
+      await _shortfall(e.needed);
+    } on IslandError catch (e) {
+      _toast(e.message, warn: true);
+    }
+  }
+
+  // ------------------------------------------------------------ opening square
+
+  Future<void> _laySquare() async {
+    try {
+      await StarterLayout.apply(_repo!);
+      final snap = await _repo!.load();
+      if (!mounted) return;
+      _game!.rebuild(snap.placements, ground: snap.ground);
+      cue(Cue.levelUp);
+      setState(() {
+        _inv = {...snap.inventory};
+        _offerSquare = false;
+      });
+      _game!.flyTo(23.5, 23.5);
+      await _life?.refresh();
+      _toast('學院小廣場佈置好了，建築都送給你，想怎麼改都可以');
+    } on IslandError catch (e) {
+      if (mounted) setState(() => _offerSquare = false);
+      _toast(e.message, warn: true);
+    }
+  }
+
   void _setBuild(bool on) {
     cue(Cue.toggle);
     final g = _game!;
     g.buildMode = on;
+    g.brush = null;
     g.setGhost(null);
     g.selectedPlacement = null;
     setState(() {
@@ -665,8 +766,15 @@ class _IslandScreenState extends State<IslandScreen> {
     _zoomAtStart = g.zoom;
     _lastFocal = d.localFocalPoint;
     _draggingGhost = false;
+    if (_build && _smear && g.brush != null && d.pointerCount == 1) {
+      _painting = true;
+      g
+        ..beginStroke()
+        ..strokeTo(d.localFocalPoint);
+      return;
+    }
     if (_build && g.ghostDef != null && d.pointerCount == 1) {
-      final c = g.screenToGrid(d.localFocalPoint);
+      final c = g.screenToGround(d.localFocalPoint);
       final def = g.ghostDef!;
       _draggingGhost = c.$1 >= g.ghostX - 0.5 &&
           c.$1 <= g.ghostX + def.w + 0.5 &&
@@ -677,6 +785,17 @@ class _IslandScreenState extends State<IslandScreen> {
 
   void _onScaleUpdate(ScaleUpdateDetails d) {
     final g = _game!;
+    if (_painting) {
+      if (d.pointerCount == 1) {
+        g.strokeTo(d.localFocalPoint);
+        return;
+      }
+      // a second finger: the stroke is finished, from now on the picture moves
+      _painting = false;
+      _zoomAtStart = g.zoom;
+      _lastFocal = d.localFocalPoint;
+      unawaited(_commitStroke());
+    }
     if (_draggingGhost) {
       g.moveGhostTo(d.localFocalPoint);
       return;
@@ -688,6 +807,11 @@ class _IslandScreenState extends State<IslandScreen> {
 
   void _onScaleEnd(ScaleEndDetails d) {
     _draggingGhost = false;
+    if (_painting) {
+      _painting = false;
+      unawaited(_commitStroke());
+      return;
+    }
     _game?.persistCamera();
   }
 
@@ -696,6 +820,13 @@ class _IslandScreenState extends State<IslandScreen> {
     final g = _game!;
     final p = d.localPosition;
     if (_build) {
+      if (g.brush != null) {
+        g
+          ..beginStroke()
+          ..strokeTo(p);
+        unawaited(_commitStroke());
+        return;
+      }
       if (g.ghostDef != null) {
         g.moveGhostTo(p);
         return;
@@ -735,8 +866,8 @@ class _IslandScreenState extends State<IslandScreen> {
       return;
     }
     if (g.following) {
-      final c = g.screenToGrid(p);
-      g.followTo(c.$1.floor(), c.$2.floor());
+      final c = g.cellAt(p);
+      if (c != null) g.followTo(c.x, c.y);
       return;
     }
     g.selectedPlacement = null;
@@ -948,7 +1079,8 @@ class _IslandScreenState extends State<IslandScreen> {
           ),
         ]),
         const SizedBox(height: 6),
-        ResourceBar(life != null && life.loaded ? life.snap.stock : Bundle({Res.starlight: _starlight})),
+        // nothing is shown before it is known: a zero would look like a loss
+        if (life != null && life.loaded) ResourceBar(life.snap.stock) else const SizedBox(height: 34),
       ]),
     );
   }
@@ -982,10 +1114,35 @@ class _IslandScreenState extends State<IslandScreen> {
     if (_touring && _welcome != null) return _tourCard();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: HintBubble(
-          text: game.following
-              ? '點草地，${creatureById(game.companionId ?? 'doris').zh}會陪你散步過去；點毛球可以摸摸'
-              : '點建築可以收成和升級，點毛球摸摸牠，長按可以抱起來；點雲海開拓新區域'),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_offerSquare) ...[
+          Material(
+            color: Colors.white.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(24),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: TextButton.icon(
+                  key: const Key('lay-square'),
+                  onPressed: () => unawaited(_laySquare()),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: const Text('幫我佈置新手小鎮', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+              IconButton(
+                key: const Key('no-square'),
+                tooltip: '不用了，我想自己擺',
+                onPressed: () => setState(() => _offerSquare = false),
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ],
+        HintBubble(
+            text: game.following
+                ? '點草地，${creatureById(game.companionId ?? 'doris').zh}會陪你散步過去；點毛球可以摸摸'
+                : '點建築可以收成和升級，點毛球摸摸牠，長按可以抱起來；點雲海開拓新區域'),
+      ]),
     );
   }
 
@@ -1151,51 +1308,84 @@ class _IslandScreenState extends State<IslandScreen> {
 
   Widget _shelfPanel(IslandGame game) {
     final cat = _catalog!;
-    final owned = cat.defs.where((d) => (_inv[d.id] ?? 0) > 0).toList();
-    final shop = cat.defs.where((d) => d.category == _shopCategory && !d.isZoneReward).toList();
+    final ground = _shelf == _Shelf.terrain || _shelf == _Shelf.paths;
+    final all = _shelf == _Shelf.owned
+        ? cat.defs.where((d) => (_inv[d.id] ?? 0) > 0).toList()
+        : cat.defs.where((d) => !d.isZoneReward && (_shopCategory == null || d.category == _shopCategory)).toList();
+    final counts = <ThemeSeries, int>{};
+    for (final d in all) {
+      final t = ThemeSeries.of(d.series);
+      counts[t] = (counts[t] ?? 0) + 1;
+    }
+    final series = counts.containsKey(_series) ? _series : null;
+    final list = series == null ? all : all.where((d) => d.series == series.id).toList();
     final categories = <String, String>{for (final d in cat.defs) d.category: d.categoryZh};
-    final list = _shelf == _Shelf.owned ? owned : shop;
+    Widget tab(String key, _Shelf s, String label) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: SoftChoice(
+              key: Key(key),
+              label: label,
+              selected: _shelf == s,
+              onTap: () {
+                game.brush = null;
+                setState(() => _shelf = s);
+              }),
+        );
     return _panel(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          SoftChoice(label: '我的收藏', selected: _shelf == _Shelf.owned, onTap: () => setState(() => _shelf = _Shelf.owned)),
-          const SizedBox(width: 8),
-          SoftChoice(
-              key: const Key('shelf-shop'),
-              label: '建築商店',
-              selected: _shelf == _Shelf.shop,
-              onTap: () => setState(() => _shelf = _Shelf.shop)),
-        ]),
-        if (_shelf == _Shelf.shop) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 36,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final e in categories.entries)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: SoftChoice(
-                      label: e.value,
-                      color: Lumi.mint,
-                      selected: _shopCategory == e.key,
-                      onTap: () => setState(() => _shopCategory = e.key)),
-                ),
-            ]),
-          ),
+        SizedBox(
+          height: 36,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            tab('shelf-owned', _Shelf.owned, '我的收藏'),
+            tab('shelf-shop', _Shelf.shop, '建築商店'),
+            tab('shelf-terrain', _Shelf.terrain, '地形'),
+            tab('shelf-paths', _Shelf.paths, '步道'),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        if (ground)
+          BrushBar(
+            smear: _smear,
+            canUndo: game.canUndo,
+            onSmear: (v) => setState(() => _smear = v),
+            onUndo: () => unawaited(_undoStroke()),
+          )
+        else ...[
+          SeriesFilter(selected: series, counts: counts, onPick: (t) => setState(() => _series = t)),
+          if (_shelf == _Shelf.shop) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 36,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final e in {null: '全部種類', ...categories}.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: SoftChoice(
+                        key: Key('category-${e.key ?? 'all'}'),
+                        label: e.value,
+                        color: Lumi.mint,
+                        selected: _shopCategory == e.key,
+                        onTap: () => setState(() => _shopCategory = e.key)),
+                  ),
+              ]),
+            ),
+          ],
         ],
         const SizedBox(height: 8),
         SizedBox(
           height: 128,
-          child: list.isEmpty
-              ? const Center(
-                  child: Text('收藏還是空的，去建築商店看看吧', style: TextStyle(color: Lumi.inkSoft)))
-              // lazily built: only the visible cards decode a small thumbnail
-              : ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) => _shelfCard(game, list[i]),
-                ),
+          child: switch (_shelf) {
+            _Shelf.terrain => TerrainShelf(brush: game.brush, onPick: _pickBrush),
+            _Shelf.paths => PathShelf(brush: game.brush, owned: _styles, starlight: _starlight, onPick: _pickBrush, onBuy: (p) => unawaited(_buyStyle(p))),
+            _ when list.isEmpty => const Center(child: Text('收藏還是空的，去建築商店看看吧', style: TextStyle(color: Lumi.inkSoft))),
+            // lazily built: only the visible cards decode a small thumbnail
+            _ => ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: list.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => _shelfCard(game, list[i]),
+              ),
+          },
         ),
       ]),
     );
@@ -1233,7 +1423,12 @@ class _IslandScreenState extends State<IslandScreen> {
           border: Border.all(color: Lumi.lavender, width: 1.5),
         ),
         child: Column(children: [
-          Expanded(child: BuildingThumb(d, 64)),
+          Expanded(
+            child: Stack(alignment: Alignment.topLeft, children: [
+              Center(child: BuildingThumb(d, 64)),
+              SeriesBadge(ThemeSeries.of(d.series)),
+            ]),
+          ),
           Text(d.nameZh,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

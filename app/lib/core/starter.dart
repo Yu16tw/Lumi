@@ -70,8 +70,9 @@ class StarterLayout {
     return r.isNotEmpty && r.first['starter_layout_applied'] != kStarterDone && await _empty(db);
   }
 
-  /// Everything or nothing, and free: missing buildings are given as a present,
-  /// starlight is not touched. Refused as soon as one building stands.
+  /// Everything or nothing, and free: the buildings are a present on top of the
+  /// collection (what is in there stays free to place), starlight is not touched.
+  /// Refused as soon as one building stands; possible once per game.
   static Future<void> apply(IslandRepo repo) => repo.db.transaction((t) async {
         if (!await canOffer(t)) throw IslandError('島上已經有你的擺設了，小廣場不會去動它');
         final now = repo.clock().millisecondsSinceEpoch;
@@ -82,14 +83,12 @@ class StarterLayout {
           if (grid.ground.at(x, y) == GroundCell.plain && grid.isOpen(x, y)) grid.ground.set(x, y, e.value);
         }
         await grid.ground.save(t, now, only: ground.keys);
-        final used = <String, int>{};
         for (final (id, x, y, flip) in buildings) {
           final d = repo.catalog[id]!;
           final pb = grid.check(d, x, y);
           if (pb != PlaceProblem.none) throw IslandError(placeProblemText[pb]!);
-          final n = used[id] = (used[id] ?? 0) + 1;
           await t.execute('INSERT OR IGNORE INTO island_inventory(building_def_id, owned_count, unlocked_at) VALUES(?, 0, ?)', [id, now]);
-          await t.execute('UPDATE island_inventory SET owned_count = MAX(owned_count, ?) WHERE building_def_id = ?', [n, id]);
+          await t.execute('UPDATE island_inventory SET owned_count = owned_count + 1 WHERE building_def_id = ?', [id]);
           final pid = await t.insert('island_placements', {
             'building_def_id': id, 'grid_x': x, 'grid_y': y, 'is_flipped': flip ? 1 : 0, 'placed_at': now, //
             'level': 1, 'last_collected_at': now, 'theme_series': d.series,
