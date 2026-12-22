@@ -6,7 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Current database schema version. Bump it only together with a new entry in
 /// [lumiMigrations]; never edit or remove an old migration.
-const kDbVersion = 4;
+const kDbVersion = 5;
 const kDbFile = 'lumi.db';
 
 typedef MigrationStep = Future<void> Function(DatabaseExecutor db);
@@ -26,6 +26,7 @@ final lumiMigrations = <Migration>[
   const Migration(2, '1.1.0', '通知方式、音效、延後提醒、藥物庫存與服藥紀錄', _v2),
   const Migration(3, '1.2.0', '陪伴角色、星光收藏與成就', _v3),
   const Migration(4, '1.3.0', '星光手札、雲海空島（區域、建築收藏、擺放）、毛球空島狀態', _v4),
+  const Migration(5, '1.4.0', '中度經營：四種資源、建築等級、工坊、訂單、駐點、驚喜掉落、漂浮信箱、學院等級', _v5),
 ];
 
 const builtinCategories = <List<Object>>[
@@ -243,6 +244,84 @@ Future<void> backfillV4(DatabaseExecutor db) async {
     await db.execute(
         'INSERT OR IGNORE INTO island_inventory(building_def_id, owned_count, unlocked_at) VALUES(?, 1, ?)', [id, now]);
   }
+}
+
+/// v1.4.0 light management. Only adds tables and columns; every older row stays
+/// exactly as it was (see test/v5_migration_test.dart).
+Future<void> _v5(DatabaseExecutor db) async {
+  await db.execute('ALTER TABLE island_placements ADD COLUMN level INTEGER NOT NULL DEFAULT 1');
+  await db.execute('ALTER TABLE island_placements ADD COLUMN last_collected_at INTEGER');
+  // Levels of buildings that were put back into the collection.
+  await db.execute('''CREATE TABLE stored_levels(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    building_def_id TEXT NOT NULL,
+    level INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE resources(
+    key TEXT PRIMARY KEY,
+    amount INTEGER NOT NULL DEFAULT 0 CHECK (amount >= 0))''');
+  await db.execute('''CREATE TABLE goods(
+    recipe_id TEXT PRIMARY KEY,
+    amount INTEGER NOT NULL DEFAULT 0 CHECK (amount >= 0))''');
+  await db.execute('''CREATE TABLE workshop_jobs(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipe_id TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ready_at INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE academy_orders(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    customer TEXT NOT NULL,
+    wants_json TEXT NOT NULL,
+    starlight INTEGER NOT NULL,
+    xp INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    delivered_at INTEGER)''');
+  await db.execute('''CREATE TABLE island_finds(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    res TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    rare INTEGER NOT NULL DEFAULT 0,
+    grid_x INTEGER NOT NULL,
+    grid_y INTEGER NOT NULL,
+    spawned_at INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE island_gifts(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    creature_id TEXT NOT NULL,
+    bundle_json TEXT NOT NULL,
+    event INTEGER,
+    arrived_at INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE letters(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    letter INTEGER,
+    bundle_json TEXT NOT NULL DEFAULT '{}',
+    order_id INTEGER REFERENCES academy_orders(id) ON DELETE SET NULL,
+    arrived_at INTEGER NOT NULL,
+    opened_at INTEGER)''');
+  await db.execute('''CREATE TABLE stations(
+    creature_id TEXT PRIMARY KEY,
+    since INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE economy_state(
+    key TEXT PRIMARY KEY,
+    value INTEGER NOT NULL)''');
+  await backfillV5(db);
+}
+
+/// Starts the economy for databases (or backups) that predate it. Idempotent:
+/// existing stocks, levels, orders and letters are never touched.
+Future<void> backfillV5(DatabaseExecutor db) async {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  for (final r in const ['dew', 'cloud', 'shard']) {
+    await db.execute('INSERT OR IGNORE INTO resources(key, amount) VALUES(?, 0)', [r]);
+  }
+  // Buildings placed long ago start producing from now on, not from 1970.
+  await db.execute('UPDATE island_placements SET last_collected_at = ? WHERE last_collected_at IS NULL', [now]);
+  final seed = now & 0x3fffffff;
+  for (final e in {'seed': seed, 'beat_find': now, 'beat_gift': now, 'beat_mail': now, 'board_due': 0, 'next_letter': 0, 'xp': 0, 'xp_stardust': 0}.entries) {
+    await db.execute('INSERT OR IGNORE INTO economy_state(key, value) VALUES(?, ?)', [e.key, e.value]);
+  }
+  // Starlight earned by real-life care already counts towards the academy level.
 }
 
 const kIslandWelcomeGifts = ['cream_cloud_house', 'starry_fountain'];

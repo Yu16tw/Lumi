@@ -48,7 +48,7 @@ void main() {
       };
       await db.close();
 
-      final r = await openLumiDb(factory: env.factory, path: env.dbPath, backupDir: env.backupDir);
+      final r = await openLumiDb(factory: env.factory, path: env.dbPath, backupDir: env.backupDir, target: 4);
       expect(r.ok, isTrue, reason: '${r.error}');
       db = r.db!;
       expect(await db.getVersion(), 4);
@@ -224,7 +224,7 @@ void main() {
       for (final name in ['notes', 'island_state', 'island_inventory', 'island_placements', 'creature_states']) {
         expect(t[name], isA<List>(), reason: name);
       }
-      expect(data['db_schema'], 4);
+      expect(data['db_schema'], kDbVersion);
 
       // wipe-and-restore: everything comes back
       await db.delete('notes');

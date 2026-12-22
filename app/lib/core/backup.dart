@@ -25,6 +25,16 @@ const backupTables = [
   'island_inventory',
   'island_placements',
   'creature_states',
+  'stored_levels',
+  'resources',
+  'goods',
+  'workshop_jobs',
+  'academy_orders',
+  'island_finds',
+  'island_gifts',
+  'letters',
+  'stations',
+  'economy_state',
 ];
 
 class BackupError implements Exception {
@@ -102,6 +112,8 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
     if (schema < 3) await backfillV3(txn);
     // v1-v3 backups have no island: seed it (idempotent, keeps imported rows).
     await backfillV4(txn);
+    // Backups up to 1.3.0 have no economy yet.
+    await backfillV5(txn);
   });
   final pr = data['prefs'];
   if (pr is Map) await prefs.importAll(pr.cast<String, dynamic>());

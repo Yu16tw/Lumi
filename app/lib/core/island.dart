@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'db.dart';
+import 'economy/rules.dart' show bandOf, bandOpen, PriceBand, rebalancedPrice;
 
 /// 雲海空島: a 48 x 48 isometric grid split into 4 x 4 zones of 12 x 12.
 /// The centre 2 x 2 zones are open from the start; the outer ring and the
@@ -33,11 +34,12 @@ ZoneTier zoneTier(String id) {
   return ZoneTier.start;
 }
 
-/// Starlight price per zone: outer ring 80-120, secret corners 180-240.
+/// Starlight price per zone since v1.4.0 (the island earns starlight now):
+/// outer ring 300-650, secret corners 1000-1600. Open zones stay open.
 const zoneCosts = <String, int>{
-  'zone_0_1': 80, 'zone_0_2': 90, 'zone_1_0': 100, 'zone_2_0': 110,
-  'zone_3_1': 120, 'zone_3_2': 100, 'zone_1_3': 90, 'zone_2_3': 110,
-  'zone_0_0': 180, 'zone_0_3': 200, 'zone_3_0': 220, 'zone_3_3': 240,
+  'zone_0_1': 300, 'zone_0_2': 360, 'zone_1_0': 420, 'zone_2_0': 520,
+  'zone_3_1': 650, 'zone_3_2': 460, 'zone_1_3': 380, 'zone_2_3': 560,
+  'zone_0_0': 1000, 'zone_0_3': 1200, 'zone_3_0': 1400, 'zone_3_3': 1600,
 };
 
 const zoneNames = <String, String>{
@@ -112,7 +114,7 @@ class BuildingDef {
         w: (j['footprint_w'] as num).toInt(),
         h: (j['footprint_h'] as num).toInt(),
         res: (j['resolution_px'] as num).toInt(),
-        cost: (j['starlight_cost'] as num).toInt(),
+        cost: rebalancedPrice(j['id'] as String, (j['footprint_w'] as num).toInt(), (j['starlight_cost'] as num).toInt()),
         frames: (j['frame_count'] as num).toInt(),
         fps: (j['fps'] as num).toInt(),
         hasEmissive: j['has_emissive'] == true,
@@ -150,8 +152,12 @@ class Placement {
   final int x, y;
   final bool flipped;
   final int placedAt;
+
+  /// Lv.1-5, and when it was last harvested (v1.4.0).
+  final int level;
+  final int? collectedAt;
   const Placement({required this.id, required this.defId, required this.x, required this.y,
-      this.flipped = false, this.placedAt = 0});
+      this.flipped = false, this.placedAt = 0, this.level = 1, this.collectedAt});
 
   factory Placement.fromRow(Map<String, Object?> r) => Placement(
         id: r['id'] as int,
@@ -160,10 +166,12 @@ class Placement {
         y: r['grid_y'] as int,
         flipped: (r['is_flipped'] as int? ?? 0) == 1,
         placedAt: (r['placed_at'] as int?) ?? 0,
+        level: (r['level'] as int?) ?? 1,
+        collectedAt: r['last_collected_at'] as int?,
       );
 
   Placement moved(int nx, int ny, {bool? flip}) =>
-      Placement(id: id, defId: defId, x: nx, y: ny, flipped: flip ?? flipped, placedAt: placedAt);
+      Placement(id: id, defId: defId, x: nx, y: ny, flipped: flip ?? flipped, placedAt: placedAt, level: level, collectedAt: collectedAt);
 }
 
 enum PlaceProblem { none, outOfBounds, cloud, overlap, notOwned }
@@ -360,7 +368,18 @@ class IslandRepo {
     final spent =
         Sqflite.firstIntValue(await db.rawQuery('SELECT value FROM progress WHERE key = ?', ['starlight_spent'])) ??
             0;
-    return math.max(0, earned - spent);
+    // v1.4.0: starlight from the island is counted apart from the stardust that
+    // real-life reminders earn, so achievements keep their meaning.
+    final island =
+        Sqflite.firstIntValue(await db.rawQuery('SELECT value FROM progress WHERE key = ?', ['starlight_island'])) ?? 0;
+    return math.max(0, earned + island - spent);
+  }
+
+  /// Adds starlight earned on the island (harvests, orders, finds, letters).
+  static Future<void> earn(DatabaseExecutor txn, int amount) async {
+    if (amount <= 0) return;
+    await txn.execute('INSERT OR IGNORE INTO progress(key, value) VALUES(?, 0)', ['starlight_island']);
+    await txn.execute('UPDATE progress SET value = value + ? WHERE key = ?', [amount, 'starlight_island']);
   }
 
   static Future<void> _spend(DatabaseExecutor txn, int cost) async {
@@ -422,6 +441,10 @@ class IslandRepo {
           final unlocked = await _unlocked(txn);
           if (!unlocked.contains(d.unlockZone)) throw IslandError('解鎖「${zoneNames[d.unlockZone]}」後才能取得');
         }
+        final band = bandOf(d.id, d.w);
+        if (!bandOpen(band, await _unlocked(txn))) {
+          throw IslandError(band == PriceBand.legend ? '解鎖任一處四角秘境後才能取得' : '解鎖任一塊外環雲海後才能取得');
+        }
         await _spend(txn, d.cost);
         await _addInventory(txn, defId, 1);
       });
@@ -448,9 +471,15 @@ class IslandRepo {
         final pb = grid.check(d, x, y);
         if (pb != PlaceProblem.none) throw IslandError(placeProblemText[pb]!);
         final now = _now;
-        final id = await txn.insert('island_placements',
-            {'building_def_id': defId, 'grid_x': x, 'grid_y': y, 'is_flipped': flipped ? 1 : 0, 'placed_at': now});
-        return Placement(id: id, defId: defId, x: x, y: y, flipped: flipped, placedAt: now);
+        // An upgraded building that was put away comes back with its level.
+        final kept = await txn.query('stored_levels', where: 'building_def_id = ?', whereArgs: [defId], orderBy: 'level DESC', limit: 1);
+        final level = kept.isEmpty ? 1 : kept.first['level'] as int;
+        if (kept.isNotEmpty) await txn.delete('stored_levels', where: 'id = ?', whereArgs: [kept.first['id']]);
+        final id = await txn.insert('island_placements', {
+          'building_def_id': defId, 'grid_x': x, 'grid_y': y, 'is_flipped': flipped ? 1 : 0, 'placed_at': now, //
+          'level': level, 'last_collected_at': now,
+        });
+        return Placement(id: id, defId: defId, x: x, y: y, flipped: flipped, placedAt: now, level: level, collectedAt: now);
       });
 
   Future<IslandGrid> _grid(DatabaseExecutor txn) async => IslandGrid(
@@ -471,9 +500,14 @@ class IslandRepo {
             where: 'id = ?', whereArgs: [placementId]);
       });
 
-  /// Back into the collection (ownership is kept, nothing is refunded or lost).
-  Future<void> store(int placementId) =>
-      db.delete('island_placements', where: 'id = ?', whereArgs: [placementId]);
+  /// Back into the collection (ownership and level are kept, nothing is lost).
+  Future<void> store(int placementId) => db.transaction((txn) async {
+        final r = await txn.query('island_placements', where: 'id = ?', whereArgs: [placementId]);
+        if (r.isEmpty) return;
+        final p = Placement.fromRow(r.first);
+        if (p.level > 1) await txn.insert('stored_levels', {'building_def_id': p.defId, 'level': p.level});
+        await txn.delete('island_placements', where: 'id = ?', whereArgs: [placementId]);
+      });
 
   Future<void> saveCamera(double x, double y, double zoom) => db.update(
       'island_state', {'camera_x': x, 'camera_y': y, 'camera_zoom': zoom, 'updated_at': _now},
