@@ -164,14 +164,14 @@ class _NotesScreenState extends State<NotesScreen> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const CompanionFace(creature: 'stella', size: 84),
+            const CompanionFace(creature: 'lumia', size: 84),
             const SizedBox(height: 12),
             Text(
               _search.text.isNotEmpty
                   ? '找不到「${_search.text}」的手札，換個關鍵字試試？'
                   : _archived
                       ? '封存區是空的'
-                      : '還沒有手札。星拉幫你準備好信紙了，想到什麼就寫下來吧！',
+                      : '還沒有手札。露米婭幫你準備好信紙了，想到什麼就寫下來吧！',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Lumi.inkSoft, height: 1.5),
             ),
@@ -270,7 +270,7 @@ class NoteEditor extends StatefulWidget {
 }
 
 class _NoteEditorState extends State<NoteEditor> {
-  late Note n = widget.note ?? const Note(moodCreatureId: 'stella');
+  late Note n = widget.note ?? const Note(moodCreatureId: 'lumia');
   late final _title = TextEditingController(text: n.title);
   late final _content = TextEditingController(text: n.content);
   AppStore get store => Services.store;

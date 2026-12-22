@@ -58,150 +58,6 @@
    "ready": true
   },
   {
-   "file": "assets/audio/creatures/fluff_pet.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/fluff_happy.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/fluff_pickup.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/fluff_sleep.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/puff_pet.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/puff_happy.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/puff_pickup.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/puff_sleep.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/luna_pet.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/luna_happy.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/luna_pickup.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/luna_sleep.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/stella_pet.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/stella_happy.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/stella_pickup.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/stella_sleep.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/mushie_pet.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/mushie_happy.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/mushie_pickup.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/mushie_sleep.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/misty_pet.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/misty_happy.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/misty_pickup.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
-   "file": "assets/audio/creatures/misty_sleep.ogg",
-   "category": "creatures",
-   "loop": false,
-   "ready": true
-  },
-  {
    "file": "assets/audio/creatures/sfx_creature_greet.ogg",
    "category": "creatures",
    "loop": false,
@@ -372,6 +228,246 @@
   {
    "file": "android_raw/notif_warm_chord.ogg",
    "category": "android_raw",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/lumia_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/lumia_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/lumia_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/lumia_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/puffy_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/puffy_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/puffy_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/puffy_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/fiona_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/fiona_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/fiona_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/fiona_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/noah_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/noah_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/noah_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/noah_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/milulu_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/milulu_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/milulu_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/milulu_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/yulian_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/yulian_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/yulian_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/yulian_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/nimo_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/nimo_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/nimo_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/nimo_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/vera_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/vera_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/vera_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/vera_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/doris_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/doris_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/doris_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/doris_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/chichiro_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/chichiro_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/chichiro_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/chichiro_sleep.ogg",
+   "category": "creatures",
    "loop": false,
    "ready": true
   }

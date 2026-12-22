@@ -60,17 +60,24 @@ Future<bool?> _share(web.File f) async {
   }
 }
 
+/// Opened from the home screen: Safari's download page is missing there, so the
+/// share sheet with "save to Files" is used. In a browser tab a download is best.
 Future<bool> hostSaveText(String name, String content) async {
   final f = web.File([content.toJS].toJS, name, web.FilePropertyBag(type: 'application/json'));
-  return _download(f);
+  final homeScreen = web.window.matchMedia('(display-mode: standalone)').matches;
+  return (homeScreen ? await _share(f) : null) ?? await _download(f);
 }
 
 Future<String?> hostOpenText() {
   final done = Completer<String?>();
   final input = web.HTMLInputElement()
     ..type = 'file'
-    ..accept = '.json,application/json';
+    ..accept = '.json,application/json,text/plain'
+    ..style.display = 'none';
+  // Safari forgets a file field that is not part of the page
+  web.document.body!.append(input);
   void finish(String? s) {
+    input.remove();
     if (!done.isCompleted) done.complete(s);
   }
 

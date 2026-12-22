@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/audio_service.dart';
 import '../core/backup.dart';
+import '../core/host.dart' show kWebApp;
 import '../core/db.dart';
 import '../core/models.dart';
 import '../core/services.dart';
@@ -224,7 +225,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                             ? null
                             : () => _run('匯出備份', () async {
                                   final ok = await BackupFiles.save(backupFileName(DateTime.now()), await exportJson());
-                                  if (ok) _toast('備份已儲存');
+                                  if (ok) _toast(kWebApp ? '備份檔已存出，可以在「檔案」App 裡找到' : '備份已儲存');
                                 }),
                       ),
                     ),
@@ -468,7 +469,7 @@ class SafeModeScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const CompanionFace(creature: 'luna', expression: 'shy', size: 120),
+              const CompanionFace(creature: 'doris', expression: 'shy', size: 120),
               const SizedBox(height: 16),
               const Text('資料升級暫停了', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),

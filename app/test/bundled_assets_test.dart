@@ -5,6 +5,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumi/core/island.dart';
+import 'package:lumi/data.dart';
+import 'package:lumi/island/island_game.dart' show portraitStep;
+import 'package:lumi/widgets/sprite.dart' show portraitMotion;
 
 void main() {
   final catalog = BuildingCatalog.parse(File('assets/world/buildings_catalog.json').readAsStringSync());
@@ -30,5 +33,45 @@ void main() {
       final p = m[1]!;
       expect(p.endsWith('/') ? Directory(p).existsSync() : File(p).existsSync(), isTrue, reason: p);
     }
+  });
+
+  test('ten friends: every picture the app can ask for is there, and nothing of the first six', () {
+    expect(creatures, hasLength(10));
+    for (final c in creatures) {
+      final asked = {
+        c.avatar, c.card, for (final v in views.keys) c.view(v), for (final p in poses.keys) c.pose(p), for (final e in c.expressions) c.expr(e),
+        for (final a in clips) ...c.frames(a),
+      };
+      for (final f in asked) {
+        expect(File(f).existsSync(), isTrue, reason: f);
+      }
+      if (c.moving) {
+        for (final d in ['fl', 'fr', 'bl', 'br']) {
+          expect(File('${c.dir}/island/walk_${d}_00.webp').existsSync(), isTrue, reason: '${c.id} walks $d');
+        }
+      }
+      expect(pubspec, contains('- ${c.dir}/'));
+      expect(File('android/app/src/main/res/drawable-nodpi/lumi_${c.id}.png').existsSync(), isTrue, reason: 'face on the notification');
+    }
+    for (final old in heirOf.keys) {
+      expect(Directory('assets/creatures/$old').existsSync(), isFalse, reason: old);
+      expect(pubspec, isNot(contains('creatures/$old/')));
+      expect(File('android/app/src/main/res/drawable-nodpi/lumi_$old.png').existsSync(), isTrue, reason: 'alarms set by 1.2.0 still name it');
+    }
+  });
+
+  test('a friend with one picture hops and breathes, it never glides', () {
+    var top = 0.0, low = 99.0;
+    for (var t = 0.0; t < 2; t += 0.02) {
+      final m = portraitStep(t, walking: true);
+      top = m.up > top ? m.up : top;
+      low = m.up < low ? m.up : low;
+      expect(portraitStep(t, walking: false).up, 0);
+      expect(portraitStep(t, walking: true, still: true).up, 0, reason: 'asleep');
+      expect(m.stretch, inInclusiveRange(0.9, 1.1));
+      expect(portraitMotion(t, lively: true).up, inInclusiveRange(0, 0.14));
+    }
+    expect(top, greaterThan(6));
+    expect(low, lessThan(0.5));
   });
 }

@@ -157,7 +157,8 @@ void main() {
     final prefs = Prefs(sp);
     await prefs.migrate();
     expect(prefs.nickname, '小米');
-    expect(prefs.defaultCompanion, 'luna');
+    expect(prefs.defaultCompanion, 'yulian', reason: 'the old companion hands over to its heir');
+    expect(sp.getString('default_companion'), 'luna', reason: 'the stored value itself is kept');
     expect(prefs.defaultSnooze, 15);
 
     final backend = FakeBackend();

@@ -2341,7 +2341,7 @@
   },
   {
    "id": "puff_strawberry_cushion",
-   "name_zh": "噗芙草莓坐墊",
+   "name_zh": "桃莉絲草莓坐墊",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 1,
@@ -2369,7 +2369,7 @@
   },
   {
    "id": "stella_bell_perch",
-   "name_zh": "星拉鐘架",
+   "name_zh": "米露露鐘架",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 1,
@@ -2396,7 +2396,7 @@
   },
   {
    "id": "luna_moon_cradle",
-   "name_zh": "露娜月牙搖籃",
+   "name_zh": "尤莉安月牙搖籃",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 2,
@@ -2423,7 +2423,7 @@
   },
   {
    "id": "mushie_toadstool_ring",
-   "name_zh": "蘑希蘑菇圈",
+   "name_zh": "帕菲蘑菇圈",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 2,
@@ -2450,7 +2450,7 @@
   },
   {
    "id": "fluff_sewing_hut",
-   "name_zh": "芙芙裁縫屋",
+   "name_zh": "諾亞星斗篷屋",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 2,
@@ -2486,7 +2486,7 @@
   },
   {
    "id": "misty_dew_shrine",
-   "name_zh": "米絲蒂晨露神龕",
+   "name_zh": "奇奇洛晨露神龕",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 2,
@@ -2514,7 +2514,7 @@
   },
   {
    "id": "puff_slide_hill",
-   "name_zh": "噗芙滾滾草坡",
+   "name_zh": "露米婭滾滾草坡",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 2,
@@ -2541,7 +2541,7 @@
   },
   {
    "id": "stella_star_tower",
-   "name_zh": "星拉數星小塔",
+   "name_zh": "菲歐娜數星小塔",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 1,
@@ -2568,7 +2568,7 @@
   },
   {
    "id": "luna_sleepy_lantern",
-   "name_zh": "露娜睡眠燈",
+   "name_zh": "妮夢睡眠燈",
    "category": "creature_theme",
    "category_zh": "毛球主題",
    "footprint_w": 1,

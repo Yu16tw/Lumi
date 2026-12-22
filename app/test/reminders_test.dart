@@ -83,7 +83,7 @@ void main() {
       final w = await add('喝水', 'water', [540, 720, 900, 1080]);
       expect(backend.forReminder(w.id!).length, 4);
       expect(backend.forReminder(w.id!).every((s) => s.match == 'time'), isTrue);
-      expect(backend.forReminder(w.id!).first.largeIcon, 'lumi_misty');
+      expect(backend.forReminder(w.id!).first.largeIcon, 'lumi_chichiro');
 
       await store.saveReminder(w.copyWith(times: [600]));
       final after = backend.forReminder(w.id!);
@@ -132,7 +132,7 @@ void main() {
       await store.act(store.reminderById(med.id!)!, at, OccStatus.done);
       expect(backend.scheduled.containsKey(med.id! * kSlots + kSnoozeSlot), isFalse);
       expect(store.stardust, kStardustPerDone);
-      expect(store.bonds['fluff'], 1);
+      expect(store.bonds['nimo'], 1);
       expect(store.reminderById(med.id!)!.med!.stock, 2);
       expect((await store.medIntakes()).single['name'], '維他命D');
       expect(store.unlocked.keys, containsAll(['first_letter', 'first_done']));

@@ -499,7 +499,7 @@ class _IslandScreenState extends State<IslandScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
         title: const Text('星光還不夠喔', style: TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const CompanionFace(creature: 'stella', expression: 'curious', size: 64),
+          const CompanionFace(creature: 'chichiro', expression: 'curious', size: 64),
           const SizedBox(height: 12),
           Text('需要 $needed 星光，現在有 $_starlight，\n還差 ${needed - _starlight} 星光。',
               textAlign: TextAlign.center, style: const TextStyle(color: Lumi.inkSoft, height: 1.5)),
@@ -838,7 +838,7 @@ class _IslandScreenState extends State<IslandScreen> {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const CompanionFace(creature: 'stella', expression: 'sleepy', size: 72),
+              const CompanionFace(creature: 'nimo', expression: 'sleepy', size: 72),
               const SizedBox(height: 14),
               Text(_error == null ? '雲海正在散開…' : '空島暫時打不開，資料都還在喔\n$_error',
                   textAlign: TextAlign.center, style: const TextStyle(color: Lumi.inkSoft)),
@@ -984,7 +984,7 @@ class _IslandScreenState extends State<IslandScreen> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: HintBubble(
           text: game.following
-              ? '點草地，${creatureById(game.companionId ?? 'puff').zh}會陪你散步過去；點毛球可以摸摸'
+              ? '點草地，${creatureById(game.companionId ?? 'doris').zh}會陪你散步過去；點毛球可以摸摸'
               : '點建築可以收成和升級，點毛球摸摸牠，長按可以抱起來；點雲海開拓新區域'),
     );
   }

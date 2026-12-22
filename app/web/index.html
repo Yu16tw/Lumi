@@ -22,6 +22,12 @@
     #hello { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #6E5C78; font: 700 16px -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; text-align: center; transition: opacity .5s; }
     #hello img { width: 128px; height: 128px; border-radius: 30px; box-shadow: 0 10px 30px #5b456033; }
     #hello small { font-weight: 500; opacity: .8; max-width: 260px; line-height: 1.6; }
+    #update { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 64px); z-index: 10; margin: auto; max-width: 420px; display: flex; border-radius: 22px; background: #FFFDF9F2; box-shadow: 0 6px 24px #5b45602e; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; animation: softly .6s ease-out; }
+    #update button { min-height: 48px; border: 0; background: none; color: #6E5C78; font: 600 14px/1.5 inherit; font-family: inherit; }
+    #update-go { flex: 1; padding: 10px 4px 10px 18px; text-align: left; }
+    #update-later { width: 48px; opacity: .7; }
+    @keyframes softly { from { opacity: 0; transform: translateY(-10px); } }
+    @media (prefers-reduced-motion: reduce) { #update { animation: none; } }
   </style>
 </head>
 <body>
@@ -37,9 +43,55 @@
       var n = document.getElementById('note');
       if (n) n.textContent = '這個瀏覽器打不開 LUMI。iPhone 請用 iOS 16.4 以上的 Safari。';
     });
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
-    }
+    // Offline copy and updates: a new version is fetched in the background and
+    // waits until the player says yes. Data lives in IndexedDB and stays.
+    (function () {
+      var sw = navigator.serviceWorker;
+      if (!sw) return;
+      var asked = false;
+      function offer(worker) {
+        if (!worker || document.getElementById('update')) return;
+        var bar = document.createElement('div');
+        bar.id = 'update';
+        bar.setAttribute('role', 'status');
+        var go = document.createElement('button'), later = document.createElement('button');
+        go.id = 'update-go';
+        go.textContent = '有新版本，點此重新整理套用更新（進度會保留）';
+        later.id = 'update-later';
+        later.setAttribute('aria-label', '晚點再說');
+        later.textContent = '✕';
+        go.onclick = function () {
+          asked = true;
+          go.textContent = '更新中…';
+          go.disabled = true;
+          // a short pause: what was tapped a moment ago is written down first
+          setTimeout(function () { worker.postMessage('take-over'); }, 700);
+          setTimeout(function () { location.reload(); }, 6000);
+        };
+        later.onclick = function () { bar.remove(); };
+        bar.append(go, later);
+        document.body.append(bar);
+      }
+      sw.addEventListener('controllerchange', function () { if (asked) location.reload(); });
+      window.addEventListener('load', function () {
+        sw.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+          function watch(w) {
+            if (!w) return;
+            w.addEventListener('statechange', function () { if (w.state === 'installed' && sw.controller) offer(w); });
+          }
+          if (sw.controller) offer(reg.waiting);
+          watch(reg.installing);
+          reg.addEventListener('updatefound', function () { watch(reg.installing); });
+          // a home-screen app is often only resumed, never restarted
+          var last = Date.now();
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState !== 'visible' || Date.now() - last < 10 * 60000) return;
+            last = Date.now();
+            reg.update().catch(function () {});
+          });
+        }).catch(function () {});
+      });
+    })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

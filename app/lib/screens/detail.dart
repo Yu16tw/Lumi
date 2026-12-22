@@ -34,10 +34,13 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Creature get c => widget.creature;
 
+  /// Counts the hops a friend with a single picture has been asked for; 0 = calm.
+  int _joy = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    for (final v in views.keys) {
+    for (final v in c.moving ? views.keys : const ['three_quarter']) {
       precacheImage(AssetImage(c.view(v)), context);
     }
   }
@@ -89,6 +92,7 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Widget _viewerContent(double size) {
+    if (!c.moving) return SpriteAnimation(key: ValueKey('still$_joy'), frames: [c.still], fps: 10, loop: _joy == 0, lively: _joy > 0, width: size, height: size, onDone: () => setState(() => _joy = 0));
     switch (_mode) {
       case Mode.turn:
         return Image.asset(c.view(views.keys.elementAt(_view)),
@@ -222,8 +226,11 @@ class _DetailScreenState extends State<DetailScreen> {
               Center(
                 child: GestureDetector(
                   key: _viewerKey,
-                  onTapDown: (d) => _fx.currentState?.burst(d.globalPosition, scale: 1.3),
-                  onHorizontalDragUpdate: _mode == Mode.turn
+                  onTapDown: (d) {
+                    _fx.currentState?.burst(d.globalPosition, scale: 1.3);
+                    if (!c.moving) setState(() => _joy++);
+                  },
+                  onHorizontalDragUpdate: c.moving && _mode == Mode.turn
                       ? (d) {
                           _drag += d.delta.dx;
                           if (_drag.abs() > 46) {
@@ -258,13 +265,20 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                 ),
               ),
-              if (_mode == Mode.turn)
+              if (!c.moving)
+                const Padding(
+                  key: Key('still-note'),
+                  padding: EdgeInsets.symmetric(horizontal: 24),
+                  child: Text('點一下，牠會開心地跳起來。轉身、表情和更多動作正在製作，之後更新就會出現。',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.5, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                ),
+              if (c.moving && _mode == Mode.turn)
                 const Center(
                   child: Text('左右滑動可以轉身',
                       style: TextStyle(fontSize: 12, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
                 ),
               const SizedBox(height: 10),
-              Padding(
+              if (c.moving) Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(children: [
                   for (final m in Mode.values)
@@ -282,8 +296,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                 ]),
               ),
-              const SizedBox(height: 12),
-              _controls(),
+              if (c.moving) ...[const SizedBox(height: 12), _controls()],
               const SizedBox(height: 18),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

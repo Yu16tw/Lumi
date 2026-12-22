@@ -1,12 +1,17 @@
 # 在 GitHub 的 macOS 機器上編譯「未簽章」的 iPhone 版，給 AltStore／Sideloadly 用免費 Apple ID 簽署。
 #
-# 只會在你手動按下時執行。macOS 的分鐘數在私人倉庫以 10 倍計算：免費帳號每月
-# 2,000 分鐘約等於 200 分鐘 macOS，一次大約用掉 15–25 分鐘（150–250 分鐘額度）。
+# 只會在你手動按下時執行。公開倉庫使用標準的 macOS 機器是免費的。改回私人倉庫後，
+# macOS 的分鐘數以 10 倍計算（每月 2,000 分鐘約等於 200 分鐘 macOS，一次約 15–25 分鐘），
 # 額度用完只會停下來；沒有設定付款方式就不會被收費。
+# 這個檔案要在預設分支上，Actions 頁面才看得到；要編譯的內容由 source 指定。
 name: 編譯 iPhone 未簽章包
 
 on:
   workflow_dispatch:
+    inputs:
+      source:
+        description: 用哪個分支、Tag 或提交編譯
+        default: feat/v1.4-management
 
 permissions:
   contents: read
@@ -17,6 +22,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.3   # 與開發環境相同
