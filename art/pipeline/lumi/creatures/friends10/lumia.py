@@ -32,7 +32,7 @@ EXPR_DEFAULT = {"idle": "lum_gaze", "happy": "joy", "sleep": "sleep", "interact"
 F.EXPRESSIONS.setdefault("lum_gaze", dict(eyes="open", mouth="smile", brows="none", blush=0.3))
 CLOSEUP = (1.32, 1.85)
 SHOT = dict(yaw=-30, pitch=4, size=2.34, crop=None)
-LIGHT = dict(key=360, fill=85, rim=1150, top=330, world=0.36, key_col="#FFE8CC", fill_col="#D8E6FF",
+LIGHT = dict(key=400, fill=70, rim=820, top=260, world=0.28, key_col="#FFE8CC", fill_col="#D8E6FF",
              rim_l="#FFE0B8", rim_r="#FFE8CC", top_col="#FFF0DA", sky="#E8EEFF", ground="#EFD6B0")
 
 
@@ -62,7 +62,7 @@ def _beak(face, open_=0.0):
 
 def _daisy(r):
     """Ten broad pink petals with a pleated yellow heart."""
-    pet = K.blade_mat("LumPetal", "#D65CA4", "#FBC2DF", glow=0.05, alpha=1.0)
+    pet = K.blade_mat("LumPetal", "#D65CA4", "#FBC2DF", glow=0.05, alpha=1.0, vein=0.12, edge=0.35)
     ye = K.mat("LumHeart", "#F0A21E", rough=0.65, sss=0.25)
     obs = []
     for k, (n, L, lift) in enumerate(((10, 1.0, 0.16), (5, 0.80, 0.34))):
@@ -349,3 +349,16 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
     if props:
         rg.joint("Orb", tuple(orb), K.put(_pearl(0.205), Matrix.Translation(orb)), "body", "y", 2.0)
     return rg.finish((0, -0.05, 0.92), center=(-0.02, -0.02, 0.98))
+
+
+def idle(A, ph, i):
+    """Looks slowly from side to side like an owl, then hugs the pearl and lets it glow."""
+    s = math.sin(ph)
+    A.rot("head", x=2 * math.cos(2 * ph), y=5 * math.sin(ph + 0.6), z=17 * math.tanh(1.7 * s) / math.tanh(1.7))
+    hug = max(0.0, math.cos(ph)) ** 2
+    A.move("Orb", y=0.018 * hug, z=0.020 * hug)
+    for k in (-1, 1):
+        A.rot(f"Wing{k}", y=-k * 3.5 * hug)
+        A.rot(f"Ear{k}", y=k * 4 * math.sin(ph + 0.9 * k))
+    A.glow("LumOrb", 0.65 + 0.75 * hug)
+    A.blink(i in (7, 8))

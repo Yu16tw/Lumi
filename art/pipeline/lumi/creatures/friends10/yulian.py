@@ -26,9 +26,10 @@ POSES = {
     "idle": dict(h=0.0, tilt=(0, 0, 0), head=(-4, -14, 2), sq=(1, 1, 1)),
     "happy": dict(h=0.28, tilt=(-4, 0, 0), head=(-6, 0, 0), sq=(0.99, 0.99, 1.02)),
     "sleep": dict(h=0.0, tilt=(3, 0, 0), head=(12, -10, 0), sq=(1.03, 1.03, 0.94)),
+    "walk": dict(h=0.0, tilt=(0, 0, 0), head=(-2, -5, 0), sq=(1, 1, 1)),
     "interact": dict(h=0.0, tilt=(-3, 0, 0), head=(-6, 12, 4), sq=(1, 1, 1)),
 }
-EXPR_DEFAULT = {"idle": "yul_smile", "happy": "joy", "sleep": "sleep", "interact": "love"}
+EXPR_DEFAULT = {"idle": "yul_smile", "happy": "joy", "sleep": "sleep", "interact": "love", "walk": "yul_smile"}
 F.EXPRESSIONS.setdefault("yul_smile", dict(eyes="open", mouth="smile", brows="none", blush=0.9))
 CLOSEUP = (1.32, 1.90)
 SHOT = dict(yaw=-24, pitch=4, size=2.44, crop=None)
@@ -160,7 +161,7 @@ def _wand(gold):
     nz = g.add("ShaderNodeTexNoise")
     nz.inputs["Scale"].default_value = 9.0
     g.link(tc.outputs["Object"], nz.inputs["Vector"])
-    c = g.ramp(g.math("ADD", lw.outputs["Facing"], g.math("MULTIPLY", g.math("SUBTRACT", nz.outputs["Fac"], 0.5), 0.8), clamp=True), ((0.0, "#FFE2AE"), (0.45, "#FFC6A2"), (0.8, "#FFB4B4"), (1.0, "#FFF4E6")))
+    c = g.ramp(g.math("ADD", lw.outputs["Facing"], g.math("MULTIPLY", g.math("SUBTRACT", nz.outputs["Fac"], 0.5), 0.8), clamp=True), ((0.0, "#FFF0C8"), (0.35, "#FFD0A0"), (0.75, "#FFAFA8"), (1.0, "#FFF8EC")))
     b = g.add("ShaderNodeBsdfPrincipled")
     g.link(c, b.inputs["Base Color"])
     g.link(c, b.inputs["Emission Color"])
@@ -193,7 +194,7 @@ def _wand(gold):
     st = K.surface("YulStar", vs, fs, [(0, 0)] * len(vs), g.m)
     glow = K.mat("YulStarCore", "#FFFFFF", emit=5.0, ecol="#FFF0C8")
     S_ = [st]
-    c0 = U.ellipsoid("YulStarC", (0, -0.040, 0), (0.030, 0.010, 0.030), seg=20, rings=14)
+    c0 = U.ellipsoid("YulStarC", (0, -0.040, 0), (0.046, 0.014, 0.046), seg=20, rings=14)
     c0.data.materials.append(glow)
     S_.append(c0)
     spk = K.mat("YulStarSp", "#FFFFFF", emit=3.0, ecol="#FFF6E0")
@@ -213,15 +214,15 @@ def _wand(gold):
         S_.append(o)
     for o in S_:
         o.lightgroup = U.RIM_GROUP
-    S_ += [K.lamp("YulStL", (0, -0.16, 0), 4.0, "#FFC48A", 0.12), K.lamp("YulStL2", (-0.14, 0.06, -0.10), 2.4, "#FFC48A", 0.10), K.halo("YulStHalo", (0, 0.02, 0), 0.34, "#FFCB96", 1.2, power=2.0, alpha=0.36)]
+    S_ += [K.lamp("YulStL", (0, -0.16, 0), 4.0, "#FFC48A", 0.12), K.lamp("YulStL2", (-0.14, 0.06, -0.10), 2.4, "#FFC48A", 0.10), K.halo("YulStHalo", (0, 0.02, 0), 0.34, "#FFD49C", 1.3, power=1.8, alpha=0.40)]
     K.put(S_, Matrix.Translation((0, 0, L + 0.150)))
     return obs, S_, Vector((0, 0, L + 0.15))
 
 
 def _basket(rg):
     """Hand-woven willow basket: ribs, braided rows, rim, handle, blossoms."""
-    w1 = U.velvet("YulWil1", "#9A6A38", grain=0.6, scale=80, sss=0.08, sheen=0.1, rough=0.62, bump=0.008)
-    w2 = U.velvet("YulWil2", "#C49352", grain=0.6, scale=80, sss=0.08, sheen=0.1, rough=0.62, bump=0.008)
+    w1 = U.velvet("YulWil1", "#7E5630", grain=0.6, scale=80, sss=0.08, sheen=0.1, rough=0.62, bump=0.008)
+    w2 = U.velvet("YulWil2", "#A87C44", grain=0.6, scale=80, sss=0.08, sheen=0.1, rough=0.62, bump=0.008)
     obs = []
     rad = lambda z: float(np.interp(z, (0, .03, .10, .18, .25), (.165, .215, .262, .285, .290)))
     nrib = 22
@@ -389,12 +390,46 @@ def build(pose="idle", expr=None, seed=911, hair_scale=1.0, props=True):
     tf = rg.coat(tc, "TailFur", lambda p, n, rng: K.vary(*K.tint(*K.fullc(p, LA, LAT), fur.smoothstep(0.45, 0.90, p[:, 2]) * 0.65, "#D0BCD8", "#FFF4F8"), rng, 0.05), tcomb, 0.170, under=150000, locks=1350, strands=62, spread=0.023, lift=0.34, curl=0.10)
     rg.joint("Tail", sp[0], [tc] + tf, "body", "y", 11.0)
 
+    dm = K.mat("YulTrail", "#FFEFC0", emit=2.8, ecol="#FFDFA0")
+    for j in range(14):                                         # crescent of stardust, only shown by the idle
+        a = math.radians(205 - 11.5 * j)
+        o = F.star_mesh(f"YulFlyTrail{j}", 0.012 + 0.012 * math.sin(math.pi * (j + 1) / 15), points=4, inner=0.32, depth=0.25)
+        o.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+        o.location = (0.60 + 0.50 * math.cos(a), -0.72, 1.33 + 0.42 * math.sin(a))
+        o.data.materials.append(dm)
+        F._camera_only(o)
+        o.lightgroup = U.RIM_GROUP
+        o.hide_render = True
+        rg.bd.trail.append(o)
+    rg.on["body"] += rg.bd.trail
     if props:
         rod, star, c = _wand(gold)
         WM = Matrix.Translation(G - wax_ * 0.13 + Vector((0, -0.045, 0))) @ wax_.to_track_quat("Z", "Y").to_matrix().to_4x4()
         rg.joint("Wand", tuple(G), K.put(rod, WM), "body")
         cw = WM @ c
         rg.joint("Star", tuple(cw), K.put(star, Matrix.Translation(cw) @ Matrix.Rotation(math.radians(14), 4, "Y") @ Matrix.Translation(-c)), "body", "y", 7.0)
-        BM = Matrix.Translation((0.600, -0.420, 0.0)) @ Matrix.Rotation(math.radians(12), 4, "Z")
-        rg.joint("Basket", (0.600, -0.420, 0.0), K.put(_basket(rg), BM), "root")
+        walk = pose == "walk"                                   # on the move the basket hangs from the arm
+        BM = Matrix.Translation((0.470, -0.330, 0.345) if walk else (0.600, -0.420, 0.0)) @ Matrix.Rotation(math.radians(12), 4, "Z") @ Matrix.Scale(0.56 if walk else 1.0, 4)
+        rg.joint("Basket", tuple(BM.translation + Vector((0, 0, 0.30 if walk else 0))), K.put(_basket(rg), BM), "body" if walk else "root")
     return rg.finish((0, -0.05, 0.84), center=(-0.04, 0.05, 1.06))
+
+
+def idle(A, ph, i):
+    """Draws a crescent of stardust with the wand, then leans over to smell the basket."""
+    w = math.sin(ph)
+    for n in ("Wand", "Star", "Arm1"):
+        A.rot(n, y=0)
+    swing = 0.075 * w
+    A.move("Wand", x=swing * 0.55, z=0.030 * math.cos(ph))
+    A.move("Star", x=swing * 1.6, z=0.030 * math.cos(ph) - 0.010 * w * w)
+    A.rot("Wand", y=9 * w)
+    A.rot("Star", y=12 * w)
+    A.rot("Arm1", y=3 * w)
+    lean = max(0.0, -math.cos(ph)) ** 2
+    A.rot("head", x=7 * lean, y=9 * lean, z=8 * lean)
+    A.rot("Tail", y=8 * math.sin(ph - 0.7))
+    A.glow("YulSt", 0.75 + 0.65 * max(0.0, math.cos(ph)))
+    for k in (-1, 1):
+        A.rot(f"Ear{k}", y=k * 5 * math.sin(ph + 0.8))
+    A.show("trail", ((0, max(0, i)) if i <= 8 else (max(0, (i - 8) * 2), 14)))
+    A.blink(9 <= i <= 11)

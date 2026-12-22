@@ -32,8 +32,8 @@ POSES = {
 EXPR_DEFAULT = {"idle": "nimo_doze", "happy": "joy", "sleep": "nimo_doze", "interact": "love", "walk": "nimo_doze"}
 F.EXPRESSIONS.setdefault("nimo_doze", dict(eyes="sleep", mouth="smile", brows="none", blush=1.1))
 CLOSEUP = (0.78, 1.80)
-SHOT = dict(yaw=36, pitch=9, size=2.12, crop=None)
-LIGHT = dict(key=360, fill=90, rim=1500, top=420, world=0.40, key_col="#FFF0E0", fill_col="#E2F0FF",
+SHOT = dict(yaw=36, pitch=9, size=2.24, crop=None)
+LIGHT = dict(key=360, fill=90, rim=1050, top=340, world=0.40, key_col="#FFF0E0", fill_col="#E2F0FF",
              rim_l="#FFE4C2", rim_r="#FFEACC", top_col="#FFF6EA", sky="#ECF4FF", ground="#E9E2D0")
 
 
@@ -71,7 +71,7 @@ def _ribbon(gold):
     g = U.N("NimSatin")
     lw = g.add("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.4
-    c = g.ramp(lw.outputs["Facing"], ((0.0, "#AE86D6"), (0.40, "#D2AEE8"), (0.70, "#F2C4E4"), (1.0, "#EEEAFF")))
+    c = g.ramp(lw.outputs["Facing"], ((0.0, "#CDA9E8"), (0.40, "#DDBDF0"), (0.70, "#F6CDE8"), (1.0, "#EEEAFF")))
     tc = g.add("ShaderNodeTexCoord")
     vo = g.add("ShaderNodeTexVoronoi")
     vo.inputs["Scale"].default_value = 90.0
@@ -187,7 +187,7 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
     for s in (-1, 1):
         e = K.round_ear(f"NimEar{s}", 0.190, 0.062, 0.075, "#CDE6DC", "#EFB29C", esk, inset=0.62)
         ef = rg.coat(e, f"EarFur{s}", U.cols("#98C8BC", "#EAF8F2"), lambda p, n: np.c_[p[:, 0] * 3, p[:, 0] * 0, p[:, 2] - 0.06], 0.075, under=80000, locks=620, strands=38, spread=0.014, lift=0.44,
-                     density=lambda p, n: fur.smoothstep(-0.45, -0.05, n[:, 1]))
+                     density=lambda p, n: fur.smoothstep(-0.80, -0.35, n[:, 1]) * np.clip((np.hypot(p[:, 0], p[:, 2] - 0.156) - 0.088) / 0.02, 0, 1) + (n[:, 1] > 0) * 1.0)
         tf = fur.grow(e, fur.Groom(count=int(1500 * rg.hs), length=0.12, length_var=0.4, lift=0.35, bend=0.2, frizz=0.06, clump=0.5, clump_size=0.02, clump2=0, radius_root=0.0016, radius_tip=0.0002,
                                    density=lambda p, n: ((n[:, 1] < 0.0) & (p[:, 2] < 0.10) & (p[:, 1] > -0.05)).astype(float), color_fn=U.cols("#F6E6DC", "#FFFFFF"),
                                    comb=lambda p, n: np.c_[p[:, 0] * 0.5, p[:, 0] * 0 - 0.2, np.ones(len(p))], seed=rg.seed()), f"NimEarIn{s}", rg.fur)
@@ -248,4 +248,16 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
     rg.joint("Bow", tuple(bp), K.put(bow, K.frame(bp, (0.62, -0.78, 0.12), roll=math.radians(-24)) @ Matrix.Scale(1.16, 4)), "body", "x", 5.0)
     if rg.pz.get("cloud"):
         rg.add("body", _cloud(rg))
-    return rg.finish((0, 0.06, 0.62), body_at=(0, 0.3, 0.05), center=(0.06, 0.26, 0.62), nod=2.0, feet_follow=("happy", "walk"))
+    return rg.finish((0, 0.06, 0.62), body_at=(0, 0.3, 0.05), center=(-0.02, 0.24, 0.62), nod=2.0, feet_follow=("happy", "walk"))
+
+
+def idle(A, ph, i):
+    """Fast asleep: deep slow breath, the seedling bows with it, one ear twitches."""
+    b = math.sin(ph)
+    A.piv.scale = (A.piv.scale.x * (1 + 0.010 * b), A.piv.scale.y * (1 + 0.004 * b), A.piv.scale.z * (1 + 0.026 * b))
+    A.move("head", z=0.010 * b)
+    A.rot("head", x=-1.8 * b, y=0.8 * math.sin(ph - 0.6))
+    A.rot("Sprout", x=5 * math.sin(ph - 0.9), y=9 * math.sin(ph - 1.1))
+    A.rot("Ear1", y=(0, 0, 0, 0, 0, 0, 0, 0, 0, 9, -5, 7, -2, 0, 0, 0)[i])
+    A.rot("Tail", x=6 * math.sin(ph - 0.5))
+    A.rot("Bow", x=2 * b)

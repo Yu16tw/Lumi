@@ -1654,5 +1654,20 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "puff_slide_hill": {
+  "id": "puff_slide_hill",
+  "frames": 12,
+  "res": 768,
+  "step_median": 0.0008861173992045224,
+  "step_max": 0.0009219860658049583,
+  "wrap": 0.0008824815158732235,
+  "loop_seamless": true,
+  "transparent_frac": 0.8087734646267362,
+  "corners_clear": true,
+  "edge_pixels": 12606,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }

@@ -15,7 +15,7 @@ from ... import ultra as U
 from ...ultra import lin
 from .. import base as B
 
-CR, CRT, GR, GRT = "#D9BC9C", "#FFF3E0", "#83706A", "#BFA999"
+CR, CRT, GR, GRT = "#E2CBB0", "#FFF8EA", "#6F5F5B", "#A8948A"
 HEAD, R = (0, -0.26, 1.395), (0.655, 0.540, 0.535)
 FACE = dict(
     eye_sep=0.290, eye_y=0.012, eye_r=0.113, eye_sx=0.97, eye_sy=1.04, eye_depth=0.62, eye_embed=0.26, eye_toe=0.42,
@@ -34,7 +34,7 @@ F.EXPRESSIONS.setdefault("chi_wonder", dict(eyes="open", mouth="open", brows="no
 CLOSEUP = (1.42, 1.90)
 SHOT = dict(yaw=42, pitch=4, size=2.24, crop=None)
 LIGHT = dict(key=350, fill=80, rim=1500, top=360, world=0.36, key_col="#FFEAD2", fill_col="#E4ECFF",
-             rim_l="#FFCF92", rim_r="#FFDCA6", top_col="#FFF1DE", sky="#EEF0FF", ground="#EAD2B6")
+             rim_l="#FFE0B8", rim_r="#FFE6C8", top_col="#FFF1DE", sky="#EEF0FF", ground="#EAD2B6")
 
 
 def _butterfly():
@@ -136,7 +136,7 @@ def _pack(rg):
         o = U.ellipsoid(n, c, r, sh, seg=seg, rings=ring)
         co, _, _ = geo.mesh_arrays(o)
         w = (0.5 + 0.5 * np.sin(co[:, 2] * 9 + 2 * np.sin(co[:, 0] * 8)))[:, None] * 0.35 + 0.3 * fur.smoothstep(c[2] - r[2], c[2] + r[2], co[:, 2])[:, None]
-        U.paint(o, lin("#47695F") * (1 - w) + lin("#7F9C8C") * w)
+        U.paint(o, lin("#3A6060") * (1 - w) + lin("#7C9F9C") * w)
         o.data.materials.append(can)
         obs.append(o)
         return o
@@ -174,7 +174,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
     def hcol(p, n, rng):
         x, y, z = face.plate_coords(p)
         ax, w = np.abs(x), 0.020 * np.sin(p[:, 0] * 37 + p[:, 2] * 19)
-        r, t = K.fullc(p, "#C9A582", "#F6DDBE")
+        r, t = K.fullc(p, "#C6A688", "#F2DDC4")
         side = fur.smoothstep(0.30, 0.52, ax + w) * fur.smoothstep(-0.08, 0.16, y) * 0.75            # tan grey temples
         r, t = K.tint(r, t, side, "#A08674", "#D9BFA4")
         low = np.maximum(fur.smoothstep(0.0, -0.16, y + w), np.exp(-(((ax - 0.13) / 0.16) ** 2 + ((y + 0.18) / 0.13) ** 2)))
@@ -209,7 +209,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
     for s in (-1, 1):
         e = K.round_ear(f"ChiEar{s}", 0.142, 0.048, 0.056, "#A48A7C", "#E08A6A", esk, inset=0.72)
         ef = rg.coat(e, f"EarFur{s}", U.cols("#9A8074", "#EAD3BC"), lambda p, n: np.c_[p[:, 0] * 3, p[:, 0] * 0, p[:, 2] - 0.06], 0.030, under=34000, locks=0, lift=0.45,
-                     density=lambda p, n: fur.smoothstep(-0.40, 0.05, n[:, 1]))
+                     density=lambda p, n: fur.smoothstep(-0.80, -0.35, n[:, 1]) * np.clip((np.hypot(p[:, 0], p[:, 2] - 0.116) - 0.082) / 0.02, 0, 1) + (n[:, 1] > 0) * 1.0)
         M_ = Matrix.Translation(rg.H + Vector((s * 0.515, 0.02, 0.255))) @ Euler((math.radians(-4), math.radians(s * 52), math.radians(-s * 10))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * 8.0, to=M_)
 
@@ -235,7 +235,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         af = rg.coat(arm, f"ArmFur{s}", acol, lambda p, n, a=Vector((-s * 0.5, -0.6, -0.25)): np.tile(np.array(a), (len(p), 1)), 0.090, under=70000, locks=560, strands=46, spread=0.018, lift=0.28)
         hd = K.paw(f"ChiHand{s}", at, aim, back, 0.078, 4, handm, long=0.60, fan=0.34, curl=0.45)
         rg.joint(f"Arm{s}", (s * 0.44, -0.05, 0.80), [arm] + af + hd + K.fuzz(rg, hd, U.cols("#A87058", "#E0B49A"), length=0.010), "body", "x", 6.0)
-        ft = K.paw(f"ChiFoot{s}", (s * 0.265, -0.400, 0.066), (s * 0.22, -1, -0.08), (0, 0, 1), 0.108, 5, handm, long=0.60, fan=0.42, curl=0.14, thick=0.68)
+        ft = K.paw(f"ChiFoot{s}", (s * 0.265, -0.400, 0.066), (s * 0.22, -1, -0.08), (0, 0, 1), 0.108, 5, handm, long=0.46, fan=0.40, curl=0.16, thick=0.72)
         rg.joint(f"Foot{s}", (s * 0.265, -0.24, 0.10), ft + K.fuzz(rg, ft, U.cols("#A87058", "#E0B49A"), length=0.010), "feet")
 
     sp = [(0.02, 0.44, 0.24), (0.08, 0.72, 0.17), (0.15, 0.98, 0.20), (0.22, 1.20, 0.30), (0.26, 1.34, 0.42)]
@@ -279,5 +279,26 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
     rg.joint("Pack", tuple(PM @ Vector((0, -0.15, 0.25))), pk, "body", "x", 4.0)
     if props:
         bf_ = K.put(_butterfly(), Matrix.Translation(at0) @ Matrix.Rotation(math.radians(6), 4, "Z") @ Matrix.Rotation(math.radians(-6), 4, "X") @ Matrix.Scale(1.0, 4))
-        rg.joint("Butterfly", tuple(at0), bf_, "body", "z", 5.0)
+        half = {s: [o for o in bf_ if o.name.startswith((f"ChiW{s}", f"ChiVn{s}", f"ChiRim{s}"))] for s in (-1, 1)}
+        wl, wr = (rg.joint(n, tuple(at0), half[s]) for n, s in (("WingL", -1), ("WingR", 1)))
+        rg.on["body"] = [o for o in rg.on["body"] if o not in (wl, wr)]
+        bp = rg.joint("Butterfly", tuple(at0), [o for o in bf_ if o not in half[-1] + half[1]], "body", "z", 5.0)
+        B.attach([wl, wr], bp)
     return rg.finish((0, -0.06, 0.95), center=(0.06, 0.12, 0.98))
+
+
+def idle(A, ph, i):
+    """The light butterfly beats its wings, flutters up and settles on the paws again."""
+    up = (0.5 - 0.5 * math.cos(ph)) ** 1.4
+    beat = math.sin(4 * ph)
+    A.move("Butterfly", x=0.030 * math.sin(2 * ph), y=-0.020 * up, z=0.150 * up + 0.012 * beat)
+    A.rot("WingL", z=-34 * (0.5 + 0.5 * beat) - 6)
+    A.rot("WingR", z=34 * (0.5 + 0.5 * beat) + 6)
+    A.rot("head", x=-7 * up, y=3 * math.sin(ph))
+    for k in (-1, 1):
+        A.rot(f"Arm{k}", x=-5 * up)
+        A.rot(f"Ear{k}", y=k * 6 * math.sin(2 * ph + 0.4))
+    A.rot("Pack", x=2 * math.sin(2 * ph))
+    A.rot("Tail", x=6 * math.sin(ph - 0.6))
+    A.glow("ChiGlow", 0.85 + 0.45 * up)
+    A.blink(i in (13, 14))
