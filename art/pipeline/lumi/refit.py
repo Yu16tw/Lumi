@@ -454,6 +454,8 @@ class Refit:
         # skin just above the first one, in the light group of the emissive layer.
         lum = c @ np.array([0.2126, 0.7152, 0.0722])
         m_ = ss(float(np.percentile(lum[a > 0.5], 35)), float(np.percentile(lum[a > 0.5], 80)), lum) * a
+        if key in ("pearl", "gem", "frost", "tailflower", "star", "moonA", "moonB", "wingL", "wingR", "bflyL", "bflyR"):          # shines as a whole; a jar or a lantern only where its light is
+            m_ = (0.62 + 0.38 * m_) * a
         me2 = me.copy()
         me2.name = "RelGlow_" + key
         q2 = P + 0.0015 * self.b

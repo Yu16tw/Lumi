@@ -327,7 +327,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         J += K.put([_gem(f"FioDrop{side}", 0.021, 0.115, drop)], Matrix.Translation(ch[-1]))
         K.put(J, Matrix.Translation(jewels[0 if side < 0 else 1] + Vector((0, -0.045, -0.045))) @ Matrix.Rotation(math.radians(-side * 14), 4, "Z") @ Matrix.Scale(1.25, 4) @ Matrix.Translation((0, 0.16, 0)))
         headstuff += J
-        ft.relief("ornL" if side < 0 else "ornR", "head", J, lift=0.03, bulge=0.05, group=U.RIM_GROUP)
+        ft.relief("ornL" if side < 0 else "ornR", "head", J, lift=0.05, bulge=0.05, group=U.RIM_GROUP)
         ep = B.pivot(f"FioEarPivot{side}", (0, 0, 0))
         B.attach([e] + h1 + [h2], ep)
         ep.matrix_world = Matrix.Translation(HEAD + Vector((side * 0.335, 0.03, 0.190))) @ Euler((math.radians(-4), math.radians(side * 33), math.radians(-side * 16))).to_matrix().to_4x4()
@@ -520,7 +520,8 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     gh = K.halo("FioGemHalo", fz + Vector((0, -0.03, -0.165)), 0.170, "#5AA6FF", 1.25, power=2.2, alpha=0.26)
     B.attach([gh], gp)
     bd.extra += neck + st + [lk, gem, gh]
-    ft.relief("necklace", "body", neck, st, lk, lift=0.03, bulge=0.03)
+    ft.relief("braid", "body", neck, lift=0.03, bulge=0.05)
+    ft.relief("necklace", "body", st, lk, lift=0.06, bulge=0.03)
     ft.relief("gem", "Gem", gem, gh, lift=0.045, bulge=0.06, glow=0.95, group=U.RIM_GROUP)
 
     rg = np.random.default_rng(seed)

@@ -143,7 +143,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("creature")
     ap.add_argument("jobs", nargs="?", default="turn,poses,expr,anim")
-    ap.add_argument("--out", default=os.path.join(HERE, "..", "renders", "legacy6"))
+    ap.add_argument("--out", default=os.path.join(HERE, "..", "archive", "creatures_v1", "renders"))
     ap.add_argument("--quick", action="store_true", help="low-res preview of every job")
     ap.add_argument("--only", default="", help="comma separated subset of items")
     args = ap.parse_args()
