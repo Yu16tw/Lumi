@@ -1,6 +1,7 @@
 // The bridge between the economy and the screens, and what the game itself
 // draws and hit-tests for it.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -12,6 +13,7 @@ import 'package:lumi/core/economy/repo.dart';
 import 'package:lumi/core/economy/rules.dart';
 import 'package:lumi/core/economy/surprises.dart';
 import 'package:lumi/core/island.dart';
+import 'package:lumi/core/texture_cache.dart';
 import 'package:lumi/island/island_game.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -202,5 +204,46 @@ void main() {
       ..zoom = kMinZoom
       ..saver = true;
     draw();
+  });
+
+  test('a slow phone never shows friends as dots: the last good frame stays', () async {
+    final snap = await IslandRepo(db, catalog).load();
+    var now = DateTime(2026, 12, 22);
+    final waiting = <(int, Completer<Image?>, Image)>[];
+    var step = 0;
+    final dot = await () {
+      final r = PictureRecorder();
+      Canvas(r).drawRect(const Rect.fromLTWH(0, 0, 4, 4), Paint());
+      return r.endRecording().toImage(4, 4);
+    }();
+    // every picture takes three rendered frames to arrive, and a rendered frame
+    // takes two seconds: by then the animation is long somewhere else
+    final cache = TextureCache<Image>(
+      load: (_) {
+        final c = Completer<Image?>();
+        waiting.add((step + 3, c, dot));
+        return c.future;
+      },
+      sizeOf: (_) => 64,
+      release: (_) {},
+      clock: () => now,
+    );
+    final g = IslandGame(catalog: catalog, snapshot: snap, onPersistCamera: (_, _, _) {}, onCreatureMoved: (_, _, _) {}, onInteract: (_, _) async => false, textures: cache);
+    final a = g.actors.first..idleMeta = const SpriteMeta(anchorX: 160, anchorY: 300, ppu: 100, frames: 12, fps: 10, res: 320);
+    final seen = <bool>[];
+    for (; step < 60; step++) {
+      now = now.add(const Duration(seconds: 2));
+      cache.beginFrame();
+      a.animT += 2.13;
+      seen.add(g.frameOf(a) != null);
+      cache.sweep();
+      for (final w in waiting.where((w) => w.$1 <= step).toList()) {
+        waiting.remove(w);
+        w.$2.complete(w.$3);
+      }
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(seen.first, isFalse, reason: 'nothing is loaded at the very beginning');
+    expect(seen.skip(12), everyElement(isTrue));
   });
 }

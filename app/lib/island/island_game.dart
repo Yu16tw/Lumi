@@ -119,6 +119,9 @@ class CreatureActor {
   CreatureMode mode = CreatureMode.idle;
   String dir = 'fl';
   List<math.Point<int>> path = [];
+
+  /// The frame drawn last (texture key and its measures).
+  (String, SpriteMeta)? shown;
   double animT = 0, hop = 0, bubbleT = 0, nextWander = 3, interactT = 0;
   String? bubble;
   String? pendingFriend; // walking over to play with this creature
@@ -1388,33 +1391,52 @@ class IslandGame extends FlameGame {
     'vanilla': Color(0xFFF8E4A8), 'moon': Color(0xFFD7D2F0),
   };
 
+  /// Picture of a friend for this moment. When a device is too slow to have the
+  /// exact frame ready, the frame drawn last stays, and before that the first
+  /// frame of the idle loop; the coloured dot is only for the very first second.
+  @visibleForTesting
+  (ui.Image, SpriteMeta)? frameOf(CreatureActor a) {
+    final dir = a.creature.dir;
+    String two(int i) => i.toString().padLeft(2, '0');
+    final move = a.moveMeta, idle = a.idleMeta;
+    String? stem;
+    if (move != null && a.mode == CreatureMode.walk && a.hasMoveFrames) stem = '${a.moveKind}_${a.dir}';
+    if (move != null && a.mode == CreatureMode.interact && a.hasInteractFrames) stem = 'interact';
+    final (String, SpriteMeta)? want;
+    if (stem != null) {
+      want = (textureKey('$dir/island/${stem}_${two((a.animT * move!.fps).floor() % move.frames)}.webp', 1), move);
+    } else if (idle != null) {
+      final clip = a.mode == CreatureMode.sit ? 'sleep' : 'idle';
+      final n = _clip(clip)?.frames ?? idle.frames;
+      want = (textureKey('$dir/anim_${clip}_${two((a.animT * 10).floor() % n)}.webp', 1), idle);
+    } else {
+      want = null;
+    }
+    if (want != null) {
+      final img = textures.get(want.$1);
+      if (img != null) {
+        a.shown = want;
+        return (img, want.$2);
+      }
+    }
+    final last = a.shown;
+    if (last != null) {
+      final img = textures.get(last.$1, request: false);
+      if (img != null) return (img, last.$2);
+    }
+    if (idle == null) return null;
+    final first = textures.get(textureKey('$dir/anim_idle_00.webp', 1));
+    return first == null ? null : (first, idle);
+  }
+
   void _drawCreature(Canvas canvas, CreatureActor a, Lighting l) {
     final c = a.creature;
     final feet = gridToWorld(a.x, a.y);
     final hopY = math.sin(a.hop * math.pi) * 14;
     canvas.drawOval(Rect.fromCenter(center: feet, width: 30 - hopY * 0.6, height: 13 - hopY * 0.25),
         Paint()..color = const Color(0xFF6E5A8A).withValues(alpha: 0.22));
-    ui.Image? img;
-    SpriteMeta? meta;
-    if (a.mode == CreatureMode.walk && a.hasMoveFrames && a.moveMeta != null) {
-      meta = a.moveMeta!;
-      final i = (a.animT * meta.fps).floor() % meta.frames;
-      img = textures.get(textureKey('${c.dir}/island/${a.moveKind}_${a.dir}_${i.toString().padLeft(2, '0')}.webp', 1));
-    } else if ((a.mode == CreatureMode.interact) && a.hasInteractFrames && a.moveMeta != null) {
-      meta = a.moveMeta!;
-      final i = (a.animT * meta.fps).floor() % meta.frames;
-      img = textures.get(textureKey('${c.dir}/island/interact_${i.toString().padLeft(2, '0')}.webp', 1));
-    }
-    if (img == null) {
-      meta = a.idleMeta;
-      if (meta != null) {
-        final clip = a.mode == CreatureMode.sit ? 'sleep' : 'idle';
-        final n = _clip(clip)?.frames ?? meta.frames;
-        final i = (a.animT * 10).floor() % n;
-        img = textures.get(textureKey('${c.dir}/anim_${clip}_${i.toString().padLeft(2, '0')}.webp', 1));
-      }
-    }
-    if (img == null || meta == null) {
+    final shown = frameOf(a);
+    if (shown == null) {
       // silhouette: a soft puff in the creature's colour
       final p = Paint()
         ..colorFilter = l.filter
@@ -1422,6 +1444,7 @@ class IslandGame extends FlameGame {
       canvas.drawCircle(feet - Offset(0, 18 + hopY), 16, p);
       return;
     }
+    final (img, meta) = shown;
     final scale = (kTileW / math.sqrt2) * kCreatureScale / meta.ppu;
     canvas.save();
     canvas.translate(feet.dx, feet.dy - hopY);
