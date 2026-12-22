@@ -787,9 +787,9 @@
   "res": 1024,
   "spp": 256,
   "frames": 16,
-  "build_s": 1.5,
-  "frame_s": 226.1,
-  "total_s": 3619.6
+  "build_s": 1.6,
+  "frame_s": 413.4,
+  "total_s": 1655.3
  },
  "kite_stand": {
   "res": 512,
