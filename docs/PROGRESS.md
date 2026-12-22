@@ -9,6 +9,12 @@
 - `flutter analyze` 0 errors，`flutter test` 305 項全過，網頁版建置成功。
 - **Android 實機、iPhone Safari 都沒有測過**。網頁 FPS 是軟體繪圖的數字，不能代表手機。
 
+### 第一優先 2：角色動畫與 BGM
+- BGM 三首完成：`art/audio/compose_bgm.py` 程式合成的原創曲（清晨 80 秒、黃昏 90 秒、星空 111 秒，-18 LUFS，接點檢查通過），來源記在 `art/audio/bgm_credits.json`，manifest 已標為可用。
+- 音檔依規則不進 git：打包 APK 前執行 `python art/audio/compose_bgm.py`。**網頁版部署流程沒有音檔，聽不到。** 品質是簡單的合成配樂，請先試聽再決定要不要用。
+- 空島開著時跨過時段，30 秒內會換音樂。
+- 角色算圖：`art/pipeline/friends_run.sh pass1`（已改為可在任何機器跑），在雲端容器一次一隻進行中。
+
 ## 晨間簡報（2026-12-22 夜間）
 
 分支 `feat/v1.4-management`，已推送。**沒有合併到 `claude/kind-cerf-uk2dg9`，沒有打包 APK，沒有部署網頁版，沒有動簽章金鑰或算圖。**

@@ -220,6 +220,9 @@ class _IslandScreenState extends State<IslandScreen> {
   Future<void> _arrive({bool greet = false}) async {
     final l = _life;
     if (l == null || !mounted) return;
+    // the clock may have crossed into dusk or morning while the island was open
+    final game = _game;
+    if (game != null && (ModalRoute.of(context)?.isCurrent ?? true)) unawaited(Services.audio?.scene(game.phase.name));
     try {
       final r = await l.arrive();
       if (!mounted) return;
