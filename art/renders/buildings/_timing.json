@@ -470,5 +470,101 @@
   "build_s": 0.2,
   "frame_s": 18.5,
   "total_s": 222.5
+ },
+ "mini_lighthouse": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.6,
+  "frame_s": 52.8,
+  "total_s": 845.9
+ },
+ "aurora_orb": {
+  "res": 512,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.3,
+  "frame_s": 15.8,
+  "total_s": 252.4
+ },
+ "stepping_stones": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 7.9,
+  "total_s": 95.5
+ },
+ "cobble_path": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 8.5,
+  "total_s": 102.1
+ },
+ "cloud_bridge": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 32.1,
+  "total_s": 385.8
+ },
+ "petal_path": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 7.8,
+  "total_s": 94.0
+ },
+ "wooden_boardwalk": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.2,
+  "frame_s": 8.5,
+  "total_s": 102.7
+ },
+ "star_tile": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.1,
+  "frame_s": 12.2,
+  "total_s": 146.3
+ },
+ "moss_steps": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.2,
+  "frame_s": 8.1,
+  "total_s": 97.8
+ },
+ "crystal_path": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.1,
+  "frame_s": 12.6,
+  "total_s": 151.8
+ },
+ "cloud_signpost": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.2,
+  "frame_s": 8.9,
+  "total_s": 106.5
+ },
+ "garden_gate": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 10.5,
+  "total_s": 125.8
  }
 }

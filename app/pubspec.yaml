@@ -89,6 +89,7 @@ flutter:
     - assets/creatures/misty/
     - assets/creatures/misty/island/
     - assets/world/buildings/academy_gate/
+    - assets/world/buildings/aurora_orb/
     - assets/world/buildings/aurora_tower/
     - assets/world/buildings/bell_tower/
     - assets/world/buildings/berry_bush/
@@ -97,12 +98,17 @@ flutter:
     - assets/world/buildings/candle_cluster/
     - assets/world/buildings/classroom_hall/
     - assets/world/buildings/cloud_bench/
+    - assets/world/buildings/cloud_bridge/
+    - assets/world/buildings/cloud_signpost/
     - assets/world/buildings/cloud_tent/
+    - assets/world/buildings/cobble_path/
     - assets/world/buildings/comet_vane/
     - assets/world/buildings/constellation_globe/
     - assets/world/buildings/cream_cloud_house/
     - assets/world/buildings/crystal_lamp/
     - assets/world/buildings/crystal_lectern/
+    - assets/world/buildings/crystal_path/
+    - assets/world/buildings/garden_gate/
     - assets/world/buildings/glowmote_jar/
     - assets/world/buildings/hammock_tree/
     - assets/world/buildings/hanging_planter/
@@ -110,6 +116,7 @@ flutter:
     - assets/world/buildings/herb_planter/
     - assets/world/buildings/hot_spring/
     - assets/world/buildings/library_rotunda/
+    - assets/world/buildings/lily_pond/
     - assets/world/buildings/magic_greenhouse/
     - assets/world/buildings/meteor_catcher/
     - assets/world/buildings/mini_lighthouse/
@@ -117,11 +124,13 @@ flutter:
     - assets/world/buildings/moon_dial/
     - assets/world/buildings/moon_lamp/
     - assets/world/buildings/moonbeam_loft/
+    - assets/world/buildings/moss_steps/
     - assets/world/buildings/mushroom_lamp/
     - assets/world/buildings/music_pavilion/
     - assets/world/buildings/nap_pod/
     - assets/world/buildings/orrery/
     - assets/world/buildings/paper_lantern_post/
+    - assets/world/buildings/petal_path/
     - assets/world/buildings/picnic_blanket/
     - assets/world/buildings/planetarium_dome/
     - assets/world/buildings/potion_lab/
@@ -134,8 +143,10 @@ flutter:
     - assets/world/buildings/star_lantern/
     - assets/world/buildings/star_observatory/
     - assets/world/buildings/star_post_office/
+    - assets/world/buildings/star_tile/
     - assets/world/buildings/starlight_dorm/
     - assets/world/buildings/starry_fountain/
+    - assets/world/buildings/stepping_stones/
     - assets/world/buildings/strawberry_cloud_cottage/
     - assets/world/buildings/string_light_arch/
     - assets/world/buildings/sunflower_patch/
@@ -148,6 +159,7 @@ flutter:
     - assets/world/buildings/tulip_bed/
     - assets/world/buildings/twin_cloud_villa/
     - assets/world/buildings/vegetable_garden/
+    - assets/world/buildings/wooden_boardwalk/
     # LUMI-ASSETS-END
 
   # To add assets to your application, add an assets section, like this:
