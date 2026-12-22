@@ -49,6 +49,15 @@ class Lore {
     return const [];
   }
 
+  /// Everything a friend can say.
+  Iterable<String> linesOfAll(String id) sync* {
+    for (final g in ((_friends[id] as Map?)?['lines'] as Map? ?? const {}).values) {
+      for (final l in g is Map ? g.values : [g]) {
+        if (l is List) yield* l.cast<String>();
+      }
+    }
+  }
+
   /// Ids of the three buildings a friend has its own lines for.
   List<String> favouritesOf(String id) => [
     ...(((((_friends[id] as Map?)?['lines'] as Map?)?['building'] as Map?) ?? const {}).keys.cast<String>()),

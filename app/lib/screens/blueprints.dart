@@ -7,7 +7,7 @@ import '../core/cues.dart';
 import '../core/economy/live.dart';
 import '../core/island.dart';
 import '../data.dart';
-import '../widgets/minimap.dart' show Minimap;
+import '../widgets/minimap.dart' show Minimap, paintGroundMap;
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
@@ -30,16 +30,18 @@ class BlueprintPicture extends StatelessWidget {
   final List<BlueprintItem> items;
   final BuildingCatalog catalog;
   final Set<String> unlocked;
-  const BlueprintPicture({super.key, required this.items, required this.catalog, required this.unlocked});
+  final IslandGround? ground;
+  const BlueprintPicture({super.key, required this.items, required this.catalog, required this.unlocked, this.ground});
   @override
-  Widget build(BuildContext context) => CustomPaint(size: const Size(124, 70), painter: _PlanPainter(items, catalog, unlocked));
+  Widget build(BuildContext context) => CustomPaint(size: const Size(124, 70), painter: _PlanPainter(items, catalog, unlocked, ground));
 }
 
 class _PlanPainter extends CustomPainter {
   final List<BlueprintItem> items;
   final BuildingCatalog catalog;
   final Set<String> unlocked;
-  const _PlanPainter(this.items, this.catalog, this.unlocked);
+  final IslandGround? ground;
+  const _PlanPainter(this.items, this.catalog, this.unlocked, this.ground);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -53,6 +55,7 @@ class _PlanPainter extends CustomPainter {
             Paint()..color = unlocked.contains(zoneId(zx, zy)) ? const Color(0xFFD5EBCD) : const Color(0xFFE9E4F3));
       }
     }
+    if (ground != null) paintGroundMap(canvas, ground!, size);
     for (final i in items) {
       final d = catalog[i.defId];
       if (d == null) continue;
@@ -61,7 +64,7 @@ class _PlanPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PlanPainter old) => old.items != items || old.unlocked != unlocked;
+  bool shouldRepaint(covariant _PlanPainter old) => old.items != items || old.unlocked != unlocked || old.ground != ground;
 }
 
 /// 空島藍圖: three layouts of the whole island. Pops with true when the island
@@ -222,7 +225,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
         tint: const [Lumi.pink, Lumi.lavender, Lumi.mint][slot - 1],
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            BlueprintPicture(items: b?.items ?? const [], catalog: catalog, unlocked: widget.unlocked),
+            BlueprintPicture(items: b?.items ?? const [], ground: b?.ground, catalog: catalog, unlocked: widget.unlocked),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

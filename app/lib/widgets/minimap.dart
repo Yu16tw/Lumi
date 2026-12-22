@@ -113,6 +113,24 @@ class _MinimapState extends State<Minimap> {
   }
 }
 
+const _groundColors = <Terrain, Color>{
+  Terrain.cloud: Color(0xFFF6FAFF), Terrain.water: Color(0xFF8FD3EE), Terrain.flowers: Color(0xFFF2BFD2), //
+  Terrain.snow: Color(0xFFE3EEFB), Terrain.plaza: Color(0xFFF3D69B), Terrain.moss: Color(0xFF7FAF72),
+};
+
+/// Grounds, terraces and paths as small tiles; [all] = every cell of a map.
+void paintGroundMap(Canvas canvas, IslandGround ground, Size size) {
+  final step = size.width / (2 * kGrid), half = step * size.height / size.width;
+  final by = <Color, Path>{};
+  ground.cells.forEach((k, c) {
+    final col = c.path != null ? const Color(0xFFFFF4DE) : _groundColors[c.terrain] ?? (c.elevation == 1 ? const Color(0xFFA5D491) : null);
+    if (col == null) return;
+    final at = Minimap.toMap(k % kGrid + 0.5, k ~/ kGrid + 0.5, size);
+    (by[col] ??= Path()).addPolygon([at - Offset(step, 0), at - Offset(0, half), at + Offset(step, 0), at + Offset(0, half)], true);
+  });
+  by.forEach((col, path) => canvas.drawPath(path, Paint()..color = col));
+}
+
 class MinimapPainter extends CustomPainter {
   final IslandGame game;
   final ValueNotifier<int> beat;
@@ -154,6 +172,7 @@ class MinimapPainter extends CustomPainter {
           ..drawPath(t, edge);
       }
     }
+    paintGroundMap(canvas, game.grid.ground, size);
     const n = kGrid ~/ _block;
     density(game.grid).forEach((k, v) {
       canvas.drawPath(_tile(k % n * _block.toDouble(), k ~/ n * _block.toDouble(), _block.toDouble(), size),

@@ -236,6 +236,17 @@ const _pathLines = ['沿著路走，總會遇到誰', '一格一格走，不踩�
 const _highLines = ['站得高一點，看得遠一點', '從這裡可以看到整座島'];
 const _napLines = ['呼……', 'zzz……', '五分鐘就好……'];
 
+/// Every line above. The web version fetches the letters it needs piece by piece;
+/// asking for all of them early avoids empty boxes in the first bubbles.
+Iterable<String> get everyLine => [
+      ..._timeLines.values.expand((l) => l),
+      ..._seriesLines.values.expand((l) => l),
+      ..._groundLines.values.expand((l) => l),
+      ..._pathLines,
+      ..._highLines,
+      ..._napLines,
+    ];
+
 /// Everything a friend could say right now, its own words first.
 List<String> linesFor({
   required String id,

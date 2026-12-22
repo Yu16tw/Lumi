@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/services.dart';
 
 /// Decoded-image LRU for the island.
@@ -179,6 +180,28 @@ class _Entry<T> {
 /// zoomed-out island uses a quarter of the memory per frame.
 String textureKey(String asset, int downscale) => '$asset@$downscale';
 
+Future<ui.Image> _whole(Uint8List bytes) async {
+  final codec = await ui.instantiateImageCodec(bytes);
+  final frame = await codec.getNextFrame();
+  codec.dispose();
+  return frame.image;
+}
+
+/// [image] at 1 / [down] of its size, smoothly; the large one is released.
+/// For the web: that engine does not know the size of a picture before it is
+/// decoded (asking throws), and shrinks without smoothing.
+ui.Image shrunk(ui.Image image, int down) {
+  if (down <= 1) return image;
+  final w = (image.width / down).round(), h = (image.height / down).round();
+  final r = ui.PictureRecorder();
+  ui.Canvas(r).drawImageRect(image, ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), ui.Paint()..filterQuality = ui.FilterQuality.medium);
+  final p = r.endRecording(), small = p.toImageSync(w, h);
+  p.dispose();
+  image.dispose();
+  return small;
+}
+
 /// Asset loader for [TextureCache]: decodes with a target size when asked for
 /// a reduced copy. Returns null for a missing asset instead of throwing.
 Future<ui.Image?> loadAssetImage(String key, {AssetBundle? bundle}) async {
@@ -187,7 +210,9 @@ Future<ui.Image?> loadAssetImage(String key, {AssetBundle? bundle}) async {
   final down = at < 0 ? 1 : int.tryParse(key.substring(at + 1)) ?? 1;
   try {
     final data = await (bundle ?? rootBundle).load(asset);
-    final buf = await ui.ImmutableBuffer.fromUint8List(data.buffer.asUint8List());
+    final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    if (kIsWeb) return shrunk(await _whole(bytes), down);
+    final buf = await ui.ImmutableBuffer.fromUint8List(bytes);
     final desc = await ui.ImageDescriptor.encoded(buf);
     final codec = await desc.instantiateCodec(
         targetWidth: down > 1 ? (desc.width / down).round() : null,
@@ -197,7 +222,8 @@ Future<ui.Image?> loadAssetImage(String key, {AssetBundle? bundle}) async {
     desc.dispose();
     buf.dispose();
     return frame.image;
-  } catch (_) {
+  } catch (e) {
+    debugPrint('picture $key: $e');
     return null;
   }
 }

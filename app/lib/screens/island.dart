@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -19,6 +20,7 @@ import '../core/store.dart';
 import '../core/themes.dart';
 import '../data.dart';
 import '../island/island_game.dart';
+import '../island/roaming.dart' show everyLine;
 import '../widgets/minimap.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
@@ -168,12 +170,23 @@ class _IslandScreenState extends State<IslandScreen> {
       _tick = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_arrive()));
       try {
         _lore = await Lore.load();
+        if (kIsWeb) _fetchLetters();
       } catch (e) {
         debugPrint('lore: $e');
       }
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
+  }
+
+  /// Lays out every sign the friends may use, once, so that the letters are there in time.
+  void _fetchLetters() {
+    final signs = {
+      for (final l in [...everyLine, ..._contextLines(), for (final c in creatures) ...?_lore?.linesOfAll(c.id)]) ...l.runes,
+    };
+    TextPainter(text: TextSpan(text: String.fromCharCodes(signs), style: const TextStyle(fontSize: 12)), textDirection: TextDirection.ltr)
+      ..layout(maxWidth: 1000)
+      ..dispose();
   }
 
   void _onGameChange() {

@@ -13,6 +13,7 @@ import 'package:lumi/core/db.dart';
 import 'package:lumi/core/island.dart';
 import 'package:lumi/core/starter.dart';
 import 'package:lumi/core/texture_cache.dart';
+import 'package:lumi/core/themes.dart';
 import 'package:lumi/island/island_game.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -128,6 +129,46 @@ void main() {
       await settle(g, 40);
       await keep(g, name);
     }
+  }, timeout: const Timeout(Duration(seconds: 90)));
+
+  test('every series has its own quiet weather', () async {
+    final s = await repo.load();
+    final all = {for (var x = 0; x < kZonesPerSide; x++) for (var y = 0; y < kZonesPerSide; y++) zoneId(x, y)};
+    final grid = IslandGrid(catalog: catalog, unlocked: all, placements: const []);
+    final placed = <Placement>[];
+    for (final (i, t) in ThemeSeries.values.indexed) {
+      final x0 = 6 + (i % 4) * 9, y0 = 8 + (i ~/ 4) * 9;
+      final mine = catalog.defs.where((d) => ThemeSeries.of(d.series) == t).toList()..sort((a, b) => a.w * a.h - b.w * b.h);
+      for (final d in mine.take(4)) {
+        for (final (dx, dy) in const [(0, 0), (3, 0), (0, 3), (3, 3), (2, 2)]) {
+          if (grid.check(d, x0 + dx, y0 + dy) != PlaceProblem.none) continue;
+          final p = Placement(id: placed.length + 1, defId: d.id, x: x0 + dx, y: y0 + dy);
+          grid.add(p);
+          placed.add(p);
+          break;
+        }
+      }
+    }
+    expect({for (final d in districtsOf(placed, catalog)) d.series}, ThemeSeries.values.toSet());
+    final g = gameOf(IslandSnapshot(all, s.companion, 24, 24, 1, s.inventory, placed, s.creatures, 0))..forcedPhase = DayPhase.day;
+    for (final (i, c) in const [(21.0, 13.0), (18.0, 24.0)].indexed) {
+      g
+        ..cam = gridToWorld(c.$1, c.$2)
+        ..zoom = 0.62;
+      await settle(g, 50);
+      await keep(g, 'series_$i');
+    }
+    // saver mode: fewer; reduced motion: none
+    Future<int> marks() async {
+      final a = await shoot(g), px = (await a.toByteData())!.buffer.asUint8List();
+      a.dispose();
+      return Object.hashAll(px);
+    }
+
+    g.calm = true;
+    final still = await marks();
+    g.time += 0; // nothing moves without time
+    expect(await marks(), still);
   }, timeout: const Timeout(Duration(seconds: 90)));
 
   for (final n in [2, 5]) {

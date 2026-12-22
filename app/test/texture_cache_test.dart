@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 // The island's decoded-frame cache: LRU within a 256 MB budget (384 MB hard
 // cap), 5 s idle disposal, missing frames remembered (silhouette fallback),
 // nothing preloaded.
@@ -51,6 +53,7 @@ class Harness {
 }
 
 void main() {
+  _shrunkTests();
   test('defaults: 256 MB budget, 384 MB hard cap, 5 s idle', () {
     final c = TextureCache<Img>(load: (_) async => null, sizeOf: (i) => i.bytes, release: (_) {});
     expect(c.budgetBytes, 256 * 1024 * 1024);
@@ -152,5 +155,27 @@ void main() {
     expect(h.made.every((i) => i.released), isTrue);
     expect(h.cache.get('again'), isNull);
     expect(h.loads, isNot(contains('again')));
+  });
+}
+
+void _shrunkTests() {
+  test('the web way to a smaller picture: right size, right colours, the large one is freed', () async {
+    final r = ui.PictureRecorder(), c = ui.Canvas(r);
+    c.drawRect(const ui.Rect.fromLTWH(0, 0, 40, 80), ui.Paint()..color = const ui.Color(0xFFFF0000));
+    c.drawRect(const ui.Rect.fromLTWH(40, 0, 40, 80), ui.Paint()..color = const ui.Color(0xFF0000FF));
+    final big = await r.endRecording().toImage(80, 80);
+    for (final down in [2, 4]) {
+      final small = shrunk(big.clone(), down);
+      expect((small.width, small.height), (80 ~/ down, 80 ~/ down));
+      final px = (await small.toByteData())!.buffer.asUint8List(), w = small.width;
+      expect(px.sublist(4 * (w * 3 + 2), 4 * (w * 3 + 2) + 4), [255, 0, 0, 255]);
+      expect(px.sublist(4 * (w * 3 + w - 3), 4 * (w * 3 + w - 3) + 4), [0, 0, 255, 255]);
+      small.dispose();
+    }
+    final same = big.clone();
+    expect(identical(shrunk(same, 1), same), isTrue);
+    final given = big.clone();
+    shrunk(given, 2);
+    expect(given.debugDisposed, isTrue);
   });
 }
