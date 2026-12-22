@@ -1,6 +1,10 @@
 // LUMI day / night lighting for one building sprite. The base frame is
 // tinted for dawn, day, dusk or the starry night; only the emissive mask
 // (windows, lamps, crystals, water stars) glows, so lights pop at night.
+//
+// Light outside the building is written with the alpha of the building, i.e. it
+// is ADDED to whatever is behind. Adding does not depend on the order, so the
+// glow of neighbours can overlap in any way without one covering the other.
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
@@ -18,11 +22,8 @@ void main() {
   vec2 uv = FlutterFragCoord().xy / uSize;
   vec4 b = texture(uBase, uv);           // premultiplied
   vec4 e = texture(uEmit, uv);           // premultiplied glow colour
-  vec3 rgb = b.rgb;
-  float l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-  rgb = mix(vec3(l), rgb, uTint.a) * uTint.rgb;
-  float g = uGlow * (1.0 + uPulse * sin(uTime * 2.2));
-  vec3 glow = e.rgb * g;
-  float a = max(b.a, clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 1.0) * 0.85);
-  fragColor = vec4(rgb + glow, a);
+  float l = dot(b.rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec3 rgb = mix(vec3(l), b.rgb, uTint.a) * uTint.rgb;
+  float g = uGlow * (1.0 + uPulse * sin(uTime));
+  fragColor = vec4(min(rgb + e.rgb * g, vec3(1.0)), b.a);
 }

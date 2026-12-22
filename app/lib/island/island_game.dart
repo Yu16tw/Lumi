@@ -15,6 +15,7 @@ import '../core/island.dart';
 import '../core/texture_cache.dart';
 import '../data.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
+import 'loops.dart';
 
 /// 雲海空島 game. Nothing here is a Flutter widget: the 2,304 cells, the
 /// buildings and the creatures are painted straight onto one canvas, culled
@@ -71,6 +72,7 @@ class Lighting {
     DayPhase.dusk: Lighting(Color(0xFFF3BFA8), Color(0xFFD9C9F2), 1.04, 0.86, 0.82, 0.92, 0.85, 0.35),
     DayPhase.night: Lighting(Color(0xFF1E1D3D), Color(0xFF4A3F78), 0.44, 0.47, 0.72, 0.78, 1.6, 1.0),
   };
+
   /// Friends stay easier to see in the dark than the scenery: brown and navy fur
   /// would turn into a muddy grey under the full night tint.
   Lighting get forFriends {
@@ -206,6 +208,14 @@ class IslandGame extends FlameGame {
 
   late IslandGrid grid;
   Shaders shaders = Shaders();
+  final ShaderPool _shaders = ShaderPool();
+  @visibleForTesting
+  int get shaderCount => _shaders.length;
+  late final LoopPlanner loops = LoopPlanner(textures.budgetBytes);
+  final Map<String, LoopShown> _shownLoops = {};
+
+  /// Physical pixels per logical pixel: decides how large pictures must be.
+  double pixelRatio = 3;
   double time = 0;
   double zoom = 1;
   Offset cam = Offset.zero; // world point at the screen centre
@@ -473,7 +483,10 @@ class IslandGame extends FlameGame {
     }
     _pops.removeWhere((p) => p.age > _Pop.life);
     textures.sweep();
+    _shaders.sweep();
+    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: actors.length << 20);
   }
+
 
   void _updateActor(CreatureActor a, double dt) {
     a.animT += dt;
@@ -1200,11 +1213,11 @@ class IslandGame extends FlameGame {
     }
   }
 
-  void _drawCloudSea(Canvas canvas, Rect screenRect, Path? clip, double opacity, {double dissolve = 0}) {
+  void _drawCloudSea(Canvas canvas, Rect screenRect, Path? clip, double opacity, {double dissolve = 0, Object? key}) {
     final prog = shaders.cloud;
     final paint = Paint();
     if (prog != null) {
-      final sh = prog.fragmentShader();
+      final sh = _shaders.of(key ?? 'sky', prog);
       final origin = clip == null ? cam - Offset(size.x / 2, size.y / 2) / zoom : Offset.zero;
       sh
         ..setFloat(0, screenRect.width)
@@ -1239,7 +1252,7 @@ class IslandGame extends FlameGame {
       if (grid.unlocked.contains(id) && dis == null) continue;
       final z = zoneXY(id);
       final path = _zonePath(z.zx, z.zy, grow: 0.6);
-      _drawCloudSea(canvas, path.getBounds(), path, 1, dissolve: dis ?? 0);
+      _drawCloudSea(canvas, path.getBounds(), path, 1, dissolve: dis ?? 0, key: id);
       if (dis != null || photoMode) continue;
       final c = gridToWorld(z.zx * kZoneCells + 6.0, z.zy * kZoneCells + 6.0);
       final can = canUnlockZone(id, grid.unlocked);
@@ -1276,13 +1289,14 @@ class IslandGame extends FlameGame {
       if (a.x < v.x0 - 1 || a.x > v.x1 + 1 || a.y < v.y0 - 1 || a.y > v.y1 + 1) continue;
       items.add((a.x.floor() + a.y.floor() + 0.5, 1, a));
     }
-    items.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
-    final visibleBuildings = items.where((e) => e.$3 is Placement).length;
+    // equal depth must not depend on the sorting method: neighbours would swap places
+    int tie(Object o) => o is Placement ? o.id : actors.indexOf(o as CreatureActor);
+    items.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : (a.$2 != b.$2 ? a.$2.compareTo(b.$2) : tie(a.$3).compareTo(tie(b.$3))));
     for (final it in items) {
       final o = it.$3;
       if (o is Placement) {
         if (o.level >= 4) _drawLevelRing(canvas, o);
-        _drawBuilding(canvas, o, l, animate: visibleBuildings <= 40 || _nearCentre(o));
+        _drawBuilding(canvas, o, l);
         if (o.level > 1 && !lowDetail) _drawLevelSparkle(canvas, o);
       } else if (o is CreatureActor) {
         _drawCreature(canvas, o, l);
@@ -1290,16 +1304,51 @@ class IslandGame extends FlameGame {
     }
   }
 
-  bool _nearCentre(Placement p) {
-    final d = catalog[p.defId]!;
-    final c = gridToWorld(p.x + d.w / 2, p.y + d.h / 2);
-    return (c - cam).distance * zoom < size.x * 0.6;
+  /// Decode size for the current zoom: half-size frames when zoomed out.
+  int get _down => lowDetail || saver || zoom * pixelRatio < 1.35 ? 2 : 1;
+
+  /// Picture and light of a kind of building for this moment. Both are switched
+  /// together and only when both are ready; until then the pair shown last stays.
+  @visibleForTesting
+  ({ui.Image image, ui.Image? light, double glow})? loopFrame(BuildingDef d, SpriteMeta meta, bool lit) {
+    loops.see(LoopNeed(d.id, meta.res, meta.frames, lit: lit), time);
+    final plan = loops.planOf(d.id), n = meta.frames, s = _shownLoops[d.id] ??= LoopShown();
+    // first of all one complete pair for every building, then the rest of the loops
+    final first = s.base == null || (lit && s.light == null);
+    final still = calm || first || plan.step >= n;
+    final i = still ? 0 : ((time * meta.fps).floor() % n) ~/ plan.step * plan.step;
+    String base(int k) => textureKey(d.framePath(k), plan.down);
+    String light(int k) => textureKey(d.emitPath(k), plan.lightDown);
+    final b = textures.get(base(i)), e = lit ? textures.get(light(i)) : null;
+    if (!still) {
+      // two frames ahead, so playback never waits for a decode
+      for (var k = 1; k <= 2; k++) {
+        final next = (i + k * plan.step) % n ~/ plan.step * plan.step;
+        textures.request(base(next));
+        if (lit) textures.request(light(next));
+      }
+    }
+    if (b != null && (!lit || e != null)) {
+      s.base = base(i);
+      s.light = lit ? light(i) : null;
+    }
+    ui.Image? take(String? key) => key == null ? null : textures.get(key, request: false);
+    var image = take(s.base);
+    final lamp = lit ? take(s.light) : null;
+    // nothing complete yet: the picture alone, the light fades in when it is there
+    if (image == null) {
+      image = b ?? textures.get(base(0));
+      s.base = s.light = null;
+    }
+    if (s.at != time) {
+      final dt = s.at < 0 ? 0.0 : math.min(0.1, time - s.at);
+      s.glow = lamp == null ? 0 : math.min(1, s.glow + dt / 0.6);
+      s.at = time;
+    }
+    return image == null ? null : (image: image, light: lamp, glow: s.glow);
   }
 
-  /// Decode size for the current zoom: half-size frames when zoomed out.
-  int get _down => lowDetail || saver ? 2 : 1;
-
-  void _drawBuilding(Canvas canvas, Placement p, Lighting l, {bool animate = true, double alpha = 1, bool ghost = false}) {
+  void _drawBuilding(Canvas canvas, Placement p, Lighting l, {double alpha = 1, bool ghost = false}) {
     final d = catalog[p.defId]!;
     final centre = gridToWorld(p.x + d.w / 2, p.y + d.h / 2);
     final shadow = Paint()..color = const Color(0xFF6E5A8A).withValues(alpha: 0.16 * alpha);
@@ -1308,84 +1357,69 @@ class IslandGame extends FlameGame {
     final meta = metaFor(d);
     final pop = _placePop[p.id];
     final popScale = pop == null ? 1.0 : 1 + 0.12 * math.sin(pop * math.pi);
-    if (meta == null) {
+    final frame = meta == null ? null : loopFrame(d, meta, d.hasEmissive && l.glow > 0);
+    if (meta == null || frame == null) {
       _silhouette(canvas, d, centre, l, alpha);
       return;
     }
-    // 12 fps, or 6 fps (every other frame) when zoomed out
-    final fps = _slow ? meta.fps / 2 : meta.fps.toDouble();
-    animate = animate && !calm;
-    var idx = animate ? (time * fps).floor() % meta.frames : 0;
-    if (_slow) idx -= idx % 2;
-    final key = textureKey(d.framePath(idx), _down);
-    var img = textures.get(key);
-    // frame 0 stays warm while the building is on screen: it stands in whenever a frame is late
-    if (idx != 0) textures.get(textureKey(d.framePath(0), _down), request: false);
-    // prefetch the next frame so playback never waits on a decode
-    if (animate) textures.request(textureKey(d.framePath((idx + (_slow ? 2 : 1)) % meta.frames), _down));
-    img ??= _fallbackFrame(d, meta);
-    if (img == null) {
-      _silhouette(canvas, d, centre, l, alpha);
-      return;
-    }
-    final scale = (kTileW / meta.tileW) * _down * popScale;
+    // measured in pixels of the full picture, whatever size was decoded
+    final scale = (kTileW / meta.tileW) * popScale;
     canvas.save();
     canvas.translate(centre.dx, centre.dy);
     canvas.scale(p.flipped ? -scale : scale, scale);
-    canvas.translate(-meta.anchorX / _down, -meta.anchorY / _down);
-    final w = img.width.toDouble(), h = img.height.toDouble();
-    ui.Image? emit;
-    if (d.hasEmissive && l.glow > 0) {
-      emit = textures.get(textureKey(d.emitPath(idx), _down));
-    }
+    canvas.translate(-meta.anchorX, -meta.anchorY);
+    final side = meta.res.toDouble(), img = frame.image, lamp = frame.light;
+    final whole = Rect.fromLTWH(0, 0, side, side);
+    Rect all(ui.Image i) => Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble());
     final prog = shaders.dayNight;
-    if (prog != null && emit != null && alpha >= 1) {
-      final sh = prog.fragmentShader()
-        ..setFloat(0, w)
-        ..setFloat(1, h)
+    if (prog != null && lamp != null && alpha >= 1) {
+      final sh = _shaders.of(('light', p.id), prog)
+        ..setFloat(0, side)
+        ..setFloat(1, side)
         ..setFloat(2, l.r)
         ..setFloat(3, l.g)
         ..setFloat(4, l.b)
         ..setFloat(5, l.sat)
-        ..setFloat(6, l.glow)
-        ..setFloat(7, time)
-        ..setFloat(8, 0.06)
-        ..setImageSampler(0, img)
-        ..setImageSampler(1, emit);
-      canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..shader = sh);
+        ..setFloat(6, l.glow * frame.glow)
+        ..setFloat(7, calm ? 0 : (time * 1.7 + p.id * 0.9) % (2 * math.pi))
+        ..setFloat(8, 0.03)
+        ..setImageSampler(0, img, filterQuality: _smooth)
+        ..setImageSampler(1, lamp, filterQuality: FilterQuality.low);
+      canvas.drawRect(whole, Paint()..shader = sh);
     } else {
       final paint = Paint()
         ..colorFilter = l.filter
-        ..filterQuality = FilterQuality.medium
+        ..filterQuality = _smooth
         ..color = Color.fromRGBO(0, 0, 0, alpha);
-      canvas.drawImage(img, Offset.zero, paint);
-      if (emit != null) {
+      canvas.drawImageRect(img, all(img), whole, paint);
+      if (lamp != null) {
         // fallback glow: additive emissive layer, still only where the mask is
-        canvas.drawImage(
-            emit,
-            Offset.zero,
+        canvas.drawImageRect(
+            lamp,
+            all(lamp),
+            whole,
             Paint()
               ..blendMode = BlendMode.plus
-              ..color = Color.fromRGBO(0, 0, 0, math.min(1, l.glow * 0.7)));
+              ..filterQuality = FilterQuality.low
+              ..color = Color.fromRGBO(0, 0, 0, math.min(1, l.glow * 0.7) * frame.glow * alpha));
       }
     }
     if (d.category == 'water' && shaders.water != null && !lowDetail && !saver && alpha >= 1) {
-      final sh = shaders.water!.fragmentShader()
-        ..setFloat(0, w)
-        ..setFloat(1, h)
+      final sh = _shaders.of(('water', p.id), shaders.water!)
+        ..setFloat(0, side)
+        ..setFloat(1, side)
         ..setFloat(2, _t)
         ..setFloat(3, 0.55)
-        ..setImageSampler(0, img);
-      canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()
+        ..setImageSampler(0, img, filterQuality: _smooth);
+      canvas.drawRect(whole, Paint()
         ..shader = sh
         ..blendMode = BlendMode.plus);
     }
     canvas.restore();
   }
 
-  /// While a frame decodes, keep showing frame 0 if we have it.
-  ui.Image? _fallbackFrame(BuildingDef d, SpriteMeta meta) =>
-      textures.get(textureKey(d.framePath(0), _down)) ?? textures.get(textureKey(d.framePath(0), 2), request: false);
+  /// Thin bright windows shimmer when a picture is shrunk without smoothing.
+  FilterQuality get _smooth => kIsWeb ? FilterQuality.low : FilterQuality.medium;
 
   /// Soft pastel silhouette for a building whose frames are missing or not
   /// decoded yet (or evicted by the texture budget): never a crash, never a hole.
@@ -1580,6 +1614,7 @@ class IslandGame extends FlameGame {
 
   @override
   void onRemove() {
+    _shaders.clear();
     textures.dispose();
     super.onRemove();
   }
