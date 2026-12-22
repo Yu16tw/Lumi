@@ -234,6 +234,7 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     # ---------------------------------------------------------------- hood, ears through the cloth
     hood, trim = _hood(rg, cloth, plush, gold)
     rg.add("head", hood, trim)
+    rg.relief("hoodin", "head", lift=0.0, bulge=0.0, depth=-0.10)              # inside of the hood, behind the face
     rg.relief("hood", "head", hood, trim, lift=0.02, bulge=0.05, skins=[o for o in K.flat([hood]) if o.type == "MESH" and len(o.data.polygons) > 300], step=3.0)
     esk = U.velvet("DorEarSkin", "#E9B8A0", attr="skin_col", grain=0.25, sss=0.6, sss_radius=(1.0, 0.40, 0.25))
     for s in (-1, 1):
