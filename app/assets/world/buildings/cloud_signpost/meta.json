@@ -1,0 +1,21 @@
+{
+ "anchor_px": [
+  256.0,
+  368.64
+ ],
+ "tile_w_px": 440.32,
+ "tile_h_px": 220.16,
+ "px_per_unit": 311.353,
+ "id": "cloud_signpost",
+ "frames": 12,
+ "fps": 12,
+ "resolution_px": 512,
+ "footprint": [
+  1,
+  1
+ ],
+ "has_emissive": false,
+ "emissive_color": null,
+ "samples": 192,
+ "loop": true
+}
