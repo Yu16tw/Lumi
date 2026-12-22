@@ -63,6 +63,10 @@
 
 - 名字（id）：露米婭 `lumia`、帕菲 `puffy`、菲歐娜 `fiona`、諾亞星 `noah`、米露露 `milulu`、尤莉安 `yulian`、妮夢 `nimo`、薇拉 `vera`、桃莉絲 `doris`、奇奇洛 `chichiro`。`puffy`（新）與 `puff`（舊）是不同角色，不要用前綴比對檔名。
 - 玩法與駐點專長：`docs/GAME_DESIGN.md`；v1.4.0 的程式在獨立分支 `feat/v1.4-management`。
+- **v1.4.0 進度（`feat/v1.4-management`）**：後端與畫面都已完成並可操作（空島 HUD、建築抽屜、工坊、訂單板、漂浮信箱、朋友故事、音效提示），說明與畫面總覽在該分支的 `docs/V1_4_ECONOMY.md`。
+  - 朋友頭像先用 `app/assets/friends_preview/`（低解析預覽），正式 `assets/creatures/<id>/avatar.webp` 進來後自動改用，之後可刪掉預覽資料夾與 `pubspec.yaml` 那一行。
+  - 合併順序：先在 `claude/kind-cerf-uk2dg9` 完成十隻換角色（`art/pending/`），再把它 merge 進 `feat/v1.4-management`。
+  - v1.4 的畫面測試在 `app/test/management_screens.dart`（由 `ui_smoke_test.dart` 執行）與 `app/test/island_life_test.dart`。
 
 ### 對齊原圖的做法（`art/pipeline/fit_ref.py` + `lumi/refit.py`）
 
