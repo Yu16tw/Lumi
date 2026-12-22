@@ -175,6 +175,11 @@ class IslandGame extends FlameGame {
   double zoom = 1;
   Offset cam = Offset.zero; // world point at the screen centre
   DayPhase? forcedPhase;
+
+  /// Picture settings: saver mode halves the animation rate and texture size
+  /// everywhere, [farLowFps] only when zoomed out; particles are a density 0-1.
+  bool saver = false, farLowFps = true;
+  double particleDensity = 1;
   final List<CreatureActor> actors = [];
   final Map<String, SpriteMeta?> _buildingMeta = {};
   final Set<String> _metaLoading = {};
@@ -197,6 +202,7 @@ class IslandGame extends FlameGame {
   DayPhase get phase => forcedPhase ?? phaseForHour(DateTime.now().hour);
   Lighting get light => Lighting.table[phase]!;
   bool get lowDetail => zoom < kLowDetailZoom;
+  bool get _slow => saver || (lowDetail && farLowFps);
 
   @override
   Color backgroundColor() => const Color(0xFFCFE6F5);
@@ -712,6 +718,7 @@ class IslandGame extends FlameGame {
   // ------------------------------------------------------------ particles (Flame, 60 fps)
 
   void _burst(Offset world, Color color, int n, {bool heart = false, bool cloud = false}) {
+    n = (n * particleDensity * (saver ? 0.5 : 1)).round();
     for (var i = 0; i < n; i++) {
       final ang = _rng.nextDouble() * math.pi * 2;
       final sp = (cloud ? 50 : 30) + _rng.nextDouble() * (cloud ? 90 : 60);
@@ -923,7 +930,7 @@ class IslandGame extends FlameGame {
   }
 
   /// Decode size for the current zoom: half-size frames when zoomed out.
-  int get _down => lowDetail ? 2 : 1;
+  int get _down => lowDetail || saver ? 2 : 1;
 
   void _drawBuilding(Canvas canvas, Placement p, Lighting l, {bool animate = true, double alpha = 1, bool ghost = false}) {
     final d = catalog[p.defId]!;
@@ -939,13 +946,13 @@ class IslandGame extends FlameGame {
       return;
     }
     // 12 fps, or 6 fps (every other frame) when zoomed out
-    final fps = lowDetail ? meta.fps / 2 : meta.fps.toDouble();
+    final fps = _slow ? meta.fps / 2 : meta.fps.toDouble();
     var idx = animate ? (time * fps).floor() % meta.frames : 0;
-    if (lowDetail) idx -= idx % 2;
+    if (_slow) idx -= idx % 2;
     final key = textureKey(d.framePath(idx), _down);
     var img = textures.get(key);
     // prefetch the next frame so playback never waits on a decode
-    if (animate) textures.request(textureKey(d.framePath((idx + (lowDetail ? 2 : 1)) % meta.frames), _down));
+    if (animate) textures.request(textureKey(d.framePath((idx + (_slow ? 2 : 1)) % meta.frames), _down));
     img ??= _fallbackFrame(d, meta);
     if (img == null) {
       _silhouette(canvas, d, centre, l, alpha);
@@ -992,7 +999,7 @@ class IslandGame extends FlameGame {
               ..color = Color.fromRGBO(0, 0, 0, math.min(1, l.glow * 0.7)));
       }
     }
-    if (d.category == 'water' && shaders.water != null && !lowDetail && alpha >= 1) {
+    if (d.category == 'water' && shaders.water != null && !lowDetail && !saver && alpha >= 1) {
       final sh = shaders.water!.fragmentShader()
         ..setFloat(0, w)
         ..setFloat(1, h)

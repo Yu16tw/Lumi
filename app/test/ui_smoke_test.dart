@@ -81,6 +81,20 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
     await settle();
     expect(find.text('我的星光收藏'), findsOneWidget);
+    // 1.4.0 sections
+    final page = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.byKey(const Key('audio-sfx')), 300, scrollable: page);
+    expect(find.text('背景音樂'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('audio-mute')));
+    await settle();
+    expect(Services.store.prefs.audioMuted, isTrue);
+    await tester.scrollUntilVisible(find.byKey(const Key('island-notices')), 300, scrollable: page);
+    await tester.scrollUntilVisible(find.textContaining('悠閒　'), 300, scrollable: page);
+    await tester.tap(find.textContaining('悠閒　'));
+    await settle();
+    expect(Services.store.prefs.islandRhythm, 'relaxed');
+    await tester.scrollUntilVisible(find.byKey(const Key('particles')), 300, scrollable: page);
+    expect(find.text('省電平衡'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() async {

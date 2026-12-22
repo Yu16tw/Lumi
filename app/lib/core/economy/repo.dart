@@ -25,14 +25,14 @@ class Order {
   const Order(this.id, this.kind, this.customer, this.wants, this.starlight, this.xp, this.createdAt);
 
   factory Order.fromRow(Map<String, Object?> r) => Order(
-        r['id'] as int,
-        OrderKind.values.byName(r['kind'] as String),
-        r['customer'] as String,
-        (jsonDecode(r['wants_json'] as String) as Map).map((k, v) => MapEntry(k as String, (v as num).toInt())),
-        r['starlight'] as int,
-        r['xp'] as int,
-        r['created_at'] as int,
-      );
+    r['id'] as int,
+    OrderKind.values.byName(r['kind'] as String),
+    r['customer'] as String,
+    (jsonDecode(r['wants_json'] as String) as Map).map((k, v) => MapEntry(k as String, (v as num).toInt())),
+    r['starlight'] as int,
+    r['xp'] as int,
+    r['created_at'] as int,
+  );
 
   bool canDeliver(Map<String, int> goods) => wants.entries.every((e) => (goods[e.key] ?? 0) >= e.value);
 }
@@ -42,7 +42,8 @@ class Job {
   final String recipe;
   final int startedAt, readyAt;
   const Job(this.id, this.recipe, this.startedAt, this.readyAt);
-  factory Job.fromRow(Map<String, Object?> r) => Job(r['id'] as int, r['recipe_id'] as String, r['started_at'] as int, r['ready_at'] as int);
+  factory Job.fromRow(Map<String, Object?> r) =>
+      Job(r['id'] as int, r['recipe_id'] as String, r['started_at'] as int, r['ready_at'] as int);
   bool ready(int now) => now >= readyAt;
 }
 
@@ -51,8 +52,14 @@ class FoundItem {
   final Res res;
   final bool rare;
   const FoundItem(this.id, this.res, this.amount, this.x, this.y, this.rare);
-  factory FoundItem.fromRow(Map<String, Object?> r) => FoundItem(r['id'] as int, Res.values.byName(r['res'] as String), r['amount'] as int,
-      r['grid_x'] as int, r['grid_y'] as int, r['rare'] == 1);
+  factory FoundItem.fromRow(Map<String, Object?> r) => FoundItem(
+    r['id'] as int,
+    Res.values.byName(r['res'] as String),
+    r['amount'] as int,
+    r['grid_x'] as int,
+    r['grid_y'] as int,
+    r['rare'] == 1,
+  );
 }
 
 class GiftItem {
@@ -62,8 +69,13 @@ class GiftItem {
   final Bundle bundle;
   final int? event;
   const GiftItem(this.id, this.kind, this.friend, this.bundle, this.event);
-  factory GiftItem.fromRow(Map<String, Object?> r) => GiftItem(r['id'] as int, GiftKind.values.byName(r['kind'] as String), r['creature_id'] as String,
-      Bundle.fromJson(jsonDecode(r['bundle_json'] as String) as Map<String, dynamic>), r['event'] as int?);
+  factory GiftItem.fromRow(Map<String, Object?> r) => GiftItem(
+    r['id'] as int,
+    GiftKind.values.byName(r['kind'] as String),
+    r['creature_id'] as String,
+    Bundle.fromJson(jsonDecode(r['bundle_json'] as String) as Map<String, dynamic>),
+    r['event'] as int?,
+  );
 }
 
 class LetterItem {
@@ -73,8 +85,15 @@ class LetterItem {
   final Bundle bundle;
   final int arrivedAt;
   const LetterItem(this.id, this.kind, this.letter, this.orderId, this.bundle, this.arrivedAt, this.openedAt);
-  factory LetterItem.fromRow(Map<String, Object?> r) => LetterItem(r['id'] as int, MailKind.values.byName(r['kind'] as String), r['letter'] as int?,
-      r['order_id'] as int?, Bundle.fromJson(jsonDecode(r['bundle_json'] as String) as Map<String, dynamic>), r['arrived_at'] as int, r['opened_at'] as int?);
+  factory LetterItem.fromRow(Map<String, Object?> r) => LetterItem(
+    r['id'] as int,
+    MailKind.values.byName(r['kind'] as String),
+    r['letter'] as int?,
+    r['order_id'] as int?,
+    Bundle.fromJson(jsonDecode(r['bundle_json'] as String) as Map<String, dynamic>),
+    r['arrived_at'] as int,
+    r['opened_at'] as int?,
+  );
   bool get isNew => openedAt == null;
 }
 
@@ -90,7 +109,19 @@ class EconomySnapshot {
   final List<GiftItem> gifts;
   final List<LetterItem> letters;
   final int boardDue;
-  const EconomySnapshot(this.stock, this.goods, this.xp, this.crew, this.buildings, this.jobs, this.orders, this.finds, this.gifts, this.letters, this.boardDue);
+  const EconomySnapshot(
+    this.stock,
+    this.goods,
+    this.xp,
+    this.crew,
+    this.buildings,
+    this.jobs,
+    this.orders,
+    this.finds,
+    this.gifts,
+    this.letters,
+    this.boardDue,
+  );
   int get level => levelForXp(xp);
   int get newLetters => letters.where((l) => l.isNew).length;
 }
@@ -142,14 +173,16 @@ class EconomyRepo {
     }
   }
 
-  Future<Crew> _crew(DatabaseExecutor t) async =>
-      Crew({for (final r in await t.query('stations')) if (friendSpecs.containsKey(r['creature_id'])) r['creature_id'] as String});
+  Future<Crew> _crew(DatabaseExecutor t) async => Crew({
+    for (final r in await t.query('stations'))
+      if (friendSpecs.containsKey(r['creature_id'])) r['creature_id'] as String,
+  });
 
   Future<List<Producer>> _buildings(DatabaseExecutor t) async => [
-        for (final p in (await t.query('island_placements', orderBy: 'id')).map(Placement.fromRow))
-          if (catalog[p.defId] != null)
-            Producer(placementId: p.id, def: catalog[p.defId]!, x: p.x, y: p.y, level: p.level, since: p.collectedAt ?? p.placedAt),
-      ];
+    for (final p in (await t.query('island_placements', orderBy: 'id')).map(Placement.fromRow))
+      if (catalog[p.defId] != null)
+        Producer(placementId: p.id, def: catalog[p.defId]!, x: p.x, y: p.y, level: p.level, since: p.collectedAt ?? p.placedAt),
+  ];
 
   // ---- academy experience
   /// Starlight from real-life care counts too: every new stardust point since
@@ -165,24 +198,24 @@ class EconomyRepo {
 
   // ---- reading
   Future<EconomySnapshot> load() => db.transaction((t) async {
-        final xp = await _syncXp(t);
-        return EconomySnapshot(
-          Bundle({
-            Res.starlight: await IslandRepo.starlightOf(t),
-            for (final r in const [Res.dew, Res.cloud, Res.shard]) r: await _stockOf(t, r),
-          }),
-          {for (final r in await t.query('goods')) r['recipe_id'] as String: r['amount'] as int},
-          xp,
-          await _crew(t),
-          await _buildings(t),
-          (await t.query('workshop_jobs', orderBy: 'ready_at, id')).map(Job.fromRow).toList(),
-          (await t.query('academy_orders', where: 'delivered_at IS NULL', orderBy: "kind = 'urgent' DESC, id")).map(Order.fromRow).toList(),
-          (await t.query('island_finds', orderBy: 'id')).map(FoundItem.fromRow).toList(),
-          (await t.query('island_gifts', orderBy: 'id')).map(GiftItem.fromRow).toList(),
-          (await t.query('letters', orderBy: 'arrived_at DESC, id DESC')).map(LetterItem.fromRow).toList(),
-          await _get(t, 'board_due'),
-        );
-      });
+    final xp = await _syncXp(t);
+    return EconomySnapshot(
+      Bundle({
+        Res.starlight: await IslandRepo.starlightOf(t),
+        for (final r in const [Res.dew, Res.cloud, Res.shard]) r: await _stockOf(t, r),
+      }),
+      {for (final r in await t.query('goods')) r['recipe_id'] as String: r['amount'] as int},
+      xp,
+      await _crew(t),
+      await _buildings(t),
+      (await t.query('workshop_jobs', orderBy: 'ready_at, id')).map(Job.fromRow).toList(),
+      (await t.query('academy_orders', where: 'delivered_at IS NULL', orderBy: "kind = 'urgent' DESC, id")).map(Order.fromRow).toList(),
+      (await t.query('island_finds', orderBy: 'id')).map(FoundItem.fromRow).toList(),
+      (await t.query('island_gifts', orderBy: 'id')).map(GiftItem.fromRow).toList(),
+      (await t.query('letters', orderBy: 'arrived_at DESC, id DESC')).map(LetterItem.fromRow).toList(),
+      await _get(t, 'board_due'),
+    );
+  });
 
   // ---- harvest
   Future<Bundle> _collect(DatabaseExecutor t, Iterable<int>? only) async {
@@ -209,72 +242,81 @@ class EconomyRepo {
 
   /// 一鍵收成魔法陣, from academy level 5.
   Future<Bundle> collectAll() => db.transaction((t) async {
-        if (levelForXp(await _syncXp(t)) < kHarvestCircleLevel) throw IslandError('學院 Lv.$kHarvestCircleLevel 就會學會一鍵收成魔法陣');
-        return _collect(t, null);
-      });
+    if (levelForXp(await _syncXp(t)) < kHarvestCircleLevel) throw IslandError('學院 Lv.$kHarvestCircleLevel 就會學會一鍵收成魔法陣');
+    return _collect(t, null);
+  });
 
   /// Level up a building. What was ready is harvested first, so an upgrade can
   /// never swallow anything.
   Future<int> upgrade(int placementId) => db.transaction((t) async {
-        final r = await t.query('island_placements', where: 'id = ?', whereArgs: [placementId]);
-        if (r.isEmpty) throw IslandError('找不到這棟建築');
-        final p = Placement.fromRow(r.first);
-        final d = catalog[p.defId]!;
-        final cost = upgradeCost(d, p.level, crew: await _crew(t), hour: _hour);
-        if (cost == null) throw IslandError('已經是最高等級了');
-        await _collect(t, [placementId]);
-        await _take(t, Bundle({Res.shard: cost}));
-        await t.update('island_placements', {'level': p.level + 1}, where: 'id = ?', whereArgs: [placementId]);
-        await _syncXp(t, cost * 2);
-        return p.level + 1;
-      });
+    final r = await t.query('island_placements', where: 'id = ?', whereArgs: [placementId]);
+    if (r.isEmpty) throw IslandError('找不到這棟建築');
+    final p = Placement.fromRow(r.first);
+    final d = catalog[p.defId]!;
+    final cost = upgradeCost(d, p.level, crew: await _crew(t), hour: _hour);
+    if (cost == null) throw IslandError('已經是最高等級了');
+    await _collect(t, [placementId]);
+    await _take(t, Bundle({Res.shard: cost}));
+    await t.update('island_placements', {'level': p.level + 1}, where: 'id = ?', whereArgs: [placementId]);
+    await _syncXp(t, cost * 2);
+    return p.level + 1;
+  });
 
   // ---- friends at work
   /// Sends a friend to its post, or lets it stroll again. Friendship is not
   /// touched either way. What is ready is harvested first at the old bonus.
   Future<void> setWorking(String friend, bool working) => db.transaction((t) async {
-        if (!friendSpecs.containsKey(friend)) throw IslandError('找不到這位朋友');
-        await _collect(t, null);
-        if (working) {
-          await t.execute('INSERT OR IGNORE INTO stations(creature_id, since) VALUES(?, ?)', [friend, _now]);
-        } else {
-          await t.delete('stations', where: 'creature_id = ?', whereArgs: [friend]);
-        }
-      });
+    if (!friendSpecs.containsKey(friend)) throw IslandError('找不到這位朋友');
+    await _collect(t, null);
+    if (working) {
+      await t.execute('INSERT OR IGNORE INTO stations(creature_id, since) VALUES(?, ?)', [friend, _now]);
+    } else {
+      await t.delete('stations', where: 'creature_id = ?', whereArgs: [friend]);
+    }
+  });
 
   // ---- workshop
   Future<void> craft(String recipeId) => db.transaction((t) async {
-        final r = recipeById[recipeId];
-        if (r == null) throw IslandError('找不到這個配方');
-        final level = levelForXp(await _syncXp(t));
-        if (r.level > level) throw IslandError('學院 Lv.${r.level} 會學到這個配方');
-        final busy = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM workshop_jobs')) ?? 0;
-        if (busy >= workshopSlots(level)) throw IslandError('工坊的欄位都在忙，先收成品吧');
-        await _take(t, r.cost);
-        final now = _now;
-        await t.insert('workshop_jobs', {'recipe_id': recipeId, 'started_at': now, 'ready_at': now + r.craftMs(crew: await _crew(t), hour: _hour)});
-      });
+    final r = recipeById[recipeId];
+    if (r == null) throw IslandError('找不到這個配方');
+    final level = levelForXp(await _syncXp(t));
+    if (r.level > level) throw IslandError('學院 Lv.${r.level} 會學到這個配方');
+    final busy = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM workshop_jobs')) ?? 0;
+    if (busy >= workshopSlots(level)) throw IslandError('工坊的欄位都在忙，先收成品吧');
+    await _take(t, r.cost);
+    final now = _now;
+    await t.insert('workshop_jobs', {
+      'recipe_id': recipeId,
+      'started_at': now,
+      'ready_at': now + r.craftMs(crew: await _crew(t), hour: _hour),
+    });
+  });
 
   /// Picks up every finished piece. Finished pieces wait as long as they must.
   Future<Map<String, int>> finishJobs() => db.transaction((t) async {
-        final now = _now;
-        final out = <String, int>{};
-        for (final j in (await t.query('workshop_jobs')).map(Job.fromRow)) {
-          // a clock that was turned back must not freeze a job for days
-          if (!j.ready(now) && now >= j.startedAt) continue;
-          if (now < j.startedAt) {
-            await t.update('workshop_jobs', {'started_at': now, 'ready_at': now + (j.readyAt - j.startedAt)}, where: 'id = ?', whereArgs: [j.id]);
-            continue;
-          }
-          await t.delete('workshop_jobs', where: 'id = ?', whereArgs: [j.id]);
-          out[j.recipe] = (out[j.recipe] ?? 0) + 1;
-        }
-        for (final e in out.entries) {
-          await _addGoods(t, e.key, e.value);
-        }
-        if (out.isNotEmpty) await _syncXp(t, out.values.fold<int>(0, (a, b) => a + b) * 2);
-        return out;
-      });
+    final now = _now;
+    final out = <String, int>{};
+    for (final j in (await t.query('workshop_jobs')).map(Job.fromRow)) {
+      // a clock that was turned back must not freeze a job for days
+      if (!j.ready(now) && now >= j.startedAt) continue;
+      if (now < j.startedAt) {
+        await t.update(
+          'workshop_jobs',
+          {'started_at': now, 'ready_at': now + (j.readyAt - j.startedAt)},
+          where: 'id = ?',
+          whereArgs: [j.id],
+        );
+        continue;
+      }
+      await t.delete('workshop_jobs', where: 'id = ?', whereArgs: [j.id]);
+      out[j.recipe] = (out[j.recipe] ?? 0) + 1;
+    }
+    for (final e in out.entries) {
+      await _addGoods(t, e.key, e.value);
+    }
+    if (out.isNotEmpty) await _syncXp(t, out.values.fold<int>(0, (a, b) => a + b) * 2);
+    return out;
+  });
 
   Future<void> _addGoods(DatabaseExecutor t, String id, int n) async {
     await t.execute('INSERT OR IGNORE INTO goods(recipe_id, amount) VALUES(?, 0)', [id]);
@@ -283,124 +325,154 @@ class EconomyRepo {
 
   // ---- orders
   Future<int> _insertOrder(DatabaseExecutor t, OrderDraft o, int at) => t.insert('academy_orders', {
-        'kind': o.kind.name, 'customer': o.customer, 'wants_json': jsonEncode(o.wants), 'starlight': o.starlight, 'xp': o.xp, 'created_at': at, //
-      });
+    'kind': o.kind.name,
+    'customer': o.customer,
+    'wants_json': jsonEncode(o.wants),
+    'starlight': o.starlight,
+    'xp': o.xp,
+    'created_at': at, //
+  });
 
   /// Hands in an order. Returns the starlight received.
   Future<int> deliver(int orderId) => db.transaction((t) async {
-        final r = await t.query('academy_orders', where: 'id = ? AND delivered_at IS NULL', whereArgs: [orderId]);
-        if (r.isEmpty) throw IslandError('這張訂單已經換新了');
-        final o = Order.fromRow(r.first);
-        for (final e in o.wants.entries) {
-          final have = Sqflite.firstIntValue(await t.rawQuery('SELECT amount FROM goods WHERE recipe_id = ?', [e.key])) ?? 0;
-          if (have < e.value) throw NotEnough(recipeById[e.key]?.nameZh ?? e.key, e.value - have);
-          await t.execute('UPDATE goods SET amount = amount - ? WHERE recipe_id = ?', [e.value, e.key]);
-        }
-        final stars = (o.starlight * (1 + (await _crew(t)).bonus('doris', _hour))).round();
-        await _add(t, Bundle({Res.starlight: stars}));
-        await _syncXp(t, o.xp);
-        await t.update('academy_orders', {'delivered_at': _now}, where: 'id = ?', whereArgs: [orderId]);
-        return stars;
-      });
+    final r = await t.query('academy_orders', where: 'id = ? AND delivered_at IS NULL', whereArgs: [orderId]);
+    if (r.isEmpty) throw IslandError('這張訂單已經換新了');
+    final o = Order.fromRow(r.first);
+    for (final e in o.wants.entries) {
+      final have = Sqflite.firstIntValue(await t.rawQuery('SELECT amount FROM goods WHERE recipe_id = ?', [e.key])) ?? 0;
+      if (have < e.value) throw NotEnough(recipeById[e.key]?.nameZh ?? e.key, e.value - have);
+      await t.execute('UPDATE goods SET amount = amount - ? WHERE recipe_id = ?', [e.value, e.key]);
+    }
+    final stars = (o.starlight * (1 + (await _crew(t)).bonus('doris', _hour))).round();
+    await _add(t, Bundle({Res.starlight: stars}));
+    await _syncXp(t, o.xp);
+    await t.update('academy_orders', {'delivered_at': _now}, where: 'id = ?', whereArgs: [orderId]);
+    return stars;
+  });
 
   // ---- surprises
   /// Lets everything arrive that is due: new order board, finds, gifts and mail.
   /// Safe to call as often as you like; one beat is only ever counted once.
   Future<ArrivalReport> arrive({Rhythm rhythm = Rhythm.standard}) => db.transaction((t) async {
-        final now = _now, hour = _hour;
-        final crew = await _crew(t);
-        final level = levelForXp(await _syncXp(t));
-        final seed = await _get(t, 'seed', 7);
-        final cap = offlineCapMs(crew);
-        var finds = 0, gifts = 0, letters = 0;
+    final now = _now, hour = _hour;
+    final crew = await _crew(t);
+    final level = levelForXp(await _syncXp(t));
+    final seed = await _get(t, 'seed', 7);
+    final cap = offlineCapMs(crew);
+    var finds = 0, gifts = 0, letters = 0;
 
-        Future<({int n, int next, int from})> beats(Beat b) async {
-          final key = 'beat_${b.name}';
-          final last = await _get(t, key, now);
-          final r = beatsSince(last, now, beatMs(b, rhythm), cap);
-          if (r.next != last) await _set(t, key, r.next);
-          return (n: r.count, next: r.next, from: last);
+    Future<({int n, int next, int from})> beats(Beat b) async {
+      final key = 'beat_${b.name}';
+      final last = await _get(t, key, now);
+      final r = beatsSince(last, now, beatMs(b, rhythm), cap);
+      if (r.next != last) await _set(t, key, r.next);
+      return (n: r.count, next: r.next, from: last);
+    }
+
+    // --- glowing finds, at most 16 lying around
+    final f = await beats(Beat.find);
+    if (f.n > 0) {
+      final cells = await _openCells(t);
+      var lying = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM island_finds')) ?? 0;
+      for (var i = 0; i < f.n && cells.isNotEmpty; i++) {
+        final rng = beatRandom(seed, Beat.find, f.from + i * beatMs(Beat.find, rhythm));
+        for (final d in rollFinds(rng, crew: crew, hour: hour)) {
+          if (lying >= kMaxFinds) break;
+          final c = cells[rng.nextInt(cells.length)];
+          await t.insert('island_finds', {
+            'res': d.res.name, 'amount': d.amount, 'rare': d.rare ? 1 : 0, 'grid_x': c.x, 'grid_y': c.y, 'spawned_at': now, //
+          });
+          lying++;
+          finds++;
         }
+      }
+    }
 
-        // --- glowing finds, at most 16 lying around
-        final f = await beats(Beat.find);
-        if (f.n > 0) {
-          final cells = await _openCells(t);
-          var lying = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM island_finds')) ?? 0;
-          for (var i = 0; i < f.n && cells.isNotEmpty; i++) {
-            final rng = beatRandom(seed, Beat.find, f.from + i * beatMs(Beat.find, rhythm));
-            for (final d in rollFinds(rng, crew: crew, hour: hour)) {
-              if (lying >= kMaxFinds) break;
-              final c = cells[rng.nextInt(cells.length)];
-              await t.insert('island_finds', {
-                'res': d.res.name, 'amount': d.amount, 'rare': d.rare ? 1 : 0, 'grid_x': c.x, 'grid_y': c.y, 'spawned_at': now, //
-              });
-              lying++;
-              finds++;
-            }
+    // --- gifts and little events
+    final g = await beats(Beat.gift);
+    if (g.n > 0) {
+      final fun = (await _buildings(t)).where((p) => p.role == Role.fun).length;
+      var waiting = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM island_gifts')) ?? 0;
+      for (var i = 0; i < g.n && waiting < kMaxGifts; i++) {
+        final rng = beatRandom(seed, Beat.gift, g.from + i * beatMs(Beat.gift, rhythm));
+        for (final x in rollGifts(rng, crew: crew, hour: hour, funBuildings: fun)) {
+          await t.insert('island_gifts', {
+            'kind': x.kind.name,
+            'creature_id': x.friend,
+            'bundle_json': jsonEncode(x.bundle.toJson()),
+            'event': x.event,
+            'arrived_at': now,
+          });
+          gifts++;
+          waiting++;
+        }
+      }
+    }
+
+    // --- floating mailbox
+    final m = await beats(Beat.mail);
+    if (m.n > 0) {
+      var unopened = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM letters WHERE opened_at IS NULL')) ?? 0;
+      for (var i = 0; i < m.n && unopened < kMaxLetters; i++) {
+        final next = await _get(t, 'next_letter');
+        final mail = rollMail(
+          beatRandom(seed, Beat.mail, m.from + i * beatMs(Beat.mail, rhythm)),
+          nextLetter: next,
+          academyLevel: level,
+          crew: crew,
+          hour: hour,
+        );
+        if (mail.kind == MailKind.story) await _set(t, 'next_letter', next + 1);
+        int? orderId;
+        if (mail.order != null) {
+          // a fourth special order takes the place of the oldest one
+          final old = await t.query(
+            'academy_orders',
+            columns: ['id'],
+            where: "delivered_at IS NULL AND kind = 'urgent'",
+            orderBy: 'id DESC',
+            limit: 5,
+            offset: kMaxUrgent - 1,
+          );
+          for (final o in old) {
+            await t.delete('academy_orders', where: 'id = ?', whereArgs: [o['id']]);
           }
+          orderId = await _insertOrder(t, mail.order!, now);
         }
+        await t.insert('letters', {
+          'kind': mail.kind.name,
+          'letter': mail.letter,
+          'bundle_json': jsonEncode(mail.bundle.toJson()),
+          'order_id': orderId,
+          'arrived_at': now, //
+        });
+        unopened++;
+        letters++;
+      }
+    }
 
-        // --- gifts and little events
-        final g = await beats(Beat.gift);
-        if (g.n > 0) {
-          final fun = (await _buildings(t)).where((p) => p.role == Role.fun).length;
-          var waiting = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM island_gifts')) ?? 0;
-          for (var i = 0; i < g.n && waiting < kMaxGifts; i++) {
-            final rng = beatRandom(seed, Beat.gift, g.from + i * beatMs(Beat.gift, rhythm));
-            for (final x in rollGifts(rng, crew: crew, hour: hour, funBuildings: fun)) {
-              await t.insert('island_gifts',
-                  {'kind': x.kind.name, 'creature_id': x.friend, 'bundle_json': jsonEncode(x.bundle.toJson()), 'event': x.event, 'arrived_at': now});
-              gifts++;
-              waiting++;
-            }
-          }
-        }
-
-        // --- floating mailbox
-        final m = await beats(Beat.mail);
-        if (m.n > 0) {
-          var unopened = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM letters WHERE opened_at IS NULL')) ?? 0;
-          for (var i = 0; i < m.n && unopened < kMaxLetters; i++) {
-            final next = await _get(t, 'next_letter');
-            final mail = rollMail(beatRandom(seed, Beat.mail, m.from + i * beatMs(Beat.mail, rhythm)),
-                nextLetter: next, academyLevel: level, crew: crew, hour: hour);
-            if (mail.kind == MailKind.story) await _set(t, 'next_letter', next + 1);
-            int? orderId;
-            if (mail.order != null) {
-              // a fourth special order takes the place of the oldest one
-              final old = await t.query('academy_orders', columns: ['id'], where: "delivered_at IS NULL AND kind = 'urgent'", orderBy: 'id DESC', limit: 5, offset: kMaxUrgent - 1);
-              for (final o in old) {
-                await t.delete('academy_orders', where: 'id = ?', whereArgs: [o['id']]);
-              }
-              orderId = await _insertOrder(t, mail.order!, now);
-            }
-            await t.insert('letters', {
-              'kind': mail.kind.name, 'letter': mail.letter, 'bundle_json': jsonEncode(mail.bundle.toJson()), 'order_id': orderId, 'arrived_at': now, //
-            });
-            unopened++;
-            letters++;
-          }
-        }
-
-        // --- order board: swaps what was not delivered, never charges for it
-        final due = await _get(t, 'board_due');
-        final fresh = now >= due || due - now > 3 * 3600000;       // second case: the clock was set back
-        if (fresh) {
-          final rng = beatRandom(seed ^ 0x55, Beat.find, now);
-          await t.delete('academy_orders', where: "delivered_at IS NULL AND kind = 'normal'");
-          for (var i = 0; i < orderSlots(level, crew: crew); i++) {
-            await _insertOrder(t, draftOrder(rng, level, crew: crew, hour: hour), now);
-          }
-          await _set(t, 'board_due', now + nextBoardDelayMs(rng));
-        }
-        return ArrivalReport(finds: finds, gifts: gifts, letters: letters, newBoard: fresh);
-      });
+    // --- order board: swaps what was not delivered, never charges for it
+    final due = await _get(t, 'board_due');
+    final fresh = now >= due || due - now > 3 * 3600000; // second case: the clock was set back
+    if (fresh) {
+      final rng = beatRandom(seed ^ 0x55, Beat.find, now);
+      await t.delete('academy_orders', where: "delivered_at IS NULL AND kind = 'normal'");
+      for (var i = 0; i < orderSlots(level, crew: crew); i++) {
+        await _insertOrder(t, draftOrder(rng, level, crew: crew, hour: hour), now);
+      }
+      await _set(t, 'board_due', now + nextBoardDelayMs(rng));
+    }
+    return ArrivalReport(finds: finds, gifts: gifts, letters: letters, newBoard: fresh);
+  });
 
   Future<List<math.Point<int>>> _openCells(DatabaseExecutor t) async {
     final st = await t.query('island_state', columns: ['unlocked_zones_json'], where: 'id = ?', whereArgs: [1]);
     final open = {...(jsonDecode(st.first['unlocked_zones_json'] as String) as List).cast<String>()};
-    final grid = IslandGrid(catalog: catalog, unlocked: open, placements: (await t.query('island_placements')).map(Placement.fromRow).toList());
+    final grid = IslandGrid(
+      catalog: catalog,
+      unlocked: open,
+      placements: (await t.query('island_placements')).map(Placement.fromRow).toList(),
+    );
     return [
       for (var y = 1; y < kGrid - 1; y++)
         for (var x = 1; x < kGrid - 1; x++)
@@ -410,38 +482,41 @@ class EconomyRepo {
 
   /// Picks up one find, or all of them when Chichiro gathers the stardust.
   Future<Bundle> pickUp(int findId) => db.transaction((t) async {
-        final all = (await _crew(t)).has('chichiro');
-        final rows = all ? await t.query('island_finds') : await t.query('island_finds', where: 'id = ?', whereArgs: [findId]);
-        var sum = Bundle.empty;
-        for (final f in rows.map(FoundItem.fromRow)) {
-          sum += Bundle({f.res: f.amount});
-          await t.delete('island_finds', where: 'id = ?', whereArgs: [f.id]);
-        }
-        await _add(t, sum);
-        return sum;
-      });
+    final all = (await _crew(t)).has('chichiro');
+    final rows = all ? await t.query('island_finds') : await t.query('island_finds', where: 'id = ?', whereArgs: [findId]);
+    var sum = Bundle.empty;
+    for (final f in rows.map(FoundItem.fromRow)) {
+      sum += Bundle({f.res: f.amount});
+      await t.delete('island_finds', where: 'id = ?', whereArgs: [f.id]);
+    }
+    await _add(t, sum);
+    return sum;
+  });
 
   Future<Bundle> openGift(int giftId) => db.transaction((t) async {
-        final r = await t.query('island_gifts', where: 'id = ?', whereArgs: [giftId]);
-        if (r.isEmpty) return Bundle.empty;
-        final g = GiftItem.fromRow(r.first);
-        await t.delete('island_gifts', where: 'id = ?', whereArgs: [giftId]);
-        await _add(t, g.bundle);
-        return g.bundle;
-      });
+    final r = await t.query('island_gifts', where: 'id = ?', whereArgs: [giftId]);
+    if (r.isEmpty) return Bundle.empty;
+    final g = GiftItem.fromRow(r.first);
+    await t.delete('island_gifts', where: 'id = ?', whereArgs: [giftId]);
+    await _add(t, g.bundle);
+    return g.bundle;
+  });
 
   /// Opens a letter (once); opened letters stay in the collection.
   Future<Bundle> openLetter(int letterId) => db.transaction((t) async {
-        final r = await t.query('letters', where: 'id = ? AND opened_at IS NULL', whereArgs: [letterId]);
-        if (r.isEmpty) return Bundle.empty;
-        final l = LetterItem.fromRow(r.first);
-        await t.update('letters', {'opened_at': _now}, where: 'id = ?', whereArgs: [letterId]);
-        await _add(t, l.bundle);
-        return l.bundle;
-      });
+    final r = await t.query('letters', where: 'id = ? AND opened_at IS NULL', whereArgs: [letterId]);
+    if (r.isEmpty) return Bundle.empty;
+    final l = LetterItem.fromRow(r.first);
+    await t.update('letters', {'opened_at': _now}, where: 'id = ?', whereArgs: [letterId]);
+    await _add(t, l.bundle);
+    return l.bundle;
+  });
 
   /// When the next surprise is due; null when the waiting room is full.
   Future<({int at, Beat beat})?> nextSurprise({Rhythm rhythm = Rhythm.standard}) async => nextArrival(
-      {for (final b in Beat.values) b: await _get(db, 'beat_${b.name}', _now)}, _now, rhythm,
-      capMs: offlineCapMs(await _crew(db)));
+    {for (final b in Beat.values) b: await _get(db, 'beat_${b.name}', _now)},
+    _now,
+    rhythm,
+    capMs: offlineCapMs(await _crew(db)),
+  );
 }

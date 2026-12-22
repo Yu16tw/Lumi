@@ -17,6 +17,9 @@ class NotifSpec {
   final String largeIcon;
   final String payload;
 
+  /// Shows the 完成 / 稍後提醒 buttons (reminders only).
+  final bool actions;
+
   const NotifSpec({
     required this.id,
     required this.at,
@@ -26,6 +29,7 @@ class NotifSpec {
     required this.channel,
     required this.largeIcon,
     required this.payload,
+    this.actions = true,
   });
 
   @override
@@ -60,6 +64,9 @@ class NotifTarget {
 const kSlots = 1000;
 const kOneShotBase = 200;
 const kSnoozeSlot = 999;
+
+/// Ids from here on belong to the island notices, not to reminders.
+const kReminderIdEnd = 2000000000;
 
 typedef NotifText = ({String title, String body});
 
@@ -196,6 +203,7 @@ class ReminderScheduler {
     }
     final want = {for (final d in desired) d.id};
     for (final p in await backend.pending()) {
+      if (p.id >= kReminderIdEnd) continue;
       if (only != null && p.id ~/ kSlots != only) continue;
       if (!want.contains(p.id)) await backend.cancel(p.id);
     }

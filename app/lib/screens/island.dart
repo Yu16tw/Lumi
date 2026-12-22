@@ -84,7 +84,12 @@ class _IslandScreenState extends State<IslandScreen> {
         onCreatureMoved: (id, x, y) => unawaited(repo.moveCreature(id, x, y)),
         onInteract: _interact,
         contextLines: _contextLines(),
-      )..forcedPhase = _phaseOf(_time);
+      )
+        ..forcedPhase = _phaseOf(_time)
+        ..saver = store.prefs.qualityMode == 'saver'
+        ..farLowFps = store.prefs.farLowFps
+        ..particleDensity = store.prefs.particles / 100;
+      unawaited(Services.audio?.scene(game.phase.name));
       game.changes.addListener(_onGameChange);
       if (!mounted) return;
       setState(() {
@@ -103,8 +108,11 @@ class _IslandScreenState extends State<IslandScreen> {
     if (mounted) setState(() {});
   }
 
+  void _sfx(String id) => unawaited(Services.audio?.play(id));
+
   @override
   void dispose() {
+    unawaited(Services.audio?.stopScene());
     _cameraSave?.cancel();
     _game?.changes.removeListener(_onGameChange);
     final g = _game;
@@ -234,6 +242,7 @@ class _IslandScreenState extends State<IslandScreen> {
     try {
       final granted = await _repo!.unlockZone(zone);
       game.unlockZone(zone);
+      _sfx('sfx_zone_unlock');
       if (granted != null) _inv[granted] = (_inv[granted] ?? 0) + 1;
       await _refreshStarlight();
       _toast(granted == null
@@ -270,6 +279,7 @@ class _IslandScreenState extends State<IslandScreen> {
     final d = g.ghostDef;
     if (d == null) return;
     if (g.ghostProblem != PlaceProblem.none) {
+      _sfx('sfx_build_invalid');
       _toast(placeProblemText[g.ghostProblem]!, warn: true);
       return;
     }
@@ -285,6 +295,7 @@ class _IslandScreenState extends State<IslandScreen> {
       }
       g.setGhost(null);
       g.selectedPlacement = null;
+      _sfx('sfx_build_place');
       setState(() {});
     } on IslandError catch (e) {
       _toast(e.message, warn: true);
@@ -296,6 +307,7 @@ class _IslandScreenState extends State<IslandScreen> {
     _game!
       ..removePlacement(id)
       ..selectedPlacement = null;
+    _sfx('sfx_build_recall');
     _toast('收回收藏了，隨時可以再擺');
     setState(() {});
   }
@@ -388,7 +400,7 @@ class _IslandScreenState extends State<IslandScreen> {
     if (_build) return;
     final a = g.creatureAt(d.localPosition);
     if (a == null) return;
-    HapticFeedback.selectionClick();
+    if (store.prefs.haptics) HapticFeedback.selectionClick();
     _held = a;
     g.pickUp(a, d.localPosition);
     setState(() => _selected = a.id);
@@ -479,6 +491,7 @@ class _IslandScreenState extends State<IslandScreen> {
             store.prefs.setIslandTime(v);
             game.forcedPhase = _phaseOf(v);
             setState(() => _time = v);
+            unawaited(Services.audio?.scene(game.phase.name));
           },
           itemBuilder: (_) => [
             for (final e in _phaseChoices.entries) PopupMenuItem(value: e.key, child: Text(e.value)),

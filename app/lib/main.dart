@@ -57,6 +57,9 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _boot?.store != null) unawaited(onResume());
+    if (state == AppLifecycleState.resumed || state == AppLifecycleState.paused) {
+      unawaited(Services.audio?.setActive(state == AppLifecycleState.resumed));
+    }
   }
 
   Future<void> _onTap() async {

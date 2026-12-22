@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// User preferences (SharedPreferences), versioned like the database: a newer
 /// app only ever adds missing defaults and never resets a value the user set.
 class Prefs {
-  static const version = 1;
+  static const version = 2;
   static const _exportable = <String>{
     'nickname',
     'default_companion',
@@ -12,6 +12,16 @@ class Prefs {
     'default_sound',
     'onboarded',
     'island_time',
+    'audio_bgm',
+    'audio_ambience',
+    'audio_sfx',
+    'audio_muted',
+    'island_notices',
+    'island_rhythm',
+    'quality_mode',
+    'far_low_fps',
+    'particles',
+    'haptics',
   };
 
   final SharedPreferences sp;
@@ -19,14 +29,14 @@ class Prefs {
 
   Future<void> migrate() async {
     final v = sp.getInt('prefs_version') ?? 0;
-    if (v < 1) {
-      Future<void> def(String k, Object val) async {
-        if (sp.containsKey(k)) return;
-        if (val is String) await sp.setString(k, val);
-        if (val is int) await sp.setInt(k, val);
-        if (val is bool) await sp.setBool(k, val);
-      }
+    Future<void> def(String k, Object val) async {
+      if (sp.containsKey(k)) return;
+      if (val is String) await sp.setString(k, val);
+      if (val is int) await sp.setInt(k, val);
+      if (val is bool) await sp.setBool(k, val);
+    }
 
+    if (v < 1) {
       await def('nickname', '');
       await def('default_companion', 'puff');
       await def('default_snooze', 10);
@@ -34,7 +44,20 @@ class Prefs {
       await def('default_sound', 'chime');
       await def('onboarded', false);
     }
-    // Future versions: `if (v < 2) { ... }` — add, never clear.
+    if (v < 2) {
+      // 1.4.0: sound, island notices, rhythm and picture quality
+      await def('audio_bgm', 60);
+      await def('audio_ambience', 50);
+      await def('audio_sfx', 80);
+      await def('audio_muted', false);
+      await def('island_notices', false);
+      await def('island_rhythm', 'standard');
+      await def('quality_mode', 'flagship');
+      await def('far_low_fps', true);
+      await def('particles', 100);
+      await def('haptics', true);
+    }
+    // Future versions: `if (v < 3) { ... }`: add, never clear.
     if (v != version) await sp.setInt('prefs_version', version);
   }
 
@@ -59,6 +82,34 @@ class Prefs {
   /// 空島時段: auto (follows the clock), dawn, day, dusk or night.
   String get islandTime => sp.getString('island_time') ?? 'auto';
   Future<void> setIslandTime(String v) => sp.setString('island_time', v);
+
+  // ---- 1.4.0
+  /// Volume of a track ('bgm', 'ambience', 'sfx') in percent.
+  int audioVolume(String track) => sp.getInt('audio_$track') ?? 60;
+  Future<void> setAudioVolume(String track, int percent) => sp.setInt('audio_$track', percent);
+  bool get audioMuted => sp.getBool('audio_muted') ?? false;
+  Future<void> setAudioMuted(bool v) => sp.setBool('audio_muted', v);
+
+  /// Quiet notices about the island (mailbox, full storage). Completely
+  /// separate from the reminders for medicine, water and notes.
+  bool get islandNotices => sp.getBool('island_notices') ?? false;
+  Future<void> setIslandNotices(bool v) => sp.setBool('island_notices', v);
+
+  /// 'standard' (30 m / 1 h / 2 h) or 'relaxed' (1 h / 2 h / 4 h).
+  String get islandRhythm => sp.getString('island_rhythm') ?? 'standard';
+  Future<void> setIslandRhythm(String v) => sp.setString('island_rhythm', v);
+
+  /// 'flagship' or 'saver'.
+  String get qualityMode => sp.getString('quality_mode') ?? 'flagship';
+  Future<void> setQualityMode(String v) => sp.setString('quality_mode', v);
+  bool get farLowFps => sp.getBool('far_low_fps') ?? true;
+  Future<void> setFarLowFps(bool v) => sp.setBool('far_low_fps', v);
+
+  /// Particle density in percent.
+  int get particles => sp.getInt('particles') ?? 100;
+  Future<void> setParticles(int v) => sp.setInt('particles', v);
+  bool get haptics => sp.getBool('haptics') ?? true;
+  Future<void> setHaptics(bool v) => sp.setBool('haptics', v);
 
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);

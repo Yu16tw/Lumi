@@ -12,8 +12,10 @@ import 'package:sqflite/sqflite.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'audio_service.dart';
 import 'backup.dart';
 import 'db.dart';
+import 'economy/notices.dart';
 import 'models.dart';
 import 'prefs.dart';
 import 'scheduler.dart';
@@ -56,6 +58,14 @@ class AndroidNotifBackend implements NotifBackend {
         enableVibration: parts[2] == 'v',
       ));
     }
+    await _android?.createNotificationChannel(const AndroidNotificationChannel(
+      kIslandChannel,
+      '雲海空島（安靜）',
+      description: '漂浮信箱等空島小消息，和提醒完全分開',
+      importance: Importance.low,
+      playSound: false,
+      enableVibration: false,
+    ));
     await refreshPermissions();
   }
 
@@ -85,28 +95,31 @@ class AndroidNotifBackend implements NotifBackend {
 
   @override
   Future<void> schedule(NotifSpec s) async {
+    final quiet = !s.actions;
     final at = tz.TZDateTime(tz.local, s.at.year, s.at.month, s.at.day, s.at.hour, s.at.minute);
     final details = AndroidNotificationDetails(
       s.channel,
       _channels[s.channel] ?? 'LUMI',
-      channelDescription: 'LUMI 星光委託所的提醒',
-      importance: Importance.high,
-      priority: Priority.high,
+      channelDescription: quiet ? '漂浮信箱等空島小消息，和提醒完全分開' : 'LUMI 星光委託所的提醒',
+      importance: quiet ? Importance.low : Importance.high,
+      priority: quiet ? Priority.low : Priority.high,
       icon: 'ic_stat_lumi',
       largeIcon: DrawableResourceAndroidBitmap(s.largeIcon),
       color: const Color(0xFF9C84D6),
-      category: AndroidNotificationCategory.reminder,
+      category: quiet ? AndroidNotificationCategory.status : AndroidNotificationCategory.reminder,
       styleInformation: BigTextStyleInformation(s.body),
-      actions: const [
-        AndroidNotificationAction('done', '完成', showsUserInterface: true),
-        AndroidNotificationAction('snooze', '稍後提醒', showsUserInterface: true),
-      ],
+      actions: quiet
+          ? const []
+          : const [
+              AndroidNotificationAction('done', '完成', showsUserInterface: true),
+              AndroidNotificationAction('snooze', '稍後提醒', showsUserInterface: true),
+            ],
     );
     await plugin.zonedSchedule(
       id: s.id,
       scheduledDate: at,
       notificationDetails: NotificationDetails(android: details),
-      androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: exact && !quiet ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
       title: s.title,
       body: s.body,
       payload: s.payload,
@@ -142,6 +155,9 @@ class Services {
   static late AndroidNotifBackend notif;
   static late String backupDir;
   static String timeZone = 'UTC';
+
+  /// Null in tests and until the app has started: sound is always optional.
+  static AudioService? audio;
 
   /// A notification the user tapped; the UI consumes it.
   static final pendingTap = ValueNotifier<({NotifTarget target, String? action})?>(null);
@@ -194,6 +210,9 @@ Future<Boot> bootstrap() async {
   } catch (e) {
     debugPrint('notification setup failed: $e');
   }
+  final audio = AudioService(prefs, PlayersBackend());
+  Services.audio = audio;
+  unawaited(audio.init());
   unawaited(autoSnapshot(res.db!, prefs, backupDir).catchError((Object e) {
     debugPrint('auto backup failed: $e');
     return null;

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../core/audio_service.dart';
 import '../core/backup.dart';
 import '../core/db.dart';
 import '../core/models.dart';
@@ -189,6 +190,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     style: TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.5),
                   ),
                 ]),
+                ..._soundSection(),
+                ..._islandSection(),
+                ..._qualitySection(),
                 const SectionTitle('資料與備份'),
                 _card([
                   const Text(
@@ -242,6 +246,89 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         ),
       ),
     );
+  }
+
+  // ---- 1.4.0: sound, island, picture quality
+  Widget _switch(String title, String sub, bool v, Future<void> Function(bool) set, {Key? key}) => Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
+        key: key,
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+        subtitle: Text(sub, style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+        value: v,
+        onChanged: (x) => set(x).then((_) => store.touch()),
+      ));
+
+  Widget _slider(String title, int value, Future<void> Function(int) set, {Key? key, bool enabled = true}) => Row(children: [
+        SizedBox(width: 72, child: Text(title, style: const TextStyle(fontSize: 13.5))),
+        Expanded(
+          child: Slider(
+            key: key,
+            value: value.toDouble().clamp(0, 100),
+            max: 100,
+            divisions: 20,
+            label: '$value%',
+            onChanged: enabled ? (v) => set(v.round()).then((_) => store.touch()) : null,
+          ),
+        ),
+        SizedBox(width: 40, child: Text('$value%', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, color: Lumi.inkSoft))),
+      ]);
+
+  Widget _choices(Map<String, String> all, String now, Future<void> Function(String) set) => Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final e in all.entries)
+          SoftChoice(label: e.value, selected: now == e.key, onTap: () => set(e.key).then((_) => store.touch())),
+      ]);
+
+  List<Widget> _soundSection() {
+    final p = store.prefs;
+    final audio = Services.audio;
+    Future<void> set(AudioTrack t, int v) => audio?.setVolume(t, v) ?? p.setAudioVolume(t.name, v);
+    return [
+      const SectionTitle('聲音'),
+      _card([
+        _switch('全部靜音', '只影響 App 裡的聲音，提醒通知照常響', p.audioMuted, (v) => audio?.setMuted(v) ?? p.setAudioMuted(v), key: const Key('audio-mute')),
+        for (final t in AudioTrack.values)
+          _slider(audioTrackNames[t]!, p.audioVolume(t.name), (v) => set(t, v), key: Key('audio-${t.name}'), enabled: !p.audioMuted),
+      ]),
+    ];
+  }
+
+  List<Widget> _islandSection() {
+    final p = store.prefs;
+    return [
+      const SectionTitle('雲海空島'),
+      _card([
+        _switch('空島小消息', '漂浮信箱飛回來時安靜地通知，晚上 9 點到早上 9 點不打擾。關掉不影響吃藥、喝水等提醒。', p.islandNotices, p.setIslandNotices,
+            key: const Key('island-notices')),
+        const SizedBox(height: 6),
+        const Text('驚喜節奏', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+        const SizedBox(height: 6),
+        _choices(const {'standard': '標準　30 分・1 時・2 時', 'relaxed': '悠閒　1 時・2 時・4 時'}, p.islandRhythm, p.setIslandRhythm),
+        const SizedBox(height: 4),
+        const Text('悠閒只是放慢，不會少拿到任何內容。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+        const SizedBox(height: 12),
+        const Text('空島時間', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+        const SizedBox(height: 6),
+        _choices(const {'auto': '跟隨現實', 'dawn': '固定晨曦', 'day': '白天', 'dusk': '黃昏', 'night': '星空'}, p.islandTime, p.setIslandTime),
+      ]),
+    ];
+  }
+
+  List<Widget> _qualitySection() {
+    final p = store.prefs;
+    return [
+      const SectionTitle('畫質與效能'),
+      _card([
+        _choices(const {'flagship': '旗艦極致', 'saver': '省電平衡'}, p.qualityMode, p.setQualityMode),
+        const SizedBox(height: 4),
+        const Text('省電平衡會用較小的圖和較慢的動畫，下次進入空島時生效。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+        _switch('遠景降幀', '縮小看整座島時，建築動畫放慢一半', p.farLowFps, p.setFarLowFps),
+        _slider('粒子密度', p.particles, p.setParticles, key: const Key('particles')),
+        _switch('震動回饋', '抱起朋友、擺放建築時輕輕震一下', p.haptics, p.setHaptics),
+      ]),
+    ];
   }
 
   Future<void> _import() async {
