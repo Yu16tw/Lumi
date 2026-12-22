@@ -20,8 +20,8 @@
  "noah": {
   "kind": "final",
   "iou": 0.945,
-  "lab": 4.7,
-  "lab90": 10.2
+  "lab": 5.0,
+  "lab90": 10.3
  },
  "milulu": {
   "kind": "final",
@@ -49,9 +49,9 @@
  },
  "doris": {
   "kind": "final",
-  "iou": 0.956,
-  "lab": 6.6,
-  "lab90": 12.9
+  "iou": 0.975,
+  "lab": 7.0,
+  "lab90": 13.1
  },
  "chichiro": {
   "kind": "final",
