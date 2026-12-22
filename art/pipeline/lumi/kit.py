@@ -270,7 +270,7 @@ class Rig:
         self.root = B.pivot(self.t, (0, 0, 0))
         self.bd = B.Build(fid, self.root)
         self.bd.joints = {}
-        self.fur = fur.fur_material(self.t + "Fur", **{**dict(sheen=0.42, roughness=0.36, radial=0.80, coat=0.04, ambient=0.09, tip_power=0.85), **furkw})
+        self.fur = fur.fur_material(self.t + "Fur", **{**dict(sheen=0.42, roughness=0.36, radial=0.80, coat=0.04, ambient=0.055, tip_power=0.85), **furkw})
         self.on = {"head": [], "body": [], "root": [], "feet": []}
         self.soft, self.rng = [], np.random.default_rng(seed)
 

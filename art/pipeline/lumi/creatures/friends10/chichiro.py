@@ -33,7 +33,7 @@ EXPR_DEFAULT = {"idle": "chi_wonder", "happy": "joy", "sleep": "sleep", "interac
 F.EXPRESSIONS.setdefault("chi_wonder", dict(eyes="open", mouth="open", brows="none", blush=0.4))
 CLOSEUP = (1.42, 1.90)
 SHOT = dict(yaw=42, pitch=4, size=2.24, crop=None)
-LIGHT = dict(key=350, fill=80, rim=1500, top=360, world=0.36, key_col="#FFEAD2", fill_col="#E4ECFF",
+LIGHT = dict(key=385, fill=68, rim=1500, top=324, world=0.28, key_col="#FFEAD2", fill_col="#E4ECFF",
              rim_l="#FFE0B8", rim_r="#FFE6C8", top_col="#FFF1DE", sky="#EEF0FF", ground="#EAD2B6")
 
 

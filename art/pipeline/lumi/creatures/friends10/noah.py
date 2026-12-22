@@ -32,7 +32,7 @@ EXPR_DEFAULT = {"idle": "noah_drowsy", "happy": "joy", "sleep": "sleep", "intera
 F.EXPRESSIONS.setdefault("noah_drowsy", dict(eyes="open", lid=0.16, lid_tilt=-3, mouth="smile", brows="none", blush=0.7))
 CLOSEUP = (1.30, 1.95)
 SHOT = dict(yaw=20, pitch=5, size=2.66, crop=None)
-LIGHT = dict(key=370, fill=85, rim=1250, top=340, world=0.40, key_col="#FFF0E0", fill_col="#DCE8FF",
+LIGHT = dict(key=407, fill=72, rim=1250, top=306, world=0.31, key_col="#FFF0E0", fill_col="#DCE8FF",
              rim_l="#FFE4C4", rim_r="#FFE8D0", top_col="#FFF4EA", sky="#E8F0FF", ground="#F0DEDA")
 
 

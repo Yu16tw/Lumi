@@ -33,7 +33,7 @@ EXPR_DEFAULT = {"idle": "vera_gaze", "happy": "joy", "sleep": "sleep", "interact
 F.EXPRESSIONS.setdefault("vera_gaze", dict(eyes="open", mouth="smile", brows="none", blush=0.35))
 CLOSEUP = (1.28, 1.95)
 SHOT = dict(yaw=-3, pitch=4, size=2.60, crop=None)
-LIGHT = dict(key=350, fill=85, rim=1150, top=340, world=0.38, key_col="#FFF0DE", fill_col="#E4E4FF",
+LIGHT = dict(key=385, fill=72, rim=1150, top=306, world=0.3, key_col="#FFF0DE", fill_col="#E4E4FF",
              rim_l="#FFEBD2", rim_r="#FFF0DC", top_col="#FFF4E6", sky="#EEF0FF", ground="#EFDCC4")
 
 
