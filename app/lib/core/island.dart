@@ -170,6 +170,9 @@ class Placement {
         collectedAt: r['last_collected_at'] as int?,
       );
 
+  Placement withLevel(int l) =>
+      Placement(id: id, defId: defId, x: x, y: y, flipped: flipped, placedAt: placedAt, level: l, collectedAt: collectedAt);
+
   Placement moved(int nx, int ny, {bool? flip}) =>
       Placement(id: id, defId: defId, x: nx, y: ny, flipped: flip ?? flipped, placedAt: placedAt, level: level, collectedAt: collectedAt);
 }

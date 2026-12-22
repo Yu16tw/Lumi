@@ -29,7 +29,7 @@ class Lore {
     return Lore._(m);
   }
 
-  static Future<Lore> load([AssetBundle? bundle]) async => parse(await (bundle ?? rootBundle).loadString(kLoreAsset));
+  static Future<Lore> load([AssetBundle? bundle]) async => parse(await (bundle ?? rootBundle).loadString(kLoreAsset, cache: false));
 
   Map<String, dynamic> get _friends => _m['friends'] as Map<String, dynamic>;
   Iterable<String> get friends => _friends.keys;
@@ -48,6 +48,11 @@ class Lore {
     if (g is Map && key != null && g[key] is List) return (g[key] as List).cast<String>();
     return const [];
   }
+
+  /// Ids of the three buildings a friend has its own lines for.
+  List<String> favouritesOf(String id) => [
+    ...(((((_friends[id] as Map?)?['lines'] as Map?)?['building'] as Map?) ?? const {}).keys.cast<String>()),
+  ];
 
   List<String> allLines(String id) {
     Iterable<String> walk(Object? v) sync* {

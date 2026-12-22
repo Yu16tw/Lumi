@@ -116,6 +116,37 @@ final friendSpecs = <String, FriendSpec>{
 
 final friendOfPost = <Post, FriendSpec>{for (final f in friendSpecs.values) f.post: f};
 
+/// Which post looks after a building category. The order board (Lumia) and the
+/// workshop (Doris) have no buildings of their own; they are filled there.
+const postOfCategory = <String, Post>{
+  'garden': Post.garden,
+  'lighting': Post.lighting,
+  'academy': Post.academy,
+  'whimsical': Post.whimsical,
+  'creature_theme': Post.whimsical,
+  'observatory': Post.observatory,
+  'cloud_homes': Post.cloudHomes,
+  'rest': Post.cloudHomes,
+  'paths': Post.paths,
+  'water': Post.water,
+};
+
+/// "08:00–19:00", "05:00–08:00、19:00–00:00" or "全天都一樣".
+String hoursText(FriendSpec f) {
+  final h = f.bestHours;
+  if (h.isEmpty) return '全天都一樣';
+  String two(int v) => '${(v % 24).toString().padLeft(2, '0')}:00';
+  final out = <(int, int)>[];
+  for (final a in h.where((v) => !h.contains((v + 23) % 24)).toList()..sort()) {
+    var b = a;
+    while (h.contains(b % 24)) {
+      b++;
+    }
+    out.add((a, b));
+  }
+  return [for (final (a, b) in out) '${two(a)}–${two(b)}'].join('、');
+}
+
 /// The friends currently helping: friend id -> since when. A friend only has
 /// its own post, so "who is where" is the same as "who is working".
 class Crew {
@@ -195,16 +226,18 @@ int gapBetween(Producer a, Producer b) {
   return math.max(axis(a.x, a.def.w, b.x, b.def.w), axis(a.y, a.def.h, b.y, b.def.h));
 }
 
+/// True when [q] is a path, lamp or water piece close enough to brighten [p].
+bool resonates(Producer p, Producer q, Crew crew) =>
+    q.role == Role.aura && q.placementId != p.placementId && gapBetween(p, q) <= kAuraRange + (crew.has('vera') ? 1 : 0) - 1;
+
 /// Total landscape resonance on [p], after range, friends and cap.
 double auraOn(Producer p, Iterable<Producer> all, {Crew crew = Crew.nobody, int hour = 12}) {
-  final range = kAuraRange + (crew.has('vera') ? 1 : 0);
   final per = periodOfHour(hour);
   final dark = per == Period.night || per == Period.late;
   var sum = 0.0;
   for (final q in all) {
-    if (q.role != Role.aura || q.placementId == p.placementId) continue;
     // "2 cells around": the neighbour may start in the first or second cell away
-    if (gapBetween(p, q) > range - 1) continue;
+    if (!resonates(p, q, crew)) continue;
     var a = auraByLevel[q.level.clamp(1, kMaxLevel) - 1];
     if (q.def.category == 'lighting') a *= 1 + crew.bonus('fiona', hour);
     if (dark) a *= 1 + crew.bonus('vera', hour);
