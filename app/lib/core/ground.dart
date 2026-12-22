@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
-import 'db.dart' show kIslandSize;
+import 'land.dart';
 
 /// What the island is made of: one kind of ground and a height (0 or 1) per cell,
 /// and a layer of paths above it. Buildings stand on top of both.
@@ -107,8 +107,8 @@ class IslandGround {
   /// Counts every change: drawings that were made from it know when they are old.
   int revision = 0;
 
-  static int index(int x, int y) => y * kIslandSize + x;
-  static bool inside(int x, int y) => x >= 0 && y >= 0 && x < kIslandSize && y < kIslandSize;
+  static int index(int x, int y) => y * kGrid + x;
+  static bool inside(int x, int y) => x >= 0 && y >= 0 && x < kGrid && y < kGrid;
 
   Map<int, GroundCell> get cells => _cells;
   GroundCell at(int x, int y) => inside(x, y) ? _cells[index(x, y)] ?? GroundCell.plain : GroundCell.plain;
@@ -160,7 +160,7 @@ class IslandGround {
     final g = IslandGround();
     for (final j in jsonDecode(s) as List) {
       if (j case [final int c, final String t, final int e, final Object? p]) {
-        if (c >= 0 && c < kIslandSize * kIslandSize) g._cells[c] = GroundCell(Terrain.of(t), e == 1 ? 1 : 0, PathStyle.of(p as String?));
+        if (c >= 0 && c < kGrid * kGrid) g._cells[c] = GroundCell(Terrain.of(t), e == 1 ? 1 : 0, PathStyle.of(p as String?));
       }
     }
     return g;

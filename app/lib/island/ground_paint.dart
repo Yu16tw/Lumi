@@ -26,6 +26,9 @@ class GroundPainter {
 
   static String asset(String name) => 'assets/ground/$name.webp';
 
+  /// Pictures that have been loaded so far.
+  int get arrived => _arrived;
+
   @visibleForTesting
   int get recordedZones => _zones.length;
 

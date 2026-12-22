@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumi/core/economy/repo.dart';
 import 'package:lumi/core/economy/rules.dart';
 import 'package:lumi/core/island.dart';
+import 'package:lumi/core/lore.dart';
 import 'package:lumi/core/themes.dart';
 import 'package:lumi/core/db.dart';
 import 'package:lumi/data.dart';
@@ -45,7 +46,7 @@ IslandGame gameWith({List<Placement> placements = const [], IslandGround? ground
     )..onGameResize(Vector2(390, 700));
 
 /// A little town with something of everything.
-IslandGame town() {
+IslandGame town({List<String> Function(String, String, [String?])? own}) {
   final g = terrace(26, 14, 33, 19);
   for (var x = 14; x < 34; x++) {
     g.set(x, 24, const GroundCell(Terrain.grass, 0, PathStyle.stone));
@@ -58,7 +59,7 @@ IslandGame town() {
       g.set(x, y, const GroundCell(Terrain.water, 0, null));
     }
   }
-  return gameWith(ground: g, placements: [
+  return gameWith(ground: g, own: own, placements: [
     Placement(id: 1, defId: 'cream_cloud_house', x: 16, y: 20),
     Placement(id: 2, defId: 'library_rotunda', x: 19, y: 20),
     Placement(id: 3, defId: 'potion_lab', x: 16, y: 26),
@@ -245,7 +246,8 @@ void main() {
     });
 
     test('never two bubbles, never the same words twice in a row, and time to breathe', () {
-      final g = town();
+      final lore = Lore.parse(File('assets/data/friends_lore_v2.json').readAsStringSync());
+      final g = town(own: (id, group, [key]) => lore.linesOf(id, group, key));
       final said = <(double, String, String)>[];
       (String, String)? last;
       double quiet = 0;

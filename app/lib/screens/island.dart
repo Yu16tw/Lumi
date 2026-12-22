@@ -556,12 +556,12 @@ class _IslandScreenState extends State<IslandScreen> {
 
   Future<void> _unlockDialog(String zone) async {
     final game = _game!;
-    final cost = zoneCosts[zone];
-    if (cost == null) return;
+    if (!zoneNames.containsKey(zone)) return;
+    final cost = zoneCost(zone, game.grid.unlocked);
     final can = canUnlockZone(zone, game.grid.unlocked);
     final grant = _catalog!.zoneGrants[zone];
     final grantName = grant == null ? null : _catalog![grant]?.nameZh;
-    final corner = zoneTier(zone) == ZoneTier.corner;
+    final corner = zoneTier(zone) == ZoneTier.secret;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -569,7 +569,7 @@ class _IslandScreenState extends State<IslandScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
         title: Text(zoneNames[zone] ?? zone, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(corner ? '秘境區域・雲海深處' : '外環區域・12 × 12 格',
+          Text(corner ? '秘境・雲海深處' : '新的土地・12 × 12 格',
               style: const TextStyle(color: Lumi.inkSoft, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           Text('吹散雲海需要 $cost 星光（目前 $_starlight）', style: const TextStyle(color: Lumi.ink)),
@@ -750,7 +750,8 @@ class _IslandScreenState extends State<IslandScreen> {
         _inv = {...snap.inventory};
         _offerSquare = false;
       });
-      _game!.flyTo(23.5, 23.5);
+      final o = StarterLayout.originOf(_game!.grid.unlocked);
+      _game!.flyTo(23.5 + o.$1, 23.5 + o.$2);
       await _life?.refresh();
       _toast('學院小廣場佈置好了，建築都送給你，想怎麼改都可以');
     } on IslandError catch (e) {
@@ -1422,7 +1423,7 @@ class _IslandScreenState extends State<IslandScreen> {
           setState(() {});
         } else if (closed) {
           cue(Cue.invalid);
-          _toast(band == PriceBand.legend ? '開拓任一處四角秘境，就能買到${d.nameZh}' : '開拓任一塊外環雲海，就能買到${d.nameZh}');
+          _toast(band == PriceBand.legend ? '開拓任一處秘境，就能買到${d.nameZh}' : '再開拓一塊雲海，就能買到${d.nameZh}');
         } else {
           _buy(d);
         }
@@ -1452,7 +1453,7 @@ class _IslandScreenState extends State<IslandScreen> {
                 owned
                     ? '可擺 $avail・${d.w}×${d.h}'
                     : closed
-                        ? (band == PriceBand.legend ? '開拓秘境後出現' : '開拓外環後出現')
+                        ? (band == PriceBand.legend ? '開拓秘境後出現' : '開拓雲海後出現')
                         : '${d.cost} 星光',
                 key: closed ? Key('closed-${d.id}') : null,
                 style: TextStyle(

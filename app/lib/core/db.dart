@@ -5,10 +5,11 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../data.dart' show heirOf;
+import 'land.dart';
 
 /// Current database schema version. Bump it only together with a new entry in
 /// [lumiMigrations]; never edit or remove an old migration.
-const kDbVersion = 8;
+const kDbVersion = 9;
 const kDbFile = 'lumi.db';
 
 typedef MigrationStep = Future<void> Function(DatabaseExecutor db);
@@ -32,6 +33,7 @@ final lumiMigrations = <Migration>[
   Migration(6, '1.4.0', '空島藍圖（三組擺設快照）與小遊戲紀錄', _v6),
   Migration(7, '1.4.0', '毛球每幾分鐘掉落的星光與素材', _v7),
   Migration(8, '1.4.0', '地形與臺地、步道層、主題系列、開局小廣場', _v8),
+  Migration(9, '1.4.0', '空島擴大成 26 區的圓形浮島，舊島整塊移到中央', _v9),
 ];
 
 const builtinCategories = <List<Object>>[
@@ -181,7 +183,8 @@ Future<void> backfillV3(DatabaseExecutor db) async {
       WHERE l.status = 'done' GROUP BY r.companion''', [DateTime.now().millisecondsSinceEpoch]);
 }
 
-/// The 24 x 24 open heart of the island (zones are 12 x 12, 4 x 4 of them).
+/// Frozen with migration v4: the island of databases 4 to 8 was 48 x 48 cells, 4 x 4
+/// zones, and began with its 24 x 24 heart. Migration v9 moves all of it.
 const kStartZones = ['zone_1_1', 'zone_1_2', 'zone_2_1', 'zone_2_2'];
 const kIslandSize = 48;
 
@@ -394,6 +397,95 @@ Future<void> _v8(DatabaseExecutor db) async {
   await db.execute('ALTER TABLE island_state ADD COLUMN starter_layout_applied INTEGER NOT NULL DEFAULT 0');
 }
 
+/// The island grows from 4 x 4 to 6 x 6 squares, 26 of them land. The old island
+/// is moved as one piece into the middle, 12 cells in both directions: every
+/// building, path, terrace, find, friend, blueprint, opened square and the camera.
+///
+/// Three tables only accept cells of the old size. They get new ones with the same
+/// name, and every row with every column and id is copied over. The old tables stay
+/// behind under another name: nothing is dropped, nothing is deleted. All of it
+/// happens inside the one transaction of the update; an error leaves everything as
+/// it was.
+Future<void> _v9(DatabaseExecutor db) async {
+  Future<void> anew(String table, String create, String cell) async {
+    final old = '${table}_48';
+    await db.execute('ALTER TABLE $table RENAME TO $old');
+    await db.execute(create);
+    final cols = [for (final r in await db.rawQuery('PRAGMA table_info($old)')) r['name'] as String];
+    await db.execute('INSERT INTO $table(${cols.join(', ')}) SELECT ${cols.map((c) => c == 'cell' ? cell : c).join(', ')} FROM $old');
+    final before = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $old'));
+    final after = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $table'));
+    if (before != after) throw StateError('$table: $after of $before rows copied');
+  }
+
+  const moved = '(cell / 48 + 12) * 72 + cell % 48 + 12';
+  await anew('island_placements', '''CREATE TABLE island_placements(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    building_def_id TEXT NOT NULL,
+    grid_x INTEGER NOT NULL CHECK (grid_x >= 0 AND grid_x < 72),
+    grid_y INTEGER NOT NULL CHECK (grid_y >= 0 AND grid_y < 72),
+    is_flipped INTEGER NOT NULL DEFAULT 0,
+    placed_at INTEGER NOT NULL,
+    level INTEGER NOT NULL DEFAULT 1,
+    last_collected_at INTEGER,
+    theme_series TEXT)''', moved);
+  await db.execute('CREATE INDEX idx_placements_cell_72 ON island_placements(grid_x, grid_y)');
+  // numbers of buildings that were put away long ago are not given out again
+  await db.execute("UPDATE sqlite_sequence SET seq = (SELECT seq FROM sqlite_sequence WHERE name = 'island_placements_48') "
+      "WHERE name = 'island_placements' AND EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'island_placements_48')");
+  await db.execute("INSERT INTO sqlite_sequence(name, seq) SELECT 'island_placements', seq FROM sqlite_sequence "
+      "WHERE name = 'island_placements_48' AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'island_placements')");
+  await anew('island_terrain', '''CREATE TABLE island_terrain(
+    cell INTEGER PRIMARY KEY CHECK (cell >= 0 AND cell < 5184),
+    terrain_type TEXT NOT NULL DEFAULT 'grass',
+    elevation INTEGER NOT NULL DEFAULT 0 CHECK (elevation IN (0, 1)))''', moved);
+  await anew('island_paths', '''CREATE TABLE island_paths(
+    cell INTEGER PRIMARY KEY CHECK (cell >= 0 AND cell < 5184),
+    path_type TEXT NOT NULL,
+    placed_at INTEGER NOT NULL)''', moved);
+  await moveToTheMiddle(db);
+}
+
+const _by = 12; // frozen with v9, like everything it uses
+
+/// The number of a cell of the small island on the large one.
+int cellV9(int c) => (c ~/ 48 + _by) * 72 + c % 48 + _by;
+String _zoneV9(String z) {
+  final p = z.split('_');
+  return 'zone_${int.parse(p[1]) + 1}_${int.parse(p[2]) + 1}';
+}
+
+/// The data part of v9: turns the places of the small island into those of the
+/// large one, except for the numbered cells of ground and paths ([cellV9]). Also
+/// used for backups that were made on the small island.
+Future<void> moveToTheMiddle(DatabaseExecutor db) async {
+  for (final t in const ['island_placements', 'creature_states', 'island_finds', 'friend_drops']) {
+    await db.execute('UPDATE $t SET grid_x = grid_x + ?, grid_y = grid_y + ?', [_by, _by]);
+  }
+  for (final r in await db.query('island_state')) {
+    final zones = {...(jsonDecode(r['unlocked_zones_json'] as String) as List).cast<String>(), ...kStartZones}.map(_zoneV9).toList()..sort();
+    await db.update('island_state', {
+      'map_width': 72, 'map_height': 72, 'unlocked_zones_json': jsonEncode(zones), //
+      'camera_x': (r['camera_x'] as num) + _by, 'camera_y': (r['camera_y'] as num) + _by,
+    }, where: 'id = ?', whereArgs: [r['id']]);
+  }
+  for (final r in await db.query('island_blueprints')) {
+    final layout = [
+      for (final j in jsonDecode(r['layout_json'] as String) as List)
+        if (j case [final Object id, final num x, final num y, ...final rest]) [id, x + _by, y + _by, ...rest] else j,
+    ];
+    final ground = r['ground_json'] as String?;
+    await db.update('island_blueprints', {
+      'layout_json': jsonEncode(layout),
+      if (ground != null)
+        'ground_json': jsonEncode([
+          for (final j in jsonDecode(ground) as List)
+            if (j case [final int c, ...final rest]) [cellV9(c), ...rest] else j,
+        ]),
+    }, where: 'slot = ?', whereArgs: [r['slot']]);
+  }
+}
+
 /// Values of `island_state.starter_layout_applied`.
 const kStarterNever = 0, kStarterDone = 1, kStarterWaiting = 2;
 
@@ -402,6 +494,12 @@ const kStarterNever = 0, kStarterDone = 1, kStarterWaiting = 2;
 Future<void> markNewGame(DatabaseExecutor db, int version) async {
   if (version < 8) return;
   await db.update('island_state', {'starter_layout_applied': kStarterWaiting}, where: 'id = ?', whereArgs: [1]);
+  if (version < 9) return;
+  // a new island begins at the south coast instead of the middle
+  await db.update('island_state', {
+    'unlocked_zones_json': jsonEncode(kFirstZones), 'camera_x': kFirstView.$1, 'camera_y': kFirstView.$2, 'camera_zoom': kFirstView.$3, //
+  }, where: 'id = ?', whereArgs: [1]);
+  await db.execute('UPDATE creature_states SET grid_y = grid_y + ?', [kFirstSouth]);
 }
 
 /// Hands everything the first six friends had over to the new ten: friendship,

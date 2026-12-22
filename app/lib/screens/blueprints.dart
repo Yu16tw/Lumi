@@ -51,6 +51,7 @@ class _PlanPainter extends CustomPainter {
       ], true);
     for (var zy = 0; zy < kZonesPerSide; zy++) {
       for (var zx = 0; zx < kZonesPerSide; zx++) {
+        if (!isLand(zx, zy)) continue;
         canvas.drawPath(tile(zx * kZoneCells, zy * kZoneCells, kZoneCells, kZoneCells),
             Paint()..color = unlocked.contains(zoneId(zx, zy)) ? const Color(0xFFD5EBCD) : const Color(0xFFE9E4F3));
       }

@@ -495,12 +495,12 @@ int rebalancedPrice(String id, int w, int oldCost) {
   };
 }
 
-/// Large landmarks wait for the first cleared cloud zone, legends for a secret
-/// corner. Buildings that are already owned stay owned.
+/// Large landmarks wait for the first cleared cloud zone, legends for a hidden
+/// place. Buildings that are already owned stay owned.
 bool bandOpen(PriceBand band, Set<String> unlockedZones) => switch (band) {
   PriceBand.basic || PriceBand.medium => true,
-  PriceBand.large => unlockedZones.any((z) => zoneTier(z) != ZoneTier.start),
-  PriceBand.legend => unlockedZones.any((z) => zoneTier(z) == ZoneTier.corner),
+  PriceBand.large => unlockedZones.length > kFreeZones,
+  PriceBand.legend => unlockedZones.any((z) => zoneTier(z) == ZoneTier.secret),
 };
 
 // ---------------------------------------------------------------- mini-games

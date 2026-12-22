@@ -22,6 +22,7 @@ import 'iso.dart';
 import 'loops.dart';
 import 'moods.dart';
 import 'roaming.dart';
+import 'scenery.dart';
 
 export 'day_phase.dart';
 export 'iso.dart';
@@ -30,7 +31,8 @@ export 'iso.dart';
 /// buildings and the creatures are painted straight onto one canvas, culled
 /// to the viewport (+2 cells), depth-sorted, and lit for the time of day.
 /// Coordinates, heights and who covers whom: iso.dart.
-const kMinZoom = 0.35;
+/// Far enough away to see the whole island on a phone.
+const kMinZoom = 0.10;
 const kMaxZoom = 2.0;
 const kLowDetailZoom = 0.55;
 const kCullBuffer = 2;
@@ -83,7 +85,7 @@ class SpriteMeta {
 }
 
 class Shaders {
-  ui.FragmentProgram? cloud, dayNight, water;
+  ui.FragmentProgram? cloud, dayNight, water, fall;
   bool failed = false;
 
   static Future<Shaders> load() async {
@@ -92,6 +94,7 @@ class Shaders {
       s.cloud = await ui.FragmentProgram.fromAsset('shaders/cloud_sea.frag');
       s.dayNight = await ui.FragmentProgram.fromAsset('shaders/day_night_emissive.frag');
       s.water = await ui.FragmentProgram.fromAsset('shaders/water_shimmer.frag');
+      s.fall = await ui.FragmentProgram.fromAsset('shaders/waterfall.frag');
     } catch (e) {
       // No white screen: everything has a plain colour-filter fallback.
       s.failed = true;
@@ -205,6 +208,7 @@ class IslandGame extends FlameGame {
     TextureCache<ui.Image>? textures,
     Future<ui.Image?> Function(String asset)? loadGround,
   }) : groundArt = GroundPainter(loadGround ?? loadAssetImage),
+       _loadPicture = loadGround ?? loadAssetImage,
        textures = textures ?? (kIsWeb ? imageTextureCache(budgetBytes: 96 << 20) : imageTextureCache()) {
     // Everything the Flutter overlay reads is ready before the first frame;
     // onLoad only adds the async parts (shaders, sprite metadata).
@@ -214,9 +218,12 @@ class IslandGame extends FlameGame {
     companionId = snapshot.companion;
     for (final c in creatures) {
       final st = snapshot.creatures[c.id];
-      actors.add(CreatureActor(c, (st?.x ?? 24) + 0.5, (st?.y ?? 24) + 0.5));
+      actors.add(CreatureActor(c, (st?.x ?? kGrid ~/ 2) + 0.5, (st?.y ?? kGrid ~/ 2) + 0.5));
     }
   }
+
+  final Future<ui.Image?> Function(String asset) _loadPicture;
+  late final Scenery scenery = Scenery(_loadPicture, groundArt);
 
   final BuildingCatalog catalog;
   IslandSnapshot snapshot;
@@ -458,8 +465,13 @@ class IslandGame extends FlameGame {
   void panBy(Offset screenDelta) {
     _camGoal = null;
     cam -= screenDelta / zoom;
-    final lim = gridToWorld(kGrid.toDouble(), kGrid.toDouble());
-    cam = Offset(cam.dx.clamp(-kGrid * kTileW / 2, kGrid * kTileW / 2), cam.dy.clamp(-kTileH * 4, lim.dy + kTileH * 4));
+    _keepInSight();
+  }
+
+  /// The island never leaves the screen: the middle of the view stays above it.
+  void _keepInSight() {
+    final b = coastBounds;
+    cam = Offset(cam.dx.clamp(b.left, b.right), cam.dy.clamp(b.top, b.bottom + 120));
   }
 
   void zoomAt(double newZoom, Offset focal) {
@@ -467,6 +479,7 @@ class IslandGame extends FlameGame {
     zoom = newZoom.clamp(kMinZoom, kMaxZoom);
     final after = screenToWorld(focal);
     cam += before - after;
+    _keepInSight();
   }
 
   void persistCamera() {
@@ -734,7 +747,7 @@ class IslandGame extends FlameGame {
       ('等一下要去哪裡呀？', '還沒想好，先一起發呆'),
       ('分你一半的雲', '那我分你一半的星星'),
     ];
-    final fresh = lines.where((l) => !bubbles.recent.contains(l.$1) && !bubbles.recent.contains(l.$2)).toList();
+    final fresh = lines.where((l) => bubbles.isNews(a.id, l.$1) && bubbles.isNews(b.id, l.$2)).toList();
     if (fresh.isNotEmpty) {
       final l = fresh[_rng.nextInt(fresh.length)];
       _reply(a, [l.$1], 2.2);
@@ -1032,7 +1045,7 @@ class IslandGame extends FlameGame {
     final x = g.$1.floor(), y = g.$2.floor();
     if (!IslandGrid.inBounds(x, y)) return null;
     final z = zoneOfCell(x, y);
-    return grid.unlocked.contains(z) ? null : z;
+    return grid.unlocked.contains(z) || !zoneNames.containsKey(z) ? null : z;
   }
 
   // ------------------------------------------------------------ build mode
@@ -1170,14 +1183,17 @@ class IslandGame extends FlameGame {
     canvas.translate(size.x / 2, size.y / 2);
     canvas.scale(zoom);
     canvas.translate(-cam.dx, -cam.dy);
-    final vis = visibleCells();
+    final vis = visibleCells(), view = Rect.fromCenter(center: cam, width: size.x / zoom, height: size.y / zoom);
+    final air = SceneLight(l.r, l.g, l.b, l.night, l.filter, (l.r, l.g, l.b, l.sat)), rich = !saver && !lowDetail;
+    scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: shaders.fall, shaders: _shaders);
     _drawGround(canvas, vis, l);
     if (!buildMode && !photoMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);
     _drawDistricts(canvas, vis, l);
     if (!photoMode) _drawFindHints(canvas, vis);
     if (!buildMode && !photoMode) _drawReady(canvas, vis);
-    _drawLockedZones(canvas);
+    _drawLockedZones(canvas, view, l);
+    scenery.before(canvas, view, air, time, rich: rich, calm: calm);
     if (buildMode) _drawBuildOverlay(canvas, vis);
     for (final p in _particles) {
       canvas.save();
@@ -1388,23 +1404,9 @@ class IslandGame extends FlameGame {
     }
   }
 
-  /// Lawn of a zone, and the earth below its two front edges when nothing is there.
+  /// Lawn of a zone.
   void _zoneBase(Canvas canvas, int zx, int zy, ColorFilter filter) {
-    final side = Paint()..colorFilter = filter;
-    final frontX = zx + 1 >= kZonesPerSide || !grid.unlocked.contains(zoneId(zx + 1, zy));
-    final frontY = zy + 1 >= kZonesPerSide || !grid.unlocked.contains(zoneId(zx, zy + 1));
-    final x1 = (zx + 1) * kZoneCells, y1 = (zy + 1) * kZoneCells, x0 = zx * kZoneCells, y0 = zy * kZoneCells;
-    const depth = 46.0;
-    if (frontX) {
-      final a = gridToWorld(x1, y0), b = gridToWorld(x1, y1);
-      side.shader = ui.Gradient.linear(a, a + const Offset(0, depth), [const Color(0xFFC9A68F), const Color(0xFF8F7AA8)]);
-      canvas.drawPath(Path()..addPolygon([a, b, b + const Offset(0, depth), a + const Offset(0, depth * 0.7)], true), side);
-    }
-    if (frontY) {
-      final a = gridToWorld(x0, y1), b = gridToWorld(x1, y1);
-      side.shader = ui.Gradient.linear(a, a + const Offset(0, depth), [const Color(0xFFB99784), const Color(0xFF7E6B99)]);
-      canvas.drawPath(Path()..addPolygon([a, b, b + const Offset(0, depth), a + const Offset(0, depth * 0.7)], true), side);
-    }
+    final x0 = zx * kZoneCells, y0 = zy * kZoneCells;
     final lawn = _zonePath(zx, zy, grow: 0.012);
     canvas.drawPath(lawn, groundArt.terrainPaint(Terrain.grass, filter));
     // large soft patches of light and shade, so that the lawn does not look like wallpaper
@@ -1428,14 +1430,15 @@ class IslandGame extends FlameGame {
     final paint = Paint();
     if (prog != null) {
       final sh = _shaders.of(key ?? 'sky', prog);
-      final origin = clip == null ? cam - Offset(size.x / 2, size.y / 2) / zoom : Offset.zero;
+      // the sky is far away: it follows the camera and the zoom only half
+      final far = math.sqrt(zoom), origin = clip == null ? cam * 0.5 - Offset(size.x / 2, size.y / 2) / far : Offset.zero;
       sh
         ..setFloat(0, screenRect.width)
         ..setFloat(1, screenRect.height)
         ..setFloat(2, _t)
         ..setFloat(3, origin.dx)
         ..setFloat(4, origin.dy)
-        ..setFloat(5, clip == null ? zoom : 1.0)
+        ..setFloat(5, clip == null ? far : 1.0)
         ..setFloat(6, light.night)
         ..setFloat(7, dissolve);
       paint.shader = sh;
@@ -1456,18 +1459,71 @@ class IslandGame extends FlameGame {
     }
   }
 
-  void _drawLockedZones(Canvas canvas) {
+  Path? _blanket;
+  List<(Offset, double, bool)> _tufts = const [];
+  int _blanketOf = -1;
+
+  /// Squares that have not been opened lie under one blanket of clouds; its border
+  /// is made of puffs, so that no straight line is seen. The coast stays free.
+  void _drawLockedZones(Canvas canvas, Rect view, Lighting l) {
+    final open = grid.unlocked.length;
+    if (_blanketOf != open) {
+      _blanketOf = open;
+      Path? all;
+      final tufts = <(Offset, double, bool)>[];
+      for (final id in allZones()) {
+        if (grid.unlocked.contains(id)) continue;
+        final z = zoneXY(id), p = _zonePath(z.zx, z.zy, grow: 0.02);
+        all = all == null ? p : Path.combine(PathOperation.union, all, p);
+        for (final (dx, dy) in const [(1, 0), (0, 1), (-1, 0), (0, -1)]) {
+          if (isLand(z.zx + dx, z.zy + dy) && !grid.unlocked.contains(zoneId(z.zx + dx, z.zy + dy))) continue;
+          for (var k = 0; k < 7; k++) {
+            final along = (k + 0.5) / 7 * kZoneCells, h = (z.zx * 71 + z.zy * 131 + dx * 17 + dy * 29 + k * 53) % 97 / 97;
+            final x = z.zx * kZoneCells + (dx == 0 ? along : (dx > 0 ? kZoneCells - 0.5 : 0.5)), y = z.zy * kZoneCells + (dy == 0 ? along : (dy > 0 ? kZoneCells - 0.5 : 0.5));
+            tufts.add((gridToWorld(x + (h - 0.5) * 0.8, y + (0.5 - h) * 0.8), 118 + 46 * h, h > 0.5));
+          }
+        }
+      }
+      tufts.sort((a, b) => a.$1.dy.compareTo(b.$1.dy));
+      _blanket = all;
+      _tufts = tufts;
+    }
+    final blanket = _blanket;
+    if (blanket != null && blanket.getBounds().overlaps(view)) _drawCloudSea(canvas, blanket.getBounds(), blanket, 1, key: 'blanket');
+    final puff = scenery.image('cloud_b');
+    if (puff != null) {
+      final src = Rect.fromLTWH(0, 0, puff.width.toDouble(), puff.height.toDouble());
+      final p = Paint()
+        ..colorFilter = l.filter
+        ..filterQuality = FilterQuality.low;
+      for (final (i, (at, w, flip)) in _tufts.indexed) {
+        final r = Rect.fromCenter(center: at + Offset(calm ? 0 : 4 * math.sin(time * 0.3 + i), 0), width: flip ? -w : w, height: w * puff.height / puff.width);
+        if (!Rect.fromCenter(center: at, width: w * 1.2, height: w).overlaps(view)) continue;
+        if (flip) {
+          canvas
+            ..save()
+            ..translate(at.dx * 2, 0)
+            ..scale(-1, 1)
+            ..drawImageRect(puff, src, Rect.fromCenter(center: at, width: w, height: r.height), p)
+            ..restore();
+        } else {
+          canvas.drawImageRect(puff, src, r, p);
+        }
+      }
+    }
+    for (final e in _dissolving.entries) {
+      final z = zoneXY(e.key), path = _zonePath(z.zx, z.zy, grow: 0.6);
+      _drawCloudSea(canvas, path.getBounds(), path, 1, dissolve: e.value, key: e.key);
+    }
+    if (photoMode) return;
     for (final id in allZones()) {
-      final dis = _dissolving[id];
-      if (grid.unlocked.contains(id) && dis == null) continue;
+      if (grid.unlocked.contains(id)) continue;
       final z = zoneXY(id);
-      final path = _zonePath(z.zx, z.zy, grow: 0.6);
-      _drawCloudSea(canvas, path.getBounds(), path, 1, dissolve: dis ?? 0, key: id);
-      if (dis != null || photoMode) continue;
       final c = gridToWorld(z.zx * kZoneCells + 6.0, z.zy * kZoneCells + 6.0);
+      if (!view.inflate(160).contains(c)) continue;
       final can = canUnlockZone(id, grid.unlocked);
-      final label = can ? '${zoneNames[id]}\n${zoneCosts[id]} 星光' : '${zoneNames[id]}\n先解鎖旁邊的區域';
-      _label(canvas, c, label, can ? const Color(0xFF9C84D6) : const Color(0xFFB8AFC6), big: zoneTier(id) == ZoneTier.corner);
+      final label = can ? '${zoneNames[id]}\n${zoneCost(id, grid.unlocked)} 星光' : '${zoneNames[id]}\n先解鎖旁邊的區域';
+      _label(canvas, c, label, can ? const Color(0xFF9C84D6) : const Color(0xFFB8AFC6), big: zoneTier(id) == ZoneTier.secret);
     }
   }
 
@@ -2081,6 +2137,7 @@ class IslandGame extends FlameGame {
   void onRemove() {
     _shaders.clear();
     groundArt.dispose();
+    scenery.dispose();
     textures.dispose();
     super.onRemove();
   }

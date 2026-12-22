@@ -89,6 +89,8 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
   final tables = (data['tables'] as Map).cast<String, dynamic>();
   if (tables['categories'] is! List || tables['reminders'] is! List) throw BackupError('備份檔內容不完整');
 
+  // made before the island grew, and restored on a large one
+  final smallIsland = schema < 9 && await db.getVersion() >= 9;
   await db.transaction((txn) async {
     final have = await _tables(txn);
     for (final t in backupTables.reversed) {
@@ -101,7 +103,7 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
       for (final row in rows.cast<Map<String, dynamic>>()) {
         await txn.insert(t, {
           for (final e in row.entries)
-            if (cols.contains(e.key)) e.key: e.value,
+            if (cols.contains(e.key)) e.key: smallIsland && e.key == 'cell' ? cellV9((e.value as num).toInt()) : e.value,
         });
       }
     }
@@ -123,6 +125,8 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
     await backfillV4(txn);
     // Backups up to 1.3.0 have no economy yet.
     await backfillV5(txn);
+    // Made on the small island: everything moves to its place on the large one.
+    if (smallIsland) await moveToTheMiddle(txn);
   });
   final pr = data['prefs'];
   if (pr is Map) await prefs.importAll(pr.cast<String, dynamic>());

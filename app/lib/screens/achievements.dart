@@ -113,7 +113,7 @@ class _AchievementScreenState extends State<AchievementScreen> {
     final (icon, color) = _icons[g.id]!;
     final n = g.reached(v), all = n == g.steps.length, next = g.next(v);
     // the two collections have a natural whole; the others just count up
-    final whole = switch (g.id) { 'zones' => '$v / ${kZonesPerSide * kZonesPerSide}', 'buildings' => '$v / $kBuildingCount', _ => '$v ${g.unit}' };
+    final whole = switch (g.id) { 'zones' => '$v / ${kLand.length}', 'buildings' => '$v / $kBuildingCount', _ => '$v ${g.unit}' };
     return Padding(
       key: Key('goal-${g.id}'),
       padding: const EdgeInsets.only(bottom: 8),

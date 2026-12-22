@@ -37,6 +37,7 @@ void main() {
   setUp(() async {
     env = await TestEnv.create();
     db = await env.open(kDbVersion);
+    await openAround24(db);
     clock = Clock(DateTime(2026, 12, 22, 10));
     island = IslandRepo(db, catalog, clock: clock.call);
     await island.load();

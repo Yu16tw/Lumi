@@ -15,12 +15,16 @@ import 'package:lumi/core/starter.dart';
 import 'package:lumi/core/texture_cache.dart';
 import 'package:lumi/core/themes.dart';
 import 'package:lumi/island/island_game.dart';
+import 'package:lumi/island/scenery.dart' show Scenery, coastBounds;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support.dart';
 
 final catalog = BuildingCatalog.parse(File('assets/world/buildings_catalog.json').readAsStringSync());
 const w = 390.0, h = 700.0;
+
+/// What an island from before the great growing has open.
+const kMiddle = {'zone_2_2', 'zone_2_3', 'zone_3_2', 'zone_3_3'};
 
 Future<ui.Image?> loadFile(String key) async {
   final at = key.lastIndexOf('@'), down = at < 0 ? 1 : int.parse(key.substring(at + 1));
@@ -91,8 +95,8 @@ void main() {
     await StarterLayout.applyIfNew(repo);
     final g = gameOf(await repo.load());
     g
-      ..cam = gridToWorld(23.5, 23)
-      ..zoom = 1.0;
+      ..cam = gridToWorld(kFirstView.$1, kFirstView.$2)
+      ..zoom = kFirstView.$3;
     for (final p in [DayPhase.day, DayPhase.dusk, DayPhase.night]) {
       g.forcedPhase = p;
       await settle(g, 60);
@@ -102,6 +106,20 @@ void main() {
     expect(g.groundArt.recordedZones, greaterThan(0));
   }, timeout: const Timeout(Duration(seconds: 90)));
 
+  test('the whole island, its coast, the bay and the north', () async {
+    await StarterLayout.applyIfNew(repo);
+    final g = gameOf(await repo.load());
+    for (final (name, at, z, p) in [('whole', coastBounds.center + const Offset(0, 120), 0.105, DayPhase.day), ('coast', gridToWorld(32, 74), 0.55, DayPhase.day), ('bay', gridToWorld(62, 50), 0.42, DayPhase.dusk), ('north', gridToWorld(12, 12), 0.30, DayPhase.dawn)]) {
+      g
+        ..cam = at
+        ..zoom = z
+        ..forcedPhase = p;
+      await settle(g, 25);
+      await keep(g, 'view_$name');
+    }
+    expect(g.scenery.loaded, Scenery.names.length);
+  }, timeout: const Timeout(Duration(seconds: 90)));
+
   test('all grounds and paths', () async {
     final s = await repo.load();
     final ground = IslandGround();
@@ -109,19 +127,19 @@ void main() {
       for (var y = 0; y < 5; y++) {
         for (var x = 0; x < 5; x++) {
           if ((x == 0 || x == 4) && (y == 0 || y == 4)) continue;
-          ground.set(12 + (i % 4) * 6 + x, 12 + (i ~/ 4) * 6 + y, GroundCell(t, t != Terrain.water && x > 0 && x < 4 && y > 0 && y < 4 && i > 0 ? 1 : 0, null));
+          ground.set(24 + (i % 4) * 6 + x, 24 + (i ~/ 4) * 6 + y, GroundCell(t, t != Terrain.water && x > 0 && x < 4 && y > 0 && y < 4 && i > 0 ? 1 : 0, null));
         }
       }
     }
     for (final (i, p) in PathStyle.values.indexed) {
-      final y = 25 + (i % 5) * 2, x0 = 12 + (i ~/ 5) * 12;
+      final y = 37 + (i % 5) * 2, x0 = 24 + (i ~/ 5) * 12;
       for (var x = x0; x < x0 + 10; x++) {
         ground.set(x, y, GroundCell(ground.terrainAt(x, y), 0, p));
       }
       ground.set(x0 + 3, y + 1, GroundCell(Terrain.grass, 0, p));
     }
-    final g = gameOf(IslandSnapshot(s.unlocked, s.companion, 24, 24, 1, s.inventory, const [], s.creatures, 0, ground: ground));
-    for (final (name, x, y, z, p) in [('grounds', 23.0, 17.5, 0.62, DayPhase.day), ('paths', 23.0, 29.0, 0.62, DayPhase.day), ('paths_night', 23.0, 29.0, 0.62, DayPhase.night), ('close', 26.0, 20.0, 1.3, DayPhase.day)]) {
+    final g = gameOf(IslandSnapshot(kMiddle, s.companion, 36, 36, 1, s.inventory, const [], s.creatures, 0, ground: ground));
+    for (final (name, x, y, z, p) in [('grounds', 35.0, 29.5, 0.62, DayPhase.day), ('paths', 35.0, 41.0, 0.62, DayPhase.day), ('paths_night', 35.0, 41.0, 0.62, DayPhase.night), ('close', 38.0, 32.0, 1.3, DayPhase.day)]) {
       g
         ..cam = gridToWorld(x, y)
         ..zoom = z
@@ -133,11 +151,11 @@ void main() {
 
   test('every series has its own quiet weather', () async {
     final s = await repo.load();
-    final all = {for (var x = 0; x < kZonesPerSide; x++) for (var y = 0; y < kZonesPerSide; y++) zoneId(x, y)};
+    final all = {...kLand};
     final grid = IslandGrid(catalog: catalog, unlocked: all, placements: const []);
     final placed = <Placement>[];
     for (final (i, t) in ThemeSeries.values.indexed) {
-      final x0 = 6 + (i % 4) * 9, y0 = 8 + (i ~/ 4) * 9;
+      final x0 = 18 + (i % 4) * 9, y0 = 20 + (i ~/ 4) * 9;
       final mine = catalog.defs.where((d) => ThemeSeries.of(d.series) == t).toList()..sort((a, b) => a.w * a.h - b.w * b.h);
       for (final d in mine.take(4)) {
         for (final (dx, dy) in const [(0, 0), (3, 0), (0, 3), (3, 3), (2, 2)]) {
@@ -150,8 +168,8 @@ void main() {
       }
     }
     expect({for (final d in districtsOf(placed, catalog)) d.series}, ThemeSeries.values.toSet());
-    final g = gameOf(IslandSnapshot(all, s.companion, 24, 24, 1, s.inventory, placed, s.creatures, 0))..forcedPhase = DayPhase.day;
-    for (final (i, c) in const [(21.0, 13.0), (18.0, 24.0)].indexed) {
+    final g = gameOf(IslandSnapshot(all, s.companion, 36, 36, 1, s.inventory, placed, s.creatures, 0))..forcedPhase = DayPhase.day;
+    for (final (i, c) in const [(33.0, 25.0), (30.0, 36.0)].indexed) {
       g
         ..cam = gridToWorld(c.$1, c.$2)
         ..zoom = 0.62;
@@ -176,18 +194,18 @@ void main() {
       final s = await repo.load();
       const ids = ['twin_cloud_villa', 'starlight_dorm', 'library_rotunda', 'cream_cloud_house', 'potion_lab'];
       final placed = <Placement>[];
-      var x = 17;
+      var x = 29;
       for (var i = 0; i < n; i++) {
         final d = catalog[ids[i]]!;
-        placed.add(Placement(id: i + 1, defId: d.id, x: x, y: 22 + (i.isOdd ? 1 : 0)));
+        placed.add(Placement(id: i + 1, defId: d.id, x: x, y: 34 + (i.isOdd ? 1 : 0)));
         x += d.w;
       }
-      final g = gameOf(IslandSnapshot(s.unlocked, s.companion, 24, 24, 1, s.inventory, placed, s.creatures, 0), budget: 96 << 20)
+      final g = gameOf(IslandSnapshot(kMiddle, s.companion, 36, 36, 1, s.inventory, placed, s.creatures, 0), budget: 96 << 20)
         ..forcedPhase = DayPhase.night
         ..photoMode = true
-        ..cam = gridToWorld(17 + n * 1.3, 23);
+        ..cam = gridToWorld(29 + n * 1.3, 35);
       for (final a in g.actors) {
-        a.x = a.y = 34.5; // out of the picture: only the lights are measured
+        a.x = a.y = 46.5; // out of the picture: only the lights are measured
       }
       await settle(g, 120);
       await keep(g, 'night_$n');

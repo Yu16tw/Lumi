@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:lumi/core/db.dart';
@@ -66,3 +67,11 @@ class Clock {
 
 AppStore makeStore(Database db, Prefs prefs, FakeBackend backend, Clock clock) =>
     AppStore(db: db, prefs: prefs, scheduler: ReminderScheduler(backend), clock: clock.call);
+
+/// Cells 12-35 in both directions. Most tests were written when every island began
+/// there; [openAround24] gives them that piece of land instead of the south coast.
+const testZones = ['zone_1_1', 'zone_1_2', 'zone_2_1', 'zone_2_2'];
+Future<void> openAround24(Database db) async {
+  await db.update('island_state', {'unlocked_zones_json': jsonEncode(testZones), 'camera_x': 24.0, 'camera_y': 24.0, 'camera_zoom': 1.0});
+  await db.execute('UPDATE creature_states SET grid_x = grid_x - 12, grid_y = grid_y - 40');
+}
