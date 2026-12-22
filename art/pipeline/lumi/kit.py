@@ -290,6 +290,7 @@ class Fitted:
         return {**base, **own, **dict(sheen=0.62, ambient=0.50 if self.fit.mode == "hero" else 0.30, coat=0.02, point=True)}
 
     def face_fit(self, face, ob, eye_pic, muzzle_lift):
+        self.skin_ob = ob
         if self.fit and self.fit.mode == "hero" and self.expr == self.idle_expr and "rel_muzzle" in self.fit.d:
             self.fit.face_pic = True                        # the everyday face comes from the picture, other faces are modelled
             for o in [o for o in face.objs if o.name.split(".")[0].split("_")[0].rstrip("-1") in ("Mouth", "MouthLine", "Tongue", "Teeth", "LipTop", "Nose", "Nostril")]:
@@ -326,6 +327,22 @@ class Fitted:
         for o, kw in self.decals:
             if o.name in bpy.data.objects:
                 self.fit.decal(o, **kw)
+        for o in [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("Lid_")]:
+            self.fit.lid(o)
+        if self.fit.mode == "hero" and "eyes" in self.fit.dd:
+            for side in (-1, 1):                        # closed eyes: lids with the fur of the picture under the lash line
+                lash = [o for o in bpy.data.objects if o.name.split(".")[0] == f"Closed_{side}"]
+                if not lash:
+                    continue
+                off = Vector(0.016 * self.fit.b)
+                for o in [o for o in bpy.data.objects if o.name.startswith((f"Closed_{side}", f"SLash_{side}_"))]:
+                    o.matrix_world = Matrix.Translation(off) @ o.matrix_world
+                for o in self.fit.lid_patch(side, [self.skin_ob]):
+                    B.parent_keep(o, hp)
+                    bd.extra.append(o)
+                    o.hide_render = lash[0].hide_render
+                    if o.hide_render:                   # belongs to the blink
+                        bd.eyes.setdefault(side, ([], []))[1].append(o)
         if self.fit.mode == "hero":                     # seen from the angle of the picture: ornaments lifted out of the picture
             for key, where, gone, kw in self.fit.reliefs:
                 p = where if not isinstance(where, str) else {"head": hp, "body": piv, "root": root}.get(where) or bd.joints[where]
@@ -451,7 +468,12 @@ class Rig(Fitted):
         ob = U.ellipsoid(self.t + "Head", self.H, R, shape, *((288, 176) if self.fit else (128, 64)))
         if self.fit and eye_pic and self.fit.mode == "hero" and "eye_depth" in face:
             face = {**face, "eye_depth": face["eye_depth"] * 0.5}             # the bulge is already in the picture; a flat ball keeps the outline exact
+        if self.fit:
+            face = {"lid_arch": 0.22, **face}                                 # soft arched lids instead of a straight cut
+        arch = face.pop("lid_arch", None)
         spec = F.FaceSpec(head_center=tuple(self.H), direction=(0, -1, 0), name=self.id, **face)
+        if arch is not None:
+            spec.lid_arch = arch
         self.face = U.Face2(spec, geo.Surface(ob), **{**dict(hi_tint="#FFFFFF", fibre=0.6, iris_glow=0.16, nose_k=0.17), **eye}).build(self.expr)
         self.bd.face = self.face
         self.headm = ob

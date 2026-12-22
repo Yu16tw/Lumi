@@ -107,6 +107,7 @@ class Refit:
         self.places, self.reliefs = [], []
         self.dd = {"eyes": d["eyes"]} if "eyes" in d.files else {}
         self.know = cv2.imdecode(d["know"], 0).astype(np.float32) / 255 if "know" in d.files else None
+        self.know0 = self.know
         if self.know is not None and MODE == "hero" and "hide" in d.files:
             # the coat right behind an ornament takes the painted-out picture, not the nearest strand in 3D (grey wing on a cream belly)
             h_ = cv2.imdecode(d["hide"], 0).astype(np.float32) / 255
@@ -117,6 +118,65 @@ class Refit:
         self.d = {k: d[k] for k in d.files if k.startswith("rel_")}
         self.pic = lut[cv2.imdecode(d["pic"], 1)[..., ::-1]] if "pic" in d.files else self.img     # coat with the mouth of the picture
         self.bare = cv2.imdecode(d["bare"], 0).astype(np.float32) / 255 if "bare" in d.files else None
+
+        for im in {id(q): q for q in (self.img, self.pic)}.values():
+            self.eyelid_fur(im)
+
+    def eyelid_fur(self, img):
+        """Behind the painted-out eyes: the fur around each eye, mirrored inwards, on top of the
+        smooth local colour. Closed and half-closed lids then look like part of the face."""
+        sy, sx = img.shape[0] / self.a.shape[0], img.shape[1] / self.a.shape[1]
+        for ex, ey, rx, ry, an in self.dd.get("eyes", ()):
+            A, B = 1.32 * rx, 1.32 * ry
+            r = max(A, B) + 2
+            x0, x1 = (int(np.clip((ex + d) * sx, 0, img.shape[1])) for d in (-r, r))
+            y0, y1 = (int(np.clip((ey + d) * sy, 0, img.shape[0])) for d in (-r, r))
+            if x1 - x0 < 8 or y1 - y0 < 8:
+                continue
+            Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+            dx, dy = (X + 0.5) / sx - 0.5 - ex, (Y + 0.5) / sy - 0.5 - ey
+            ca, sa = math.cos(an), math.sin(an)
+            u, v = (dx * ca + dy * sa) / A, (-dx * sa + dy * ca) / B
+            rho = np.hypot(u, v) + 1e-5
+            k = (2 - rho) / rho                                       # mirrored at the rim
+            mx, my = ex + (u * A * ca - v * B * sa) * k, ey + (u * A * sa + v * B * ca) * k
+            tex = cv2.remap(img, ((mx + 0.5) * sx - 0.5).astype(np.float32), ((my + 0.5) * sy - 0.5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            low = cv2.GaussianBlur(tex, (0, 0), max(2.0, 0.22 * min(A, B) * sx))
+            det = np.clip((tex + 0.004) / (low + 0.004), 0.55, 1.7)
+            w = (ss(0.12, 0.45, rho) * ss(1.0, 0.88, rho))[..., None]
+            img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1 + (det - 1) * w).astype(img.dtype)
+
+    def lid(self, o):
+        """Half-closed lid: colour of the fur around the eye, a little shade towards its edge."""
+        P = world_points(o)[0]
+        U, V, _ = self.uvw(P)
+        t = (V - V.min()) / max(1e-6, V.max() - V.min())
+        c = np.clip(self.sample(self.img, U, V), 0, 1) * (0.72 + 0.28 * ss(0.0, 0.55, t))[:, None]
+        n = len(P)
+        for nme, val in (("ref_col", np.c_[c, np.ones(n)]), ("ref_w", np.ones((n, 4)))):
+            at = o.data.color_attributes.get(nme) or o.data.color_attributes.new(nme, "FLOAT_COLOR", "POINT")
+            at.data.foreach_set("color", val.astype(np.float32).ravel())
+        self.picture_material(o)
+
+    def lid_patch(self, side, skins, lift=0.002):
+        """Fine picture of the closed lid, resting on the skin under the lash line."""
+        ex, ey, rx, ry, an = self.dd["eyes"][0 if side < 0 else 1]
+        A, B = 1.30 * rx, 1.30 * ry
+        r = int(max(A, B)) + 2
+        x0, y0 = int(ex) - r, int(ey) - r
+        Y, X = np.mgrid[y0:y0 + 2 * r, x0:x0 + 2 * r].astype(np.float32)
+        ca, sa = math.cos(an), math.sin(an)
+        dx, dy = X - ex, Y - ey
+        rho = np.hypot((dx * ca + dy * sa) / A, (-dx * sa + dy * ca) / B)
+        key = f"lid{side}"
+        self.d[f"rel_{key}"] = cv2.imencode(".png", (ss(1.0, 0.70, rho) * 255).astype(np.uint8))[1]
+        self.d[f"rel_{key}_at"] = np.array([x0, y0])
+        sy, sx = self.img.shape[0] / self.a.shape[0], self.img.shape[1] / self.a.shape[1]
+        c = cv2.remap(self.img, (X + 0.5) * sx - 0.5, (Y + 0.5) * sy - 0.5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        c = np.clip(c, 0, 1)
+        s = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+        self.dd[f"relc_{key}"] = cv2.imencode(".png", (s[..., ::-1] * 255 + 0.5).astype(np.uint8))[1]
+        return self.relief(key, lift=lift, bulge=0.010, step=1.0, skins=skins)
 
     # ---- view plane
     def uvw(self, P):
@@ -230,6 +290,8 @@ class Refit:
         z = np.full(n * n, -9.0)
         self.zh = np.full(n * n, -9.0)                             # with the coat, for things that lie on the fur
         pos, nrm = [], []
+        # ornaments that the picture itself replaces do not hide the coat: its colour there is the painted-out picture
+        orn = {g.name for _, _, gone, _ in self.reliefs for g in gone} | {g.name for gs, _ in self.places for g in gs} if self.mode == "hero" else set()
         for o in objs:
             if o.type not in ("MESH", "CURVES") or "Halo" in o.name or "Dust" in o.name:
                 continue
@@ -239,7 +301,7 @@ class Refit:
             U, V, D = self.uvw(P)
             i = np.clip(((U + 2.5) / self.cell).astype(int), 0, n - 1) + n * np.clip(((V + 2.5) / self.cell).astype(int), 0, n - 1)
             np.maximum.at(self.zh, i, D)
-            if o.type == "MESH" and len(P) > 400:
+            if o.type == "MESH" and len(P) > 400 and o.name not in orn:
                 np.maximum.at(z, i, D)
                 nn = np.empty(len(P) * 3)
                 o.data.vertices.foreach_get("normal", nn)
@@ -274,8 +336,9 @@ class Refit:
         c = self.paint(U, V, raw)
         if raw:
             w = w * ss(0.35, 0.75, self.sample(self.a, U, V))[:, None]
-        if self.know is not None and not raw:                     # neighbours and ornaments in front: that colour is not this coat's
-            w = w * self.sample(self.know, U, V)[:, None]
+        kn = self.know0 if o.get("strict") else self.know
+        if kn is not None and not raw:                            # neighbours and ornaments in front: that colour is not this coat's
+            w = w * self.sample(kn, U, V)[:, None]
         M = self.mirror(o)
         Pm, Rm, Nm = (P @ M[:3, :3].T + M[:3, 3]), (R0 @ M[:3, :3].T + M[:3, 3]), N @ M[:3, :3].T
         Um, Vm, _ = self.uvw(Pm)
@@ -284,12 +347,13 @@ class Refit:
         if raw:
             wm = wm * ss(0.35, 0.75, self.sample(self.a, Um, Vm))[:, None]
         if self.know is not None and not raw:
-            wm = wm * self.sample(self.know, Um, Vm)[:, None]
+            wm = wm * self.sample(kn, Um, Vm)[:, None]
         if o.get("strict"):                                       # limb of one colour: ignore pixels that belong to something else
             L_ = np.array([0.2126, 0.7152, 0.0722])
             ref = math.log(float((proc @ L_).mean()) + 0.01)
-            med = math.log(float(np.median((c @ L_)[w[:, 0] > 0.6])) + 0.01) if (w > 0.6).sum() > 50 else ref
-            ok_ = lambda q: ss(1.0, 0.6, np.abs(np.log(q @ L_ + 0.01) - med))[:, None]
+            med = min(ref + 0.4, math.log(float(np.percentile((c @ L_)[w[:, 0] > 0.6], 35)) + 0.01)) if (w > 0.6).sum() > 50 else ref
+            sat = lambda q: (q.max(1) - q.min(1)) / (q.max(1) + 0.02)
+            ok_ = lambda q: (ss(0.75, 0.40, np.log(q @ L_ + 0.01) - med) * ss(0.80, 0.55, sat(q)))[:, None]
             w, wm = w * ok_(c), wm * ok_(cm)
         if self.mode != "hero":                                   # take the one-sided sunlight out: both sides get the same broad tone
             c, cm = self.even(P, R0, Rm, M, c, w, cm, wm, k)
@@ -559,6 +623,10 @@ class Refit:
         for nme, val in (("ref_col", np.c_[c, np.ones(n)]), ("ref_w", np.c_[w, w, w, np.ones(n)])):
             at = o.data.color_attributes.get(nme) or o.data.color_attributes.new(nme, "FLOAT_COLOR", "POINT")
             at.data.foreach_set("color", val.astype(np.float32).ravel())
+        self.picture_material(o)
+
+    def picture_material(self, o):
+        """Mixes the attributes ref_col / ref_w into the materials of `o`."""
         for s in o.material_slots:
             m = s.material.copy()
             s.material = m

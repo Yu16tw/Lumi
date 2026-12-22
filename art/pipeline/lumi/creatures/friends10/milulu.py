@@ -191,6 +191,7 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
                      density=lambda p, n: fur.smoothstep(-0.30, 0.08, n[:, 1]))
         M_ = Matrix.Translation(rg.H + Vector((s * 0.455, 0.00, 0.320))) @ Euler((math.radians(-4), math.radians(s * 42), math.radians(-s * 10))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * 9.0, to=M_)
+        rg.relief("earL" if s < 0 else "earR", f"Ear{s}", lift=0.004, bulge=0.03)
         q, n = S0.cast(rg.H, (s * 0.335, -0.16, 0.86))
         hn = K.put([_horn(s)], Matrix.Translation(q + n * 0.03) @ Matrix.Rotation(math.radians(s * 14), 4, "Y") @ Matrix.Rotation(math.radians(6), 4, "X") @ Matrix.Scale(1.12, 4))
         rg.add("head", rg.place(hn, at=(255.0, 64.0, 54) if s < 0 else (431, 66, 54)))
