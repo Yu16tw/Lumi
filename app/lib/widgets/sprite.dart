@@ -32,7 +32,7 @@ class _SpriteAnimationState extends State<SpriteAnimation> with SingleTickerProv
   late final Ticker _ticker;
   int _frame = 0;
   bool _done = false;
-  bool _cached = false;
+  bool _cached = false, _still = false;
 
   @override
   void initState() {
@@ -44,6 +44,7 @@ class _SpriteAnimationState extends State<SpriteAnimation> with SingleTickerProv
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
     if (!_cached) {
       _cached = true;
       for (final f in widget.frames) {
@@ -67,6 +68,8 @@ class _SpriteAnimationState extends State<SpriteAnimation> with SingleTickerProv
 
   void _tick(Duration t) {
     final n = widget.frames.length;
+    // comfort setting: endless loops rest, what was asked for still plays
+    if (widget.loop && _still) return;
     final raw = widget.startFrame + (t.inMicroseconds * widget.fps / 1e6).floor();
     int f;
     if (widget.loop) {

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/db.dart' show categoryCompanion;
 import '../core/models.dart';
 import '../core/services.dart';
 import '../data.dart';
+import '../widgets/med_notice.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
@@ -48,7 +51,18 @@ class _ReminderEditorState extends State<ReminderEditor> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    if (_isMed) WidgetsBinding.instance.addPostFrameCallback((_) => _medNotice());
+  }
+
+  void _medNotice() {
+    if (mounted) unawaited(showMedNotice(context));
+  }
+
   void _pickCategory(Category c) {
+    if (c.isMed) _medNotice();
     setState(() {
       final wasDefaultIcon = store.categoryOf(r.categoryId).icon == r.icon;
       final wasDefaultCompanion = categoryCompanion[store.categoryOf(r.categoryId).key] == r.companion;
@@ -298,14 +312,12 @@ class _ReminderEditorState extends State<ReminderEditor> {
                     }),
                     if (r.repeat != Repeat.once) ...[
                       const SizedBox(height: 6),
-                      Row(children: [
+                      Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                         const Text('結束', style: TextStyle(color: Lumi.inkSoft)),
-                        const SizedBox(width: 12),
                         SoftChoice(
                             label: '永久重複',
                             selected: r.endDate == null,
                             onTap: () => setState(() => r = r.copyWith(clearEndDate: true))),
-                        const SizedBox(width: 8),
                         SoftChoice(
                           label: r.endDate == null ? '指定結束日' : '${r.endDate!.year}/${r.endDate!.month}/${r.endDate!.day}',
                           selected: r.endDate != null,
@@ -321,6 +333,7 @@ class _ReminderEditorState extends State<ReminderEditor> {
                   if (_isMed)
                     _card([
                       const _Label('藥物資訊'),
+                      const Text(kMedNotice, key: Key('med-hint'), style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
                       TextField(controller: _medName, decoration: const InputDecoration(labelText: '藥名')),
                       Row(children: [
                         Expanded(
@@ -417,24 +430,20 @@ class _ReminderEditorState extends State<ReminderEditor> {
         ];
       case Repeat.monthly:
         return [
-          Row(children: [
+          Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const Text('每月', style: TextStyle(color: Lumi.inkSoft)),
-            const SizedBox(width: 10),
             DropdownButton<int>(
               value: r.monthDay,
               items: [for (var d = 1; d <= 31; d++) DropdownMenuItem(value: d, child: Text('$d 日'))],
               onChanged: (v) => setState(() => r = r.copyWith(monthDay: v)),
             ),
             if (r.monthDay > 28)
-              const Flexible(
-                child: Text('  沒有這天的月份會在月底提醒',
-                    style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
-              ),
+              const Text('沒有這天的月份會在月底提醒', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
           ]),
         ];
       case Repeat.interval:
         return [
-          Row(children: [
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             const Text('每隔', style: TextStyle(color: Lumi.inkSoft)),
             IconButton(
               onPressed: r.intervalDays > 1 ? () => setState(() => r = r.copyWith(intervalDays: r.intervalDays - 1)) : null,
@@ -483,7 +492,7 @@ class _ReminderEditorState extends State<ReminderEditor> {
           const SizedBox(height: 14),
           const _Label('陪伴角色'),
           SizedBox(
-            height: 82,
+            height: 64 + textRoom(context, 12),
             child: ListView(scrollDirection: Axis.horizontal, children: [
               for (final c in creatures)
                 GestureDetector(
@@ -536,13 +545,16 @@ class _ReminderEditorState extends State<ReminderEditor> {
                   onTap: () => setState(() => r = r.copyWith(snoozeMinutes: m))),
           ]),
           const SizedBox(height: 6),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('啟用這個提醒'),
-            subtitle: const Text('關閉就是暫停，之後可以隨時打開'),
-            value: r.enabled,
-            activeTrackColor: Lumi.deepLavender,
-            onChanged: (v) => setState(() => r = r.copyWith(enabled: v)),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('啟用這個提醒'),
+              subtitle: const Text('關閉就是暫停，之後可以隨時打開'),
+              value: r.enabled,
+              activeTrackColor: Lumi.deepLavender,
+              onChanged: (v) => setState(() => r = r.copyWith(enabled: v)),
+            ),
           ),
         ]),
         _card([

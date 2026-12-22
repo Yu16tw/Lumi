@@ -75,6 +75,10 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: ReminderEditor(categoryKey: 'med')));
     await settle();
+    // the first medicine notice starts with "no medical advice"
+    expect(find.byKey(const Key('med-notice')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('med-notice-ok')));
+    await settle();
     await tester.scrollUntilVisible(find.text('藥物資訊'), 300, scrollable: find.byType(Scrollable).first);
     await tester.scrollUntilVisible(find.textContaining('更多設定'), 300, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.textContaining('更多設定'));

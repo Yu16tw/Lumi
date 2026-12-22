@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'services.dart';
 
 /// Every moment of the app that has a sound, in one place. A sound that is not
@@ -30,13 +32,27 @@ enum Cue {
   noticeDone('sfx_notice_complete'),
   noticeSnooze('sfx_notice_snooze'),
   noticeSkip('sfx_notice_skip'),
-  medTaken('sfx_med_taken');
+  medTaken('sfx_med_taken'),
+  catchStar('sfx_starlight_gain'),
+  constellation('sfx_achievement_unlock'),
+  water('sfx_ui_toggle'),
+  shutter('sfx_camera_focus');
 
   const Cue(this.sound);
   final String sound;
 }
 
-void cue(Cue c) => unawaited(Services.audio?.play(c.sound));
+void cue(Cue c) {
+  unawaited(Services.audio?.play(c.sound));
+  if (_felt.contains(c)) touch();
+}
+
+/// Moments that can also be felt, as long as the switch in the settings is on.
+const _felt = {Cue.place, Cue.zone, Cue.upgrade, Cue.levelUp, Cue.constellation, Cue.shutter, Cue.craftDone};
+
+void touch() {
+  if (Services.ready && Services.store.prefs.haptics) unawaited(HapticFeedback.selectionClick());
+}
 
 /// Voice of a friend ('pet', 'happy', 'pickup', 'sleep'), or a soft greeting
 /// as long as this friend has no recording yet.

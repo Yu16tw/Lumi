@@ -253,7 +253,7 @@ class _StatCard extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         SizedBox(
-          height: 78,
+          height: 60 + textRoom(context, 10.5),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             for (final d in stats.days)
               Expanded(
@@ -273,7 +273,7 @@ class _StatCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(labels(d.day), style: const TextStyle(fontSize: 10.5, color: Lumi.inkSoft)),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(labels(d.day), style: const TextStyle(fontSize: 10.5, color: Lumi.inkSoft))),
                 ]),
               ),
           ]),

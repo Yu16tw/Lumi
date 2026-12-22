@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../data.dart';
 
+/// Height of [lines] lines of text at the font size the phone is set to.
+double textRoom(BuildContext context, double fontSize, [int lines = 1]) => MediaQuery.textScalerOf(context).scale(fontSize) * 1.5 * lines;
+
 Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
       transitionDuration: const Duration(milliseconds: 450),
       reverseTransitionDuration: const Duration(milliseconds: 350),
       pageBuilder: (_, _, _) => page,
-      transitionsBuilder: (_, a, _, child) {
+      transitionsBuilder: (context, a, _, child) {
         final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+        if (MediaQuery.disableAnimationsOf(context)) return FadeTransition(opacity: c, child: child);
         return FadeTransition(
           opacity: c,
           child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(c), child: child),
