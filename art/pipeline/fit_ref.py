@@ -482,6 +482,36 @@ def final(c, res=900, spp=64, hs=1.0):
     compare(c)
 
 
+def auto(c, rounds=3, hs=0.6, res=640):
+    """Tone matching and preview in one go: the model is built once."""
+    os.environ.pop("LUMI_NOFIT", None)
+    import bpy
+    import render_sets as RS
+    from lumi import creatures, refit as R, scene, ultra as U
+    t = time.time()
+    R.MODE = "hero"
+    mod = creatures.load(c)
+    y, p, size = camera(c)
+    RS.setup(420, 12)
+    bpy.context.scene.render.use_persistent_data = False
+    bd = mod.build(pose="idle", hair_scale=hs)
+    U.lights(bd.center, **R.light(mod))
+    bpy.context.view_layer.update()
+    cam = scene.camera(loc=(0, -10, 1), target=tuple(bd.center), lens=70)
+    scene.set_camera(cam, tuple(bd.center), 12, y, p, ortho_scale=size)
+    f = os.path.join(TMP, c + "_fit.png")
+    for i in range(rounds):
+        scene.render_to(f)
+        score(c, f)
+        tone(c, f)
+        bd.fit.repaint(np.load(os.path.join(FIT, c + ".npz"))["gain"])
+    RS.res(res, 20)
+    scene.render_to(f)
+    score(c, f)
+    sbs(c, f, os.path.join(TMP, c + "_sbs.png"))
+    print(round(time.time() - t), "s")
+
+
 def blend(c, hs=0.30):
     """Tidy .blend of the fitted friend: named parts, camera, studio, 30 % of the coat (full coat: hair_scale=1.0)."""
     os.environ.pop("LUMI_NOFIT", None)
@@ -623,6 +653,8 @@ if __name__ == "__main__":
             tone(c, p)
     elif job == "final":
         final(c, *(int(v) for v in sys.argv[3:5]))
+    elif job == "auto":
+        auto(c, *(int(v) for v in sys.argv[3:4]))
     elif job == "blend":
         blend(c)
     elif job == "compare":

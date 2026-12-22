@@ -287,6 +287,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
     rg.relief("pack", "Pack", pk, lift=0.02, bulge=0.12, depth=-0.32)
     if props:
         bf_ = K.put(_butterfly(), Matrix.Translation(at0) @ Matrix.Rotation(math.radians(6), 4, "Z") @ Matrix.Rotation(math.radians(-6), 4, "X") @ Matrix.Scale(1.0, 4))
+        rg.place(bf_, at=(133.5, 219, 73))
         half = {s: [o for o in bf_ if o.name.startswith((f"ChiW{s}", f"ChiVn{s}", f"ChiRim{s}"))] for s in (-1, 1)}
         wl, wr = (rg.joint(n, tuple(at0), half[s]) for n, s in (("WingL", -1), ("WingR", 1)))
         rg.on["body"] = [o for o in rg.on["body"] if o not in (wl, wr)]

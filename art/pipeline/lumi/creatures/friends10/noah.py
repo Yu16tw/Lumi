@@ -242,7 +242,7 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
     rg.add("head", K.put(hat, HM))
     rg.joint("Tassel", tuple(HM @ t0), K.put(tas, HM), "head", "y", 16.0)
     rg.relief("hat", "head", hat, lift=0.01, bulge=0.03, skins=[o for o in hat if o.type == "MESH"], step=3.0)
-    rg.relief("tassel", "Tassel", tas, lift=0.0, bulge=0.03, glow=0.75)
+    rg.relief("tassel", "Tassel", tas, lift=0.0, bulge=0.03)
 
     # ---------------------------------------------------------------- body
     body = U.ellipsoid("NoaBody", (0, 0.03, 0.405), (0.420, 0.390, 0.405), lambda c: (1 - 0.16 * max(0, c.z), 1 - 0.10 * max(0, c.z), 1))
@@ -327,7 +327,7 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
                 W.append(K.tube(f"NoaVn{s}{i}{j}", [base, base + d * L * 0.45 + side * (w * u * 0.6) + Vector((0, -0.006, 0)), e], 0.0021, gold, radii=[1.4, 1, 0.4]))
         rg.joint(f"Wing{s}", (s * 0.08, 0.36, 0.60), W, "body", "z", s * 13.0)
         if s > 0:
-            rg.relief("wing", "Wing1", W, lift=0.0, bulge=0.02, depth=-0.42, glow=0.72)
+            rg.relief("wing", "Wing1", W, lift=0.0, bulge=0.02, depth=-0.42)
         else:
             rg.relief("wing0", "Wing-1", W)
 

@@ -378,7 +378,7 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
             bpy.data.objects.remove(o)
         rg.place(pr, at=(990, 1101, 292))
         rg.decal(pr[0], facing=(-0.1, 0.1), tol=0.3)
-        rg.relief("pearl", "Orb", [o for o in pr if o.type == "MESH"], lift=0.0, bulge=0.20, depth=0.80, glow=0.86, group=U.RIM_GROUP)
+        rg.relief("pearl", "Orb", [o for o in pr if o.type == "MESH"], lift=0.0, bulge=0.20, depth=0.80, group=U.RIM_GROUP)
         rg.joint("Orb", tuple(orb), pr, "body", "y", 2.0)
     return rg.finish((0, -0.05, 0.92), center=(-0.02, -0.02, 0.98))
 

@@ -322,6 +322,7 @@ class Fitted:
         everything = [o for o in {o.name: o for o in bd.meshes + bd.hair + bd.extra + parts}.values() if o.name in bpy.data.objects]
         lit = [o for o in bpy.data.objects if o.type == "LIGHT" and o.lightgroup == U.RIM_GROUP]
         self.fit.apply(everything, bd.meshes, bd.hair, lit)
+        bd.fit = self.fit
         for o, kw in self.decals:
             if o.name in bpy.data.objects:
                 self.fit.decal(o, **kw)
