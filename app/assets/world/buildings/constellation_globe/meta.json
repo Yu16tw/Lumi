@@ -1,0 +1,21 @@
+{
+ "anchor_px": [
+  256.0,
+  368.64
+ ],
+ "tile_w_px": 440.32,
+ "tile_h_px": 220.16,
+ "px_per_unit": 311.353,
+ "id": "constellation_globe",
+ "frames": 16,
+ "fps": 16,
+ "resolution_px": 512,
+ "footprint": [
+  1,
+  1
+ ],
+ "has_emissive": true,
+ "emissive_color": "#FFE9A8",
+ "samples": 192,
+ "loop": true
+}

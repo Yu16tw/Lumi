@@ -262,5 +262,53 @@
   "build_s": 0.4,
   "frame_s": 31.8,
   "total_s": 381.4
+ },
+ "orrery": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.4,
+  "frame_s": 35.7,
+  "total_s": 571.4
+ },
+ "moon_dial": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 19.1,
+  "total_s": 229.5
+ },
+ "comet_vane": {
+  "res": 512,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.2,
+  "frame_s": 14.6,
+  "total_s": 233.7
+ },
+ "constellation_globe": {
+  "res": 512,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.2,
+  "frame_s": 20.4,
+  "total_s": 326.4
+ },
+ "star_hourglass": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.1,
+  "frame_s": 25.1,
+  "total_s": 300.9
+ },
+ "aurora_tower": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.4,
+  "frame_s": 47.5,
+  "total_s": 760.4
  }
 }
