@@ -38,7 +38,7 @@ class _CodexScreenState extends State<CodexScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('毛球圖鑑',
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Lumi.ink, letterSpacing: 2)),
-                      Text(_tab == 0 ? '雲上魔法學院的六位小居民' : '十位朋友，慢慢認識',
+                      Text(_tab == 0 ? '雲上魔法學院的小居民' : '十位朋友，慢慢認識',
                           style: const TextStyle(fontSize: 13, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
                     ]),
                   ),

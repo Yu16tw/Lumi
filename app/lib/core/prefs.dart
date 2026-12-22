@@ -28,6 +28,7 @@ class Prefs {
     'high_contrast',
     'minimap_open',
     'tour_step',
+    'book_tour_seen',
     'med_notice_seen',
   };
 
@@ -142,6 +143,10 @@ class Prefs {
   /// Step of the island guide, 0..3; [tourDone] when finished or skipped.
   static const tourDone = 4;
   int get tourStep => sp.getInt('tour_step') ?? 0;
+
+  /// The one card that points at the handbook button has been shown.
+  bool get bookTourSeen => sp.getBool('book_tour_seen') ?? false;
+  Future<void> setBookTourSeen() => sp.setBool('book_tour_seen', true);
   Future<void> setTourStep(int v) => sp.setInt('tour_step', v);
 
   /// "Only a personal record, no medical advice" has been read.

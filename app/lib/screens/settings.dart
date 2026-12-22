@@ -10,6 +10,7 @@ import '../core/services.dart';
 import '../core/store.dart';
 import '../core/version.dart';
 import '../data.dart';
+import '../widgets/book_button.dart';
 import '../widgets/med_notice.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
@@ -95,6 +96,18 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   const SizedBox(width: 12),
                   const Text('設定與收藏', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                 ]),
+                const SizedBox(height: 10),
+                NoteCard(
+                  key: const Key('settings-handbook'),
+                  tint: Lumi.lavender,
+                  onTap: () => BookButton.open(context),
+                  child: const Row(children: [
+                    Icon(Icons.menu_book_rounded, color: Lumi.inkSoft),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('學院手冊：玩法、夥伴、工坊與建築', style: TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink))),
+                    Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
+                  ]),
+                ),
                 const SectionTitle('我的星光收藏'),
                 _collection(),
                 const SectionTitle('個人設定'),

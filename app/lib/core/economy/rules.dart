@@ -437,6 +437,11 @@ int effortOf(Map<String, int> goods) => goods.entries.fold(0, (a, e) => a + (rec
 /// applied on delivery.
 const kOrderFactorMin = 1.4, kOrderFactorMax = 1.8;
 
+/// A special order pays this many times more again, and the board is refreshed
+/// after this many minutes (see the handbook).
+const kUrgentFactorMin = 1.5, kUrgentFactorMax = 2.0;
+const kBoardMinutesMin = 60, kBoardMinutesMax = 120;
+
 OrderDraft draftOrder(math.Random rng, int academyLevel, {OrderKind kind = OrderKind.normal, Crew crew = Crew.nobody, int hour = 12}) {
   final pool = recipesAt(academyLevel);
   final kinds = 1 + rng.nextInt(math.min(3, 1 + academyLevel ~/ 4 + 1).clamp(1, pool.length));
@@ -447,13 +452,13 @@ OrderDraft draftOrder(math.Random rng, int academyLevel, {OrderKind kind = Order
     wants.putIfAbsent(r.id, () => 1 + rng.nextInt(r.minutes >= 45 ? 2 : 3));
   }
   var factor = kOrderFactorMin + rng.nextDouble() * (kOrderFactorMax - kOrderFactorMin);
-  if (kind == OrderKind.urgent) factor *= (1.5 + rng.nextDouble() * 0.5) * (1 + crew.bonus('lumia', hour));
+  if (kind == OrderKind.urgent) factor *= (kUrgentFactorMin + rng.nextDouble() * (kUrgentFactorMax - kUrgentFactorMin)) * (1 + crew.bonus('lumia', hour));
   final customer = friendSpecs.keys.elementAt(rng.nextInt(friendSpecs.length));
   return OrderDraft(kind, customer, wants, (directValue(wants) * factor).ceil(), math.max(5, (effortOf(wants) * factor * 0.56).round()));
 }
 
 /// New board every one to two hours.
-int nextBoardDelayMs(math.Random rng) => (60 + rng.nextInt(61)) * 60000;
+int nextBoardDelayMs(math.Random rng) => (kBoardMinutesMin + rng.nextInt(kBoardMinutesMax - kBoardMinutesMin + 1)) * 60000;
 
 // ---------------------------------------------------------------- prices
 

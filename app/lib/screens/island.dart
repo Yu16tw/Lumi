@@ -24,6 +24,7 @@ import '../island/roaming.dart' show everyLine;
 import '../widgets/minimap.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
+import '../widgets/book_button.dart';
 import '../widgets/tour_card.dart';
 import '../widgets/ui.dart';
 import 'achievements.dart';
@@ -1073,8 +1074,9 @@ class _IslandScreenState extends State<IslandScreen> {
             itemBuilder: (_) => [
               for (final e in _phaseChoices.entries) PopupMenuItem(value: e.key, child: Text(e.value)),
             ],
+            // on narrow screens only the sun or the moon, to leave room for the book
             child: _pill(game.phase == DayPhase.night ? Icons.nightlight_round : Icons.wb_sunny_rounded,
-                _phaseChoices[_time]!, const Color(0xFFD8E7F5)),
+                MediaQuery.sizeOf(context).width < 420 ? '' : _phaseChoices[_time]!, const Color(0xFFD8E7F5)),
           ),
           const SizedBox(width: 6),
           Material(
@@ -1091,6 +1093,8 @@ class _IslandScreenState extends State<IslandScreen> {
               ),
             ),
           ),
+          const SizedBox(width: 4),
+          const BookButton(),
         ]),
         const SizedBox(height: 6),
         // nothing is shown before it is known: a zero would look like a loss
@@ -1109,8 +1113,10 @@ class _IslandScreenState extends State<IslandScreen> {
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 16, color: deepen(color, 0.45)),
-          const SizedBox(width: 4),
-          Text(text, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink, fontSize: 13)),
+          if (text.isNotEmpty) ...[
+            const SizedBox(width: 4),
+            Text(text, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink, fontSize: 13)),
+          ],
         ]),
       );
 

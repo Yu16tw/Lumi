@@ -232,3 +232,42 @@ class SkyBackdrop extends StatelessWidget {
     );
   }
 }
+
+/// Bookmarks that stick out of a book: one per chapter.
+class BookmarkTabs extends StatelessWidget {
+  final List<String> labels;
+
+  /// -1 when none is open.
+  final int selected;
+  final ValueChanged<int> onTap;
+  final Key Function(int)? keyOf;
+  const BookmarkTabs({super.key, required this.labels, required this.selected, required this.onTap, this.keyOf});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Material(
+                  key: keyOf?.call(i),
+                  color: i == selected ? Lumi.lavender : Colors.white.withValues(alpha: 0.7),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                  child: InkWell(
+                    onTap: () => onTap(i),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: i == selected ? 10 : 7, horizontal: 2),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(labels[i], style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Lumi.ink)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+}
