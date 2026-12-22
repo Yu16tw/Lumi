@@ -33,7 +33,7 @@ EXPR_DEFAULT = {"idle": "nimo_doze", "happy": "joy", "sleep": "nimo_doze", "inte
 F.EXPRESSIONS.setdefault("nimo_doze", dict(eyes="sleep", mouth="smile", brows="none", blush=1.1))
 CLOSEUP = (0.78, 1.80)
 SHOT = dict(yaw=36, pitch=9, size=2.24, crop=None)
-LIGHT = dict(key=360, fill=90, rim=1050, top=340, world=0.40, key_col="#FFF0E0", fill_col="#E2F0FF",
+LIGHT = dict(key=396, fill=76, rim=1050, top=306, world=0.31, key_col="#FFF0E0", fill_col="#E2F0FF",
              rim_l="#FFE4C2", rim_r="#FFEACC", top_col="#FFF6EA", sky="#ECF4FF", ground="#E9E2D0")
 
 
@@ -137,7 +137,7 @@ def _cloud(rg):
 
 
 def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
-    rg = K.Rig("nimo", pose, POSES, expr, EXPR_DEFAULT, seed, hair_scale, ambient=0.10)
+    rg = K.Rig("nimo", pose, POSES, expr, EXPR_DEFAULT, seed, hair_scale, ambient=0.060)
     gold = K.mat("NimGold", "#E2A83E", metal=1.0, rough=0.28, emit=0.10, ecol="#FFC252")
     pink = U.velvet("NimPink", "#F0CBC6", grain=0.25, sss=0.55, sss_radius=(1.0, 0.5, 0.45), rough=0.5)
     closed = F.EXPRESSIONS[rg.expr]["eyes"] == "sleep"

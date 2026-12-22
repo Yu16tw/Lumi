@@ -33,7 +33,7 @@ EXPR_DEFAULT = {"idle": "mil_laugh", "happy": "joy", "sleep": "sleep", "interact
 F.EXPRESSIONS.setdefault("mil_laugh", dict(eyes="open", mouth="open", brows="none", blush=1.2))
 CLOSEUP = (1.36, 1.95)
 SHOT = dict(yaw=-15, pitch=5, size=2.50, crop=None)
-LIGHT = dict(key=370, fill=90, rim=1400, top=380, world=0.40, key_col="#FFF0E0", fill_col="#EDE4FF",
+LIGHT = dict(key=407, fill=76, rim=1400, top=342, world=0.31, key_col="#FFF0E0", fill_col="#EDE4FF",
              rim_l="#FFE2C4", rim_r="#FFE8CE", top_col="#FFF4EA", sky="#F0EEFF", ground="#EFDDD0")
 
 
@@ -122,7 +122,7 @@ def _collar(gold):
 
 
 def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
-    rg = K.Rig("milulu", pose, POSES, expr, EXPR_DEFAULT, seed, hair_scale, ambient=0.10)
+    rg = K.Rig("milulu", pose, POSES, expr, EXPR_DEFAULT, seed, hair_scale, ambient=0.060)
     gold = K.mat("MilGold", "#DDA63C", metal=1.0, rough=0.22, emit=0.08, ecol="#FFC050")
     pink = U.velvet("MilPink", "#E8B4AE", grain=0.25, sss=0.55, sss_radius=(1.0, 0.45, 0.38), rough=0.5)
 

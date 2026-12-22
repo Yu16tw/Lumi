@@ -32,7 +32,7 @@ EXPR_DEFAULT = {"idle": "puffy_smile", "happy": "joy", "sleep": "sleep", "intera
 F.EXPRESSIONS.setdefault("puffy_smile", dict(eyes="open", mouth="smile", brows="none", blush=0.5, look=(-0.06, 0.02)))
 CLOSEUP = (1.36, 1.90)
 SHOT = dict(yaw=14, pitch=4, size=2.26, crop=None)
-LIGHT = dict(key=360, fill=85, rim=1400, top=360, world=0.38, key_col="#FFEBD0", fill_col="#E6EAFF",
+LIGHT = dict(key=396, fill=72, rim=1400, top=324, world=0.3, key_col="#FFEBD0", fill_col="#E6EAFF",
              rim_l="#FFD8A4", rim_r="#FFE0B4", top_col="#FFF2DE", sky="#EEF0FF", ground="#EFD8B8")
 
 
@@ -119,7 +119,7 @@ def _pendant(gold):
 
 
 def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
-    rg = K.Rig("puffy", pose, POSES, expr, EXPR_DEFAULT, seed, hair_scale, ambient=0.08)
+    rg = K.Rig("puffy", pose, POSES, expr, EXPR_DEFAULT, seed, hair_scale, ambient=0.050)
     gold = K.mat("PufGold", "#D99A38", metal=1.0, rough=0.28, emit=0.06, ecol="#FFB648")
 
     def shape(c):
