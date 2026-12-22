@@ -183,12 +183,65 @@ def family(ids):
     print(p)
 
 
+HEIR = {"puff": "doris", "misty": "chichiro", "mushie": "puffy", "stella": "fiona", "luna": "yulian", "fluff": "nimo"}
+
+
+def bust(c, size, pad=0.0):
+    """Head and shoulders of the close-up, filling a square."""
+    im = Image.open(os.path.join(RAW, "creatures", c, "expr_default.png")).convert("RGBA")
+    l, t, r, b = im.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox()
+    s = max(r - l, min(b - t, int((r - l) * 1.05)))
+    cx = (l + r) // 2
+    im = im.crop((cx - s // 2, t - int(s * 0.03), cx - s // 2 + s, t - int(s * 0.03) + s))
+    k = int(size * (1 - 2 * pad))
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.alpha_composite(bleed(im).resize((k, k), Image.LANCZOS), ((size - k) // 2, (size - k) // 2))
+    return out
+
+
+def app_data(ids):
+    """Frame numbers in data.dart, notification faces, launcher icon."""
+    p = os.path.join(ROOT, "app", "lib", "data.dart")
+    s = open(p).read()
+    for c in ids:
+        st = json.load(open(os.path.join(RAW, "creatures", c, "stage.json")))
+        x, y = st["anchor_px"][0] / st["res"], st["anchor_px"][1] / st["res"]
+        block = re.search(r"  Creature\(\n    id: '%s',.*?\n  \),\n" % c, s, re.S).group(0)
+        new = re.sub(r"frameSize: [\d.]+", f"frameSize: {st['size']:.3f}", block)
+        new = re.sub(r"frameCenterZ: [\d.]+", f"frameCenterZ: {(y - 0.5) * st['size']:.3f}", new)
+        new = re.sub(r"anchorX: [\d.]+", f"anchorX: {x:.4f}", new)
+        s = s.replace(block, new)
+    open(p, "w").write(s)
+    res = os.path.join(ROOT, "app", "android", "app", "src", "main", "res")
+    for c in ids:
+        bust(c, 192).save(os.path.join(res, "drawable-nodpi", f"lumi_{c}.png"), optimize=True)
+    for old, c in HEIR.items():                          # alarms set before the update still ask for the old name
+        bust(c, 192).save(os.path.join(res, "drawable-nodpi", f"lumi_{old}.png"), optimize=True)
+    f = bust("fiona", 1024, 0.20)
+    y, x = np.mgrid[0:1024, 0:1024] / 1024
+    a, b = np.array(rgb("#E9DDFA"), float), np.array(rgb("#C9B4F0"), float)
+    bg = Image.fromarray((a * (1 - y[..., None]) + b * y[..., None]).astype(np.uint8)).convert("RGBA")
+    m = Image.new("L", (1024, 1024), 0)
+    ImageDraw.Draw(m).ellipse((8, 8, 1015, 1015), fill=255)
+    full = bg.copy()
+    full.alpha_composite(bust("fiona", 1024, 0.09), (0, 40))
+    full.putalpha(m)
+    for d, n in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        full.resize((n, n), Image.LANCZOS).save(os.path.join(res, f"mipmap-{d}", "ic_launcher.png"), optimize=True)
+        k = round(n * 108 / 48)
+        f.resize((k, k), Image.LANCZOS).save(os.path.join(res, f"mipmap-{d}", "ic_launcher_foreground.png"), optimize=True)
+    print("data.dart, notification faces and launcher icon updated")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--data", action="store_true", help="write frame numbers, notification faces and the launcher icon into the app")
     a = ap.parse_args()
     ids = a.ids or [c for c in CAST if os.path.exists(os.path.join(RAW, "creatures", c, "island.json"))]
+    if a.data:
+        return app_data(ids)
     for c in ids:
         bad = check(c)
         if bad:

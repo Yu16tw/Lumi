@@ -159,7 +159,7 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
         r, t = K.tint(r, t, muzzle(x, y) * (z > -0.5) * 0.75, "#F2C6B8", "#FFE4D8")
         for s in (-1, 1):                                                 # lilac brow ticks
             u, v = (x - s * 0.225) * 0.95 - s * (y - 0.225) * 0.30, s * (x - s * 0.225) * 0.30 + (y - 0.225) * 0.95
-            r, t = K.tint(r, t, np.exp(-((u / 0.036) ** 2 + (v / 0.014) ** 2)) * 1.1, "#C79ABE", "#E3BCD8")
+            r, t = K.tint(r, t, np.exp(-((u / 0.036) ** 2 + (v / 0.014) ** 2)) * 1.1 * (z > -0.5), "#C79ABE", "#E3BCD8")
         ck = U.cheeks(face, p, soft=(0.10, 1.10), sx=0.85) * 0.62 * min(1.3, face.blush)
         r, t = K.tint(r, t, ck, "#F48A9C", "#FFB0B8")
         return K.vary(r, t, rng, 0.05)

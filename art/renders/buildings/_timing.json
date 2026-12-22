@@ -710,5 +710,13 @@
   "build_s": 0.8,
   "frame_s": 46.6,
   "total_s": 559.8
+ },
+ "friendship_plaza": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 1.5,
+  "frame_s": 238.8,
+  "total_s": 1195.6
  }
 }

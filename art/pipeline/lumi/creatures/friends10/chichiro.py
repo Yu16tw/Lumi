@@ -185,7 +185,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         for s in (-1, 1):                                                                             # brow marks
             bx, by = x - s * 0.185, y - 0.225
             u, v = bx * 0.80 + s * by * 0.60, -s * bx * 0.60 + by * 0.80
-            r, t = K.tint(r, t, np.exp(-((u / 0.026) ** 2 + (v / 0.046) ** 2)) * 1.25, "#4E403C", "#75635B")
+            r, t = K.tint(r, t, np.exp(-((u / 0.026) ** 2 + (v / 0.046) ** 2)) * 1.25 * (z > -0.5), "#4E403C", "#75635B")
         ring = np.exp(-(((ax - 0.29) / 0.16) ** 2 + ((y - 0.130) / 0.050) ** 2)) * 0.45
         r, t = K.tint(r, t, ring, "#B08F74", "#E2C8AA")
         r, t = K.tint(r, t, U.cheeks(face, p, soft=(0.2, 1.6)) * 0.20 * face.blush, "#EFB08E", "#FFD8BE")

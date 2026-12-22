@@ -1711,5 +1711,26 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "friendship_plaza": {
+  "id": "friendship_plaza",
+  "frames": 12,
+  "res": 1024,
+  "step_median": 0.0009009949280880392,
+  "step_max": 0.0009566252119839191,
+  "wrap": 0.0009637827170081437,
+  "loop_seamless": true,
+  "transparent_frac": 0.8052129745483398,
+  "corners_clear": true,
+  "edge_pixels": 14803,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9921568632125854,
+  "emit_cover_frac": 0.09586635800047084,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.00024697830667719245,
+  "emit_wrap_ok": true,
+  "emissive_ok": true,
+  "pass": true
  }
 }

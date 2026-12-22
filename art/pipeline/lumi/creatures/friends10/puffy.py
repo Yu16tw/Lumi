@@ -14,7 +14,7 @@ from ... import ultra as U
 from ...ultra import lin
 from .. import base as B
 
-CR, CRT, DK, DKT = "#E4D3BE", "#FFFCF4", "#0E0A0A", "#2C2424"
+CR, CRT, DK, DKT = "#E4D3BE", "#FFFCF4", "#0C0909", "#231C1C"
 HEAD, R = (0, -0.14, 1.290), (0.635, 0.540, 0.530)
 FACE = dict(
     eye_sep=0.247, eye_y=-0.105, eye_r=0.088, eye_sx=0.98, eye_sy=1.04, eye_depth=0.62, eye_embed=0.22, eye_toe=0.42,
@@ -146,7 +146,7 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
         r, t = K.tint(r, t, patch(x, y) * (z > -0.6), DK, DKT)
         for s in (-1, 1):                                                 # tiny brow strokes
             u, v = (x - s * 0.150) * 0.75 + s * (y - 0.145) * 0.66, -s * (x - s * 0.150) * 0.66 + (y - 0.145) * 0.75
-            r, t = K.tint(r, t, np.exp(-((u / 0.018) ** 2 + (v / 0.034) ** 2)) * 1.1, "#6E5C5A", "#8E7C78")
+            r, t = K.tint(r, t, np.exp(-((u / 0.018) ** 2 + (v / 0.034) ** 2)) * 1.1 * (z > -0.5), "#6E5C5A", "#8E7C78")
         r, t = K.tint(r, t, U.cheeks(face, p, soft=(0.2, 1.6)) * 0.35 * face.blush, "#F1B49A", "#FFDCC8")
         return K.vary(r, t, rng)
     hf = rg.head_coat(hcol, 0.100, front=0.42, cheek=0.40, locks=2500, strands=48, lift=0.24)
@@ -172,7 +172,7 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
     rg.add("body", bf)
 
     dark = U.velvet("PufDarkSkin", "#17100F", grain=0.3, sss=0.15)
-    dcol = U.cols(DK, "#3E302E")
+    dcol = U.cols(DK, "#2C2322")
     pad = U.velvet("PufPad", "#5A413A", grain=0.4, sss=0.3, rough=0.6)
     arms = {-1: ([(-0.42, -0.06, 0.800), (-0.575, -0.30, 0.660), (-0.400, -0.560, 0.700)], [0.150, 0.160, 0.140]),
             1: ([(0.44, -0.06, 0.790), (0.560, -0.34, 0.600), (0.300, -0.590, 0.625), (0.085, -0.620, 0.690)], [0.155, 0.180, 0.165, 0.140])}
@@ -184,10 +184,10 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
         lp = [(s * 0.34, -0.10, 0.20), (s * 0.40, -0.40, 0.175), (s * 0.385, -0.585, 0.200)]           # legs stretched towards the viewer
         leg = K.limb(f"PufLeg{s}", lp, [0.170, 0.175, 0.182], dark, res=0.018)
         lf = rg.coat(leg, f"LegFur{s}", dcol, lambda p, n: np.tile(np.array([0, -1.0, 0.1]), (len(p), 1)), 0.060, under=110000, locks=760, strands=42, spread=0.017, lift=0.30,
-                     density=lambda p, n: fur.smoothstep(0.004, 0.04, p[:, 2]))
+                     density=lambda p, n, s=s: fur.smoothstep(0.004, 0.04, p[:, 2]) * np.clip(1 - (p[:, 1] < -0.66) * np.max([np.hypot((p[:, 0] - s * 0.385 - a) / (c + 0.012), (p[:, 2] - 0.200 - b) / (d + 0.012)) < 1 for a, b, c, d in ((0, -0.030, 0.082, 0.066), (-0.078, 0.070, 0.030, 0.034), (0.0, 0.098, 0.031, 0.036), (0.078, 0.070, 0.030, 0.034))], axis=0), 0, 1))
         sole = []
         for i, (dx, dz, rx, rz) in enumerate(((0, -0.030, 0.082, 0.066), (-0.078, 0.070, 0.030, 0.034), (0.0, 0.098, 0.031, 0.036), (0.078, 0.070, 0.030, 0.034))):
-            o = U.ellipsoid(f"PufSole{s}{i}", (s * 0.385 + dx, -0.812 + 0.35 * (dx * dx + dz * dz), 0.200 + dz), (rx, 0.018, rz), seg=30, rings=18)
+            o = U.ellipsoid(f"PufSole{s}{i}", (s * 0.385 + dx, -0.776 + 0.9 * (dx * dx + dz * dz), 0.200 + dz), (rx, 0.018, rz), seg=30, rings=18)
             o.data.materials.append(pad)
             sole.append(o)
         rg.joint(f"Leg{s}", lp[0], [leg] + lf + sole, "feet")

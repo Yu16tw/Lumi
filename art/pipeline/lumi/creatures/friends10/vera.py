@@ -259,7 +259,7 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
         r, t = K.tint(r, t, wedge * 0.7, "#6E6A76", "#AAA6B2")
         for s in (-1, 1):                                                  # brow flecks
             u, v = (x - s * 0.150) * 0.55 + s * (y - 0.190) * 0.83, -s * (x - s * 0.150) * 0.83 + (y - 0.190) * 0.55
-            r, t = K.tint(r, t, np.exp(-((u / 0.040) ** 2 + (v / 0.020) ** 2)) * 1.1, "#6A6470", "#9A94A0")
+            r, t = K.tint(r, t, np.exp(-((u / 0.040) ** 2 + (v / 0.020) ** 2)) * 1.1 * (z > -0.5), "#6A6470", "#9A94A0")
         r, t = K.tint(r, t, np.exp(-(((ax - 0.05) / 0.05) ** 2 + ((y + 0.08) / 0.08) ** 2)) * 0.35, "#C09A6C", "#EBD3AE")   # honey tint beside the beak
         r, t = K.tint(r, t, U.cheeks(face, p, soft=(0.2, 1.6)) * 0.18 * face.blush, "#EFB6A8", "#FFDCD2")
         return K.vary(r, t, rng, 0.06)
