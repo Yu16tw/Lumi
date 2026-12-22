@@ -1441,5 +1441,26 @@
   "edge_fringe_frac": 0.0,
   "edges_clean": true,
   "pass": true
+ },
+ "water_wheel": {
+  "id": "water_wheel",
+  "frames": 16,
+  "res": 768,
+  "step_median": 0.0048402827233076096,
+  "step_max": 0.004988084081560373,
+  "wrap": 0.004884717520326376,
+  "loop_seamless": true,
+  "transparent_frac": 0.7049899631076388,
+  "corners_clear": true,
+  "edge_pixels": 13755,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9921568632125854,
+  "emit_cover_frac": 0.030783953143825628,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.0005098402034491301,
+  "emit_wrap_ok": true,
+  "emissive_ok": true,
+  "pass": true
  }
 }
