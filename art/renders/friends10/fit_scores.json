@@ -13,7 +13,7 @@
  },
  "fiona": {
   "kind": "final",
-  "iou": 0.942,
+  "iou": 0.94,
   "lab": 8.7,
   "lab90": 15.5
  },
@@ -37,9 +37,9 @@
  },
  "nimo": {
   "kind": "final",
-  "iou": 0.969,
-  "lab": 3.1,
-  "lab90": 6.2
+  "iou": 0.968,
+  "lab": 3.4,
+  "lab90": 6.7
  },
  "vera": {
   "kind": "final",

@@ -1,0 +1,100 @@
+# LUMI 網頁版（iPhone 可「加入主畫面」），部署到 GitHub Pages。
+#
+# 兩種方式執行：
+#   1. 手動：Actions → 部署網頁版 → Run workflow。
+#   2. 預設分支的 app/release/web_release.txt 改變時自動執行，檔案第一行是要建置的分支、Tag 或提交。
+#
+# 第一次使用前要先開啟 Pages：Settings → Pages → Source 選「GitHub Actions」。
+# GitHub 只允許從預設分支部署，所以這個檔案要在預設分支上，而要建置的內容由 source 指定。
+# 倉庫是公開的才能免費使用 GitHub Pages。改回私人時網站會停用；那時把 target 選成
+# artifact，下載建好的網站，再放到 Cloudflare Pages 或 Netlify 的免費方案，
+# 步驟在 docs/IOS_FREE_PLAY_GUIDE.md。
+#
+# 部署後，任何知道網址的人都打得開。網站裡沒有任何人的資料：資料只存在各自的瀏覽器。
+# 授權音檔不在倉庫裡，所以這裡建出來的網頁版沒有聲音。
+name: 部署網頁版
+
+on:
+  push:
+    branches: [claude/kind-cerf-uk2dg9]
+    paths: [app/release/web_release.txt]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 放到哪裡
+        type: choice
+        default: pages
+        options: [pages, artifact]
+      source:
+        description: 用哪個分支、Tag 或提交建置
+        default: feat/v1.4-management
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-pwa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: app/release
+      - id: source
+        env:
+          ASKED: ${{ inputs.source }}
+        run: echo "ref=${ASKED:-$(head -1 app/release/web_release.txt)}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.ref }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3   # 與開發環境相同
+          cache: true
+      - name: 套件
+        working-directory: app
+        run: flutter pub get
+      - name: 檢查與測試
+        working-directory: app
+        run: |
+          dart analyze lib test | tee analyze.log
+          ! grep -qE '^ *error ' analyze.log
+          flutter test
+      - name: 建置
+        working-directory: app
+        run: |
+          if [ "${{ inputs.target }}" = "artifact" ]; then BASE="/"; else BASE="/${GITHUB_REPOSITORY#*/}/"; fi
+          flutter build web --release --no-web-resources-cdn --base-href "$BASE"
+          # 每一版有自己的離線快取；同時確認網站裡沒有授權音檔
+          python3 ../art/pipeline/web_files.py build/web "$(git rev-parse --short=12 HEAD)"
+      - if: inputs.target != 'artifact'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/web
+      - if: inputs.target == 'artifact'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumi-web
+          path: app/build/web
+          include-hidden-files: true
+          retention-days: 14
+
+  deploy:
+    if: inputs.target != 'artifact'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - if: failure()
+        run: echo "::error::還沒開啟 GitHub Pages。請到 Settings → Pages → Build and deployment → Source 選「GitHub Actions」，再回來按 Re-run failed jobs。"
