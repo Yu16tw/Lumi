@@ -27,8 +27,10 @@ class Scenery {
   final Map<String, ui.Image> _images = {};
   final Set<String> _asked = {};
   int _arrived = 0;
-  ui.Picture? _rim, _front;
-  Object? _rimOf, _frontOf;
+  /// The rim is recorded in pieces, so that a frame replays only what it shows.
+  final Map<int, ui.Picture> _rim = {};
+  Object? _rimOf;
+  ui.Image? _puff;
   final List<(Rect, ui.Vertices)> _rock = [];
   ui.ImageShader? _rockShader;
 
@@ -50,8 +52,9 @@ class Scenery {
   }
 
   void dispose() {
-    _rim?.dispose();
-    _front?.dispose();
+    _dropRim();
+    _puff?.dispose();
+    _puff = null;
     _rockShader?.dispose();
     for (final (_, v) in _rock) {
       v.dispose();
@@ -99,27 +102,39 @@ class Scenery {
     final key = (l.key, _arrived, ground.arrived);
     if (_rimOf != key) {
       _rimOf = key;
-      _rim?.dispose();
-      final r = ui.PictureRecorder();
-      _paintRim(Canvas(r), l);
-      _rim = r.endRecording();
+      _dropRim();
     }
-    c.drawPicture(_rim!);
+    for (final (i, tile) in shore.tiles.indexed) {
+      if (!tile.overlaps(view)) continue;
+      c.drawPicture(_rim[i] ??= _record(tile, l));
+    }
   }
+
+  ui.Picture _record(Rect tile, SceneLight l) {
+    final r = ui.PictureRecorder(), c = Canvas(r);
+    // hard edges on whole numbers: the pieces meet without a seam or an overlap
+    c.clipRect(tile, doAntiAlias: false);
+    _paintRim(c, l);
+    return r.endRecording();
+  }
+
+  void _dropRim() {
+    for (final p in _rim.values) {
+      p.dispose();
+    }
+    _rim.clear();
+  }
+
+  @visibleForTesting
+  int get rimPieces => _rim.length;
 
   /// Trees and stones on the near side, rocks and clouds that float in front.
   void before(Canvas c, Rect view, SceneLight l, double time, {required bool rich, required bool calm}) {
-    final key = (l.key, _arrived);
-    if (_frontOf != key) {
-      _frontOf = key;
-      _front?.dispose();
-      final r = ui.PictureRecorder(), pc = Canvas(r);
-      for (final p in shore.props) {
-        if (p.front) _prop(pc, p, l);
-      }
-      _front = r.endRecording();
+    // drawn one by one, so that only the visible ones cost something; the list is
+    // sorted from back to front
+    for (final p in shore.props) {
+      if (p.front && p.box.overlaps(view)) _prop(c, p, l);
     }
-    c.drawPicture(_front!);
     for (final f in shore.rocks) {
       if (!f.front || !Rect.fromCircle(center: f.at, radius: f.width).overlaps(view)) continue;
       _rockAt(c, f, l, time, calm);
@@ -241,15 +256,27 @@ class Scenery {
         ..shader = ui.Gradient.linear(Offset.zero, Offset(0, f.depth), const [Color(0xF0E6F7FF), Color(0xD0A9DCF2), Color(0x00FFFFFF)], const [0, 0.6, 1]));
     }
     c.restore();
-    // mist where it meets the clouds
+    // mist where it meets the clouds, one soft dot drawn again and again
+    final puff = _puff ??= _softDot();
+    final src = Rect.fromLTWH(0, 0, puff.width.toDouble(), puff.height.toDouble());
     final n = rich ? 7 : 3, foot = Offset.lerp(f.from, f.to, 0.5)! + Offset(0, f.depth * 0.86);
     for (var k = 0; k < n; k++) {
       final a = (t * 0.10 + k / n) % 1, r = (18 + 46 * a) * (0.7 + f.wide * 0.22);
       final at = foot + Offset(math.sin(k * 2.4 + t * 0.2) * f.wide * 16, 10 - 34 * a);
-      c.drawCircle(at, r, Paint()
+      c.drawImageRect(puff, src, Rect.fromCircle(center: at, radius: r), Paint()
         ..colorFilter = l.filter
-        ..shader = ui.Gradient.radial(at, r, [Color.fromRGBO(255, 255, 255, 0.50 * math.sin(math.pi * a)), const Color(0x00FFFFFF)]));
+        ..filterQuality = FilterQuality.low
+        ..color = Color.fromRGBO(255, 255, 255, (0.50 * math.sin(math.pi * a)).clamp(0.0, 1.0)));
     }
+  }
+
+  static ui.Image _softDot() {
+    const d = 64.0, mid = Offset(d / 2, d / 2);
+    final r = ui.PictureRecorder();
+    Canvas(r).drawCircle(mid, d / 2, Paint()..shader = ui.Gradient.radial(mid, d / 2, const [Color(0xFFFFFFFF), Color(0x00FFFFFF)]));
+    final picture = r.endRecording(), image = picture.toImageSync(d.toInt(), d.toInt());
+    picture.dispose();
+    return image;
   }
 }
 
@@ -301,6 +328,9 @@ class ShoreProp {
   /// Nearer to the viewer than the squares behind it.
   final bool front, flip;
   const ShoreProp(this.name, this.at, this.width, this.front, this.flip);
+
+  /// Everything its picture and shadow can cover.
+  Rect get box => Rect.fromLTRB(at.dx - width, at.dy - width * 1.8, at.dx + width, at.dy + width * 0.7);
 }
 
 Rect get coastBounds => Scenery.shore.bounds;
@@ -321,6 +351,14 @@ class Shore {
 
   /// Runs of points whose cliff is seen from here.
   final List<List<int>> fronts = [];
+
+  /// The area of the rim cut into 4 x 4 pieces.
+  late final List<Rect> tiles = () {
+    final all = bounds.inflate(260), n = 4;
+    final xs = [for (var i = 0; i <= n; i++) (all.left + all.width * i / n).roundToDouble()];
+    final ys = [for (var i = 0; i <= n; i++) (all.top + all.height * i / n).roundToDouble()];
+    return [for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) Rect.fromLTRB(xs[x], ys[y], xs[x + 1], ys[y + 1])];
+  }();
   final List<Waterfall> falls = [];
   final List<ShoreProp> props = [];
   final List<Peak> peaks = [];

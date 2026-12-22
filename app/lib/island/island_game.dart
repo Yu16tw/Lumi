@@ -194,6 +194,10 @@ class _Pop {
   _Pop(this.at, this.text, this.res);
 }
 
+/// The browser gets 96 MB of pictures in all; the scenery around the island keeps
+/// about 13 MB of them outside this cache.
+const kWebPictureBytes = 80 << 20;
+
 class IslandGame extends FlameGame {
   IslandGame({
     required this.catalog,
@@ -209,7 +213,7 @@ class IslandGame extends FlameGame {
     Future<ui.Image?> Function(String asset)? loadGround,
   }) : groundArt = GroundPainter(loadGround ?? loadAssetImage),
        _loadPicture = loadGround ?? loadAssetImage,
-       textures = textures ?? (kIsWeb ? imageTextureCache(budgetBytes: 96 << 20) : imageTextureCache()) {
+       textures = textures ?? (kIsWeb ? imageTextureCache(budgetBytes: kWebPictureBytes) : imageTextureCache()) {
     // Everything the Flutter overlay reads is ready before the first frame;
     // onLoad only adds the async parts (shaders, sprite metadata).
     grid = IslandGrid(catalog: catalog, unlocked: snapshot.unlocked, placements: snapshot.placements, ground: snapshot.ground);
@@ -1185,7 +1189,7 @@ class IslandGame extends FlameGame {
     canvas.translate(-cam.dx, -cam.dy);
     final vis = visibleCells(), view = Rect.fromCenter(center: cam, width: size.x / zoom, height: size.y / zoom);
     final air = SceneLight(l.r, l.g, l.b, l.night, l.filter, (l.r, l.g, l.b, l.sat)), rich = !saver && !lowDetail;
-    scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: shaders.fall, shaders: _shaders);
+    scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: saver ? null : shaders.fall, shaders: _shaders);
     _drawGround(canvas, vis, l);
     if (!buildMode && !photoMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);

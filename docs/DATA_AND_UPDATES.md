@@ -32,7 +32,10 @@ LUMI 的核心承諾：**更新 App 永遠不會讓使用者的資料遺失或�
   | v6 | 1.4.0 | 三組藍圖、小遊戲紀錄 |
   | v7 | 1.4.0 | 毛球掉落物 |
   | v8 | 1.4.0 | 地形與高度（`island_terrain`）、步道（`island_paths`）、已解鎖的步道款式（`island_styles`）、擺放的主題系列（`theme_series`）、藍圖的地面（`ground_json`）、開局小廣場（`starter_layout_applied`） |
+  | v9 | 1.4.0 | 空島 48×48 → 72×72（26 大區）。舊島整塊平移 (+12,+12)；`island_placements`、`island_terrain`、`island_paths` 換成新範圍的表，舊表改名 `*_48` 保留不刪 |
 
+- **v9 的平移規則：** `grid_x/y` 各 +12；`cell` 由 `y*48+x` 改成 `(y+12)*72+(x+12)`；大區 `zone_x_y` → `zone_{x+1}_{y+1}`；鏡頭 +12。藍圖一起平移。匯入 v8 以前的備份走同一組轉換。
+- 缺資料時的修補：`backfillV4` 只給 v4 遷移和小島備份用（座標凍結在舊島）；大島用 `seedIslandV9`，角色只會補在已開放的大區。
 - `starter_layout_applied`：0 是舊存檔或婉拒、1 是已經佈置、2 是剛建立的新遊戲。只有「資料庫此刻才被建立」會寫入 2，升級不會走到那裡，所以**絕不會動到舊玩家的島**。
 - 全新安裝也是從 v0 一步步跑到最新版。所以每一次安裝都會走過升級路徑，不會有「只有升級才會出問題」的情況。
 - **規則：**
@@ -47,8 +50,8 @@ LUMI 的核心承諾：**更新 App 永遠不會讓使用者的資料遺失或�
 - 程式裡沒有任何 `deleteDatabase` 呼叫。
 
 **新增一個版本時：**
-1. 在 `lumiMigrations` 最後加一個 `Migration(9, ...)`。
-2. 把 `kDbVersion` 改成 9。
+1. 在 `lumiMigrations` 最後加一個 `Migration(10, ...)`。
+2. 把 `kDbVersion` 改成 10。
 3. 在 `test/upgrade_to_v140_test.dart` 加上新版本的檢查，並把新的步驟號碼加進「中途失敗」的清單。
 
 ## 3. 提醒通知

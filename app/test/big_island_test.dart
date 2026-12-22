@@ -11,6 +11,7 @@ import 'package:lumi/core/blueprints.dart';
 import 'package:lumi/core/db.dart';
 import 'package:lumi/core/economy/repo.dart';
 import 'package:lumi/core/island.dart';
+import 'package:lumi/core/land.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support.dart';
@@ -188,6 +189,75 @@ void main() {
     expect({for (final p in s.placements) (p.defId, p.x, p.y)}, {('cream_cloud_house', 12, 12), ('moon_lamp', 59, 59)});
     expect(s.ground!.heightAt(59, 59), 1);
     expect(s.ground!.pathAt(59, 59), PathStyle.stone);
+    await db.close();
+  });
+
+  // ------------------------------------------------ repairing what is missing
+
+  test('a friend who is missing from a large island appears on open land, never under the clouds', () async {
+    final db = await env.open(kDbVersion);
+    final rows = await db.query('creature_states');
+    await db.delete('creature_states', where: 'creature_id IN (?, ?)', whereArgs: ['doris', 'vera']);
+    final s = await IslandRepo(db, catalog).load();
+    expect(s.creatures, hasLength(rows.length));
+    for (final c in s.creatures.values) {
+      expect(s.unlocked, contains(zoneOfCell(c.x, c.y)), reason: c.id);
+    }
+    expect(s.unlocked, kFirstZones.toSet(), reason: 'repairing opens nothing');
+    // those who were there have not moved
+    for (final r in rows.where((r) => r['creature_id'] != 'doris' && r['creature_id'] != 'vera')) {
+      expect((s.creatures[r['creature_id']]!.x, s.creatures[r['creature_id']]!.y), (r['grid_x'], r['grid_y']));
+    }
+    await db.close();
+  });
+
+  test('the repaired friend keeps clear of buildings and water', () async {
+    final db = await env.open(kDbVersion);
+    await db.delete('creature_states');
+    await db.insert('island_placements', {'building_def_id': 'moon_lamp', 'grid_x': 30, 'grid_y': 54, 'placed_at': 1});
+    await db.insert('island_terrain', {'cell': 63 * 72 + 30, 'terrain_type': 'water', 'elevation': 0});
+    final s = await IslandRepo(db, catalog).load();
+    final at = {for (final c in s.creatures.values) (c.x, c.y)};
+    expect(at, hasLength(s.creatures.length), reason: 'no two on one cell');
+    expect(at, isNot(contains((30, 54))));
+    expect(at, isNot(contains((30, 63))));
+    await db.close();
+  });
+
+  for (final lost in const ['island_state', 'creature_states']) {
+    test('a large backup without $lost is completed on land', () async {
+      var db = await env.open(kDbVersion);
+      final prefs = await testPrefs();
+      final file = jsonDecode(encodeBackup(await exportData(db, prefs))) as Map<String, dynamic>;
+      (file['tables'] as Map).remove(lost);
+      await importData(db, prefs, file);
+      final st = (await db.query('island_state')).single;
+      expect((st['map_width'], st['map_height']), (72, 72));
+      final open = (jsonDecode(st['unlocked_zones_json'] as String) as List).cast<String>();
+      for (final z in open) {
+        expect(kLand, contains(z));
+      }
+      final friends = await db.query('creature_states');
+      expect(friends, hasLength(creatureHomeCells.length));
+      for (final r in friends) {
+        expect(open, contains(zoneOfCell(r['grid_x'] as int, r['grid_y'] as int)), reason: '${r['creature_id']}');
+      }
+      await db.close();
+    });
+  }
+
+  test('an island with all 16 old squares keeps exactly 16, and the next one costs 810', () async {
+    var db = await env.open(8);
+    await db.update('island_state', {
+      'unlocked_zones_json': jsonEncode([for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) 'zone_${x}_$y']),
+      'starter_layout_applied': kStarterNever,
+    });
+    await db.close();
+    db = await env.open(kDbVersion);
+    final s = await IslandRepo(db, catalog).load();
+    expect(s.unlocked, {for (var y = 1; y < 5; y++) for (var x = 1; x < 5; x++) 'zone_${x}_$y'});
+    expect(zoneCost('zone_2_0', s.unlocked), 810);
+    expect(s.starter, kStarterNever, reason: 'an old player is never laid out for');
     await db.close();
   });
 

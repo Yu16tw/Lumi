@@ -488,7 +488,7 @@ class IslandRepo {
   }
 
   Future<IslandSnapshot> load() async {
-    await backfillV4(db); // also repairs a hand-edited database
+    await seedIslandV9(db); // also repairs a hand-edited database
     // buildings from before the theme series get theirs
     for (final r in await db.query('island_placements', distinct: true, columns: ['building_def_id'], where: 'theme_series IS NULL')) {
       final d = catalog[r['building_def_id'] as String];

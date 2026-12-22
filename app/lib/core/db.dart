@@ -272,6 +272,67 @@ Future<void> backfillV4(DatabaseExecutor db) async {
   }
 }
 
+/// The same repair for the large island (database 9): whatever is missing is put
+/// on land that is open, never under the clouds. Rows that exist are never
+/// touched, and [backfillV4] stays as it is because migration v4 runs it.
+Future<void> seedIslandV9(DatabaseExecutor db) async {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final heart = [for (final z in kStartZones) _zoneV9(z)]..sort();
+  // If the list of open squares itself is gone, the squares on which something
+  // or somebody stands are opened too, so that nothing is left under the clouds.
+  final used = {
+    ...heart,
+    for (final table in const ['island_placements', 'creature_states'])
+      for (final r in await db.query(table, columns: ['grid_x', 'grid_y']))
+        if (zoneNames.containsKey(zoneOfCell(r['grid_x'] as int, r['grid_y'] as int))) zoneOfCell(r['grid_x'] as int, r['grid_y'] as int),
+  }.toList()..sort();
+  await db.execute(
+      'INSERT OR IGNORE INTO island_state(id, map_width, map_height, unlocked_zones_json, active_companion_id, '
+      'camera_x, camera_y, camera_zoom, updated_at) VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [kGrid, kGrid, jsonEncode(used), 'doris', kGrid / 2, kGrid / 2, 1.0, now]);
+  final have = {for (final r in await db.query('creature_states', columns: ['creature_id'])) r['creature_id']};
+  final missing = [for (final e in creatureHomeCells.entries) if (!have.contains(e.key)) e];
+  if (missing.isNotEmpty) {
+    final st = (await db.query('island_state', columns: ['unlocked_zones_json'], where: 'id = ?', whereArgs: [1])).single;
+    var open = {
+      for (final z in jsonDecode(st['unlocked_zones_json'] as String) as List)
+        if (z is String && zoneNames.containsKey(z)) z,
+    };
+    if (open.isEmpty) open = heart.toSet();
+    final taken = <(int, int)>{
+      for (final r in await db.query('creature_states', columns: ['grid_x', 'grid_y'])) (r['grid_x'] as int, r['grid_y'] as int),
+      // no building is larger than 4 x 4 cells, so this keeps clear of all of them
+      for (final r in await db.query('island_placements', columns: ['grid_x', 'grid_y']))
+        for (var dy = 0; dy < 4; dy++)
+          for (var dx = 0; dx < 4; dx++) ((r['grid_x'] as int) + dx, (r['grid_y'] as int) + dy),
+      for (final r in await db.query('island_terrain', columns: ['cell'], where: 'terrain_type = ?', whereArgs: ['water']))
+        ((r['cell'] as int) % kGrid, (r['cell'] as int) ~/ kGrid),
+    };
+    // every cell of the open squares, the middle of each square first
+    final cells = [
+      for (final z in open.toList()..sort())
+        for (var dy = 0; dy < kZoneCells; dy++)
+          for (var dx = 0; dx < kZoneCells; dx++)
+            (zoneXY(z).zx * kZoneCells + (dx + kZoneCells ~/ 2) % kZoneCells, zoneXY(z).zy * kZoneCells + (dy + kZoneCells ~/ 2) % kZoneCells),
+    ];
+    for (final e in missing) {
+      final home = (e.value[0] + _by, e.value[1] + _by);
+      final spot = open.contains(zoneOfCell(home.$1, home.$2)) && !taken.contains(home)
+          ? home
+          : cells.firstWhere((c) => !taken.contains(c), orElse: () => cells.first);
+      taken.add(spot);
+      await db.execute(
+          'INSERT OR IGNORE INTO creature_states(creature_id, grid_x, grid_y, state, interact_count_today) '
+          'VALUES(?, ?, ?, ?, 0)',
+          [e.key, spot.$1, spot.$2, 'idle']);
+    }
+  }
+  for (final id in kIslandWelcomeGifts) {
+    await db.execute(
+        'INSERT OR IGNORE INTO island_inventory(building_def_id, owned_count, unlocked_at) VALUES(?, 1, ?)', [id, now]);
+  }
+}
+
 /// v1.4.0 light management. Only adds tables and columns; every older row stays
 /// exactly as it was (see test/v5_migration_test.dart).
 Future<void> _v5(DatabaseExecutor db) async {

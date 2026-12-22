@@ -90,7 +90,7 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
   if (tables['categories'] is! List || tables['reminders'] is! List) throw BackupError('備份檔內容不完整');
 
   // made before the island grew, and restored on a large one
-  final smallIsland = schema < 9 && await db.getVersion() >= 9;
+  final largeHere = await db.getVersion() >= 9, smallIsland = schema < 9 && largeHere;
   await db.transaction((txn) async {
     final have = await _tables(txn);
     for (final t in backupTables.reversed) {
@@ -122,7 +122,12 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
     // Backups made with the first six friends: hand everything over.
     await adoptFriends(txn);
     // v1-v3 backups have no island: seed it (idempotent, keeps imported rows).
-    await backfillV4(txn);
+    // A large backup that lacks something is completed on the large island.
+    if (largeHere && !smallIsland) {
+      await seedIslandV9(txn);
+    } else {
+      await backfillV4(txn);
+    }
     // Backups up to 1.3.0 have no economy yet.
     await backfillV5(txn);
     // Made on the small island: everything moves to its place on the large one.

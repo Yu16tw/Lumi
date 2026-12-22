@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../core/economy/rules.dart' show Res;
 import '../core/island.dart';
+import '../core/land.dart';
 import '../data.dart';
 import '../island/island_game.dart';
 import 'res_ui.dart' show resColors;
 
-/// The whole 48 x 48 island at a glance: opened zones, where the buildings
+/// The whole island (26 squares of a 72 x 72 grid, inside its coast) at a glance: opened zones, where the buildings
 /// stand close together, the friends, everything that glows, and what the
 /// camera sees. A touch flies there.
 class Minimap extends StatefulWidget {
@@ -154,6 +155,9 @@ class MinimapPainter extends CustomPainter {
     return out;
   }
 
+  /// The coast of the island on the map.
+  static Path coastPath(Size s) => Path()..addPolygon([for (final (x, y) in coastLine) Minimap.toMap(x, y, s)], true);
+
   Path _tile(double x, double y, double n, Size s) => Path()
     ..addPolygon([Minimap.toMap(x, y, s), Minimap.toMap(x + n, y, s), Minimap.toMap(x + n, y + n, s), Minimap.toMap(x, y + n, s)], true);
 
@@ -163,8 +167,11 @@ class MinimapPainter extends CustomPainter {
       ..color = Colors.white
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
+    // the rim up to the coast, which nobody builds on
+    canvas.drawPath(coastPath(size), Paint()..color = const Color(0xFFEDE7DA));
     for (var zy = 0; zy < kZonesPerSide; zy++) {
       for (var zx = 0; zx < kZonesPerSide; zx++) {
+        if (!isLand(zx, zy)) continue; // the sea and the bay are no squares to open
         final open = game.grid.unlocked.contains(zoneId(zx, zy));
         final t = _tile(zx * kZoneCells.toDouble(), zy * kZoneCells.toDouble(), kZoneCells.toDouble(), size);
         canvas
