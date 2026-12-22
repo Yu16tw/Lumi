@@ -606,5 +606,13 @@
   "build_s": 0.7,
   "frame_s": 94.5,
   "total_s": 1513.5
+ },
+ "rain_cloud_planter": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 14.8,
+  "total_s": 178.4
  }
 }
