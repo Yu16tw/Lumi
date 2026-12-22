@@ -366,6 +366,8 @@ def main():
             print(f"[{bid}] no builder for {spec['base_mesh']} yet", flush=True)
             continue
         if not args.qc_only:
+            if not (args.quick or args.look) and is_done(spec) and qlog.get(bid, {}).get("pass"):
+                continue  # finished and already verified in an earlier run
             try:
                 render_building(spec, quick="look" if args.look else args.quick, extra=args.extra,
                                 log=None if (args.quick or args.look) else log)

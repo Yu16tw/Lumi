@@ -42,3 +42,14 @@
 ## 注意
 - Git LFS：環境網路不允許 `lfs.github.com`，因此改以一般 git 存放，並在報告中說明大小。
 - 每棟預覽約 2–3 MB，git 只收 3 棟 demo 的完整預覽與 100 棟總覽圖。
+
+## 音效包（62 檔）
+- 程式：`art/audio/spec.py`（62 檔規格＋生成提示詞）、`art/audio/build_audio.py`（裁切、循環、響度、.ogg、QC、manifest）。用 bpyenv 的 python 執行：`build_audio.py /home/user/lumi_raw/audio/src dist/audio`。
+- 音檔放 `dist/audio/`，**不進 git**：repo 是公開的，VidAssets 授權禁止單獨散布音檔。
+- Creative Claw 生成檔放 `/home/user/lumi_raw/audio/src/cc/<檔名>.mp3`，重跑程式即自動處理。
+- 待辦：使用者登入 Creative Claw 外掛；額度 100，43 個音效約 44 點，4 首 Mureka BGM 120 點。
+- VidAssets 免費版 5 次下載已用完（2027-01-01 重置）；缺 `sfx_build_select`、`sfx_note_save_pin`，`amb_garden_windchime` 缺風鈴層。
+- App 的製作名單需標示：Music/SFX by VidAssets — https://vidassets.io
+
+## 建築方向修正
+`cafe_cart`、`moon_lamp`、`star_lantern`、`string_light_arch` 的零件原本背對鏡頭（`-SIDE`），已修正並重算。鏡頭方向是 `+SIDE`。
