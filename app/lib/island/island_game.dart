@@ -703,6 +703,36 @@ class IslandGame extends FlameGame {
     _burst(world, resColors[res]!, 10);
   }
 
+  /// How close the middle of the screen is to things that can be heard: 1 right
+  /// on top of them, 0 out of reach. Looking down from far away is quieter.
+  Map<String, double> soundscape() {
+    final c = worldToGrid(cam);
+    double near(double d, double reach) => math.pow((1 - d / reach).clamp(0.0, 1.0), 1.4).toDouble();
+    var water = 0.0, garden = 0.0, cloud = 0.0;
+    for (final p in grid.placements.values) {
+      final d = catalog[p.defId];
+      if (d == null || d.category != 'water' && d.category != 'garden') continue;
+      final dx = c.$1 - (p.x + d.w / 2), dy = c.$2 - (p.y + d.h / 2);
+      final v = near(math.sqrt(dx * dx + dy * dy), d.w >= 3 ? 9 : 7);
+      if (d.category == 'water') {
+        water = math.max(water, v);
+      } else {
+        garden = math.max(garden, v);
+      }
+    }
+    for (var zy = -1; zy <= kZonesPerSide; zy++) {
+      for (var zx = -1; zx <= kZonesPerSide; zx++) {
+        final inside = zx >= 0 && zy >= 0 && zx < kZonesPerSide && zy < kZonesPerSide;
+        if (inside && grid.unlocked.contains(zoneOfCell(zx * kZoneCells, zy * kZoneCells))) continue;
+        double out(double v, int z) => math.max(0, math.max(z * kZoneCells - v, v - (z + 1) * kZoneCells));
+        final dx = out(c.$1, zx), dy = out(c.$2, zy);
+        cloud = math.max(cloud, near(math.sqrt(dx * dx + dy * dy), 6));
+      }
+    }
+    final close = ((zoom - kMinZoom) / (1 - kMinZoom)).clamp(0.15, 1.0);
+    return {'amb_water_fountain': water * close, 'amb_garden_windchime': garden * close, 'amb_cloud_mist': 0.8 * cloud * close};
+  }
+
   String? lockedZoneAt(Offset screen) {
     final g = screenToGrid(screen);
     final x = g.$1.floor(), y = g.$2.floor();

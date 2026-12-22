@@ -185,6 +185,14 @@ void main() {
     final held = g.cam;
     g.update(0.3);
     expect(g.cam, held);
+    // what can be heard follows the camera
+    Map<String, double> at(double x, double y) => (g..cam = gridToWorld(x, y)).soundscape();
+    final garden = g.grid.placements[ids[1]]!;
+    expect(at(garden.x + 1, garden.y + 1)['amb_garden_windchime'], closeTo(1, 0.05));
+    expect(at(garden.x + 5, garden.y + 1)['amb_garden_windchime'], inExclusiveRange(0.05, 0.7));
+    expect(at(garden.x + 14, garden.y + 1)['amb_garden_windchime'], 0);
+    expect(at(24, 24)['amb_water_fountain'], 0, reason: 'no water on this island');
+    expect(at(13, 24)['amb_cloud_mist']!, greaterThan(at(24, 24)['amb_cloud_mist']!));
     // build mode with the resonance range around the ghost
     g
       ..buildMode = true

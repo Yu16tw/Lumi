@@ -34,11 +34,11 @@ class _Silent implements AudioBackend {
   @override
   Future<void> playOnce(String asset, double volume) async => played.add(asset.split('/').last.split('.').first);
   @override
-  Future<void> startLoop(AudioTrack track, String asset, double volume) async {}
+  Future<void> startLoop(String lane, String asset, double volume) async {}
   @override
-  Future<void> setLoopVolume(AudioTrack track, double volume) async {}
+  Future<void> setLoopVolume(String lane, double volume) async {}
   @override
-  Future<void> stopLoop(AudioTrack track) async {}
+  Future<void> stopLoop(String lane) async {}
   @override
   Future<void> pauseLoops() async {}
   @override

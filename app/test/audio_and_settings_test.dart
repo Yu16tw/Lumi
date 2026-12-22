@@ -22,7 +22,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support.dart';
 
 class FakeAudio implements AudioBackend {
-  final loops = <AudioTrack, (String, double)>{};
+  /// lane -> (asset, volume)
+  final lanes = <String, (String, double)>{};
+
+  /// What can be heard per slot; during a crossfade the louder lane.
+  Map<LoopSlot, (String, double)> get loops => {
+    for (final s in LoopSlot.values)
+      if (lanes.entries.where((e) => e.key.startsWith('${s.name}/')).toList() case final l when l.isNotEmpty)
+        s: (l..sort((a, b) => b.value.$2.compareTo(a.value.$2))).first.value,
+  };
   final shots = <(String, double)>[];
   bool broken = false, paused = false;
   void _b() {
@@ -30,15 +38,15 @@ class FakeAudio implements AudioBackend {
   }
 
   @override
-  Future<void> startLoop(AudioTrack t, String a, double v) async {
+  Future<void> startLoop(String t, String a, double v) async {
     _b();
-    loops[t] = (a, v);
+    lanes[t] = (a, v);
   }
 
   @override
-  Future<void> setLoopVolume(AudioTrack t, double v) async => loops[t] = (loops[t]!.$1, v);
+  Future<void> setLoopVolume(String t, double v) async => lanes[t] = (lanes[t]!.$1, v);
   @override
-  Future<void> stopLoop(AudioTrack t) async => loops.remove(t);
+  Future<void> stopLoop(String t) async => lanes.remove(t);
   @override
   Future<void> playOnce(String a, double v) async {
     _b();
@@ -69,23 +77,23 @@ void main() {
     setUp(() async {
       fake = FakeAudio();
       prefs = await testPrefs();
-      audio = AudioService(prefs, fake);
+      audio = AudioService(prefs, fake, crossfade: Duration.zero);
       await audio.init(bundle: FileBundle(), bundled: ready);
     });
 
-    test('the manifest matches art/audio: 62 sounds, 59 ready, 3 music pieces to come', () {
+    test('the manifest matches art/audio: 62 sounds, only music pieces may still be missing', () {
       final src = jsonDecode(File('../art/audio/audio_manifest.json').readAsStringSync()) as Map<String, dynamic>;
       expect({for (final f in src['files'] as List) (f as Map)['file']}, {for (final f in audio.files.values) f.asset});
       expect(audio.files, hasLength(62));
-      expect(ready, hasLength(59));
-      expect(audio.files.values.where((f) => !f.ready).map((f) => f.id).toSet(), {'bgm_dawn', 'bgm_dusk', 'bgm_night'});
+      // art/pipeline/import_bgm.py marks a piece as ready once the owner has put one in
+      expect({'bgm_dawn', 'bgm_dusk', 'bgm_night'}, containsAll(audio.files.values.where((f) => !f.ready).map((f) => f.id)));
     });
 
     test('missing, unknown or broken sounds stay silent and never throw', () async {
       await audio.play('sfx_that_does_not_exist');
       await audio.voice('lumia', 'pet');                           // not chosen yet
       expect(fake.shots, isEmpty);
-      final empty = AudioService(prefs, fake);
+      final empty = AudioService(prefs, fake, crossfade: Duration.zero);
       await empty.init(bundle: FileBundle(), bundled: const {});    // a build without the licensed files
       await empty.play('sfx_ui_tap');
       await empty.scene('day');
@@ -94,34 +102,34 @@ void main() {
       fake.broken = true;
       await audio.play('sfx_ui_tap');
       await audio.scene('day');
-      final none = AudioService(prefs, fake);
+      final none = AudioService(prefs, fake, crossfade: Duration.zero);
       await none.play('sfx_ui_tap');                               // before init
     });
 
     test('three independent volumes and one mute', () async {
       await audio.scene('day');
-      expect(fake.loops.keys, containsAll([AudioTrack.bgm, AudioTrack.ambience]));
+      expect(fake.loops.keys, containsAll([LoopSlot.bgm, LoopSlot.ambience]));
       await audio.setVolume(AudioTrack.bgm, 30);
-      expect(fake.loops[AudioTrack.bgm]!.$2, closeTo(0.30, 1e-9));
-      expect(fake.loops[AudioTrack.ambience]!.$2, closeTo(0.50, 1e-9), reason: 'the others do not move');
+      expect(fake.loops[LoopSlot.bgm]!.$2, closeTo(0.30, 1e-9));
+      expect(fake.loops[LoopSlot.ambience]!.$2, closeTo(0.50, 1e-9), reason: 'the others do not move');
       await audio.setVolume(AudioTrack.bgm, 0);
-      expect(fake.loops.keys, [AudioTrack.ambience]);
+      expect(fake.loops.keys, [LoopSlot.ambience]);
       await audio.setVolume(AudioTrack.bgm, 45);
-      expect(fake.loops[AudioTrack.bgm]!.$2, closeTo(0.45, 1e-9), reason: 'comes back by itself');
+      expect(fake.loops[LoopSlot.bgm]!.$2, closeTo(0.45, 1e-9), reason: 'comes back by itself');
       await audio.setMuted(true);
       expect(fake.loops, isEmpty);
       await audio.play('sfx_ui_tap');
       expect(fake.shots, isEmpty);
       await audio.setMuted(false);
-      expect(fake.loops[AudioTrack.bgm]!.$2, closeTo(0.45, 1e-9), reason: 'mute remembers the sliders');
+      expect(fake.loops[LoopSlot.bgm]!.$2, closeTo(0.45, 1e-9), reason: 'mute remembers the sliders');
       await audio.play('sfx_ui_tap');
       expect(fake.shots.single.$1, 'assets/audio/ui/sfx_ui_tap.ogg');
     });
 
     test('scenes: missing music falls back to the daytime piece, night has its meadow', () async {
       await audio.scene('night');
-      expect(fake.loops[AudioTrack.bgm]!.$1, endsWith('bgm_day.ogg'));
-      expect(fake.loops[AudioTrack.ambience]!.$1, endsWith('amb_night_meadow.ogg'));
+      if (!audio.has('bgm_night')) expect(fake.loops[LoopSlot.bgm]!.$1, endsWith('bgm_day.ogg'));
+      expect(fake.loops[LoopSlot.ambience]!.$1, endsWith('amb_night_meadow.ogg'));
       await audio.setActive(false);
       expect(fake.paused, isTrue);
       await audio.play('sfx_ui_tap');
@@ -129,6 +137,72 @@ void main() {
       await audio.setActive(true);
       await audio.stopScene();
       expect(fake.loops, isEmpty);
+    });
+
+    test('dawn to dusk is a crossfade: equal power, two lanes, nothing left over', () async {
+      final slow = AudioService(prefs, fake, crossfade: const Duration(seconds: 2));
+      // two music pieces that are really there, whatever the owner has imported
+      await slow.init(bundle: FileBundle(), bundled: {...ready, for (final p in ['dawn', 'dusk', 'night']) 'assets/audio/bgm/bgm_$p.ogg'});
+      addTearDown(slow.dispose);
+      await slow.scene('day', ambience: 'amb_sky_breeze');
+      expect(fake.lanes['bgm/0']!.$2, 0, reason: 'starts silent');
+      await slow.advance(const Duration(seconds: 1));
+      final half = fake.lanes['bgm/0']!.$2;
+      expect(half, closeTo(0.60 * 0.7071, 0.03));
+      await slow.advance(const Duration(seconds: 1));
+      expect(fake.lanes['bgm/0']!.$2, closeTo(0.60, 1e-6));
+
+      await slow.scene('day', ambience: 'amb_night_meadow');
+      expect(fake.lanes.keys, containsAll(['ambience/0', 'ambience/1']));
+      await slow.advance(const Duration(seconds: 1));
+      final a = fake.lanes['ambience/0']!.$2, b = fake.lanes['ambience/1']!.$2;
+      expect(a * a + b * b, closeTo(0.25, 0.02), reason: 'the loudness does not dip in the middle');
+      // changing one's mind half way goes back without a jump or a third player
+      await slow.scene('day', ambience: 'amb_sky_breeze');
+      expect(fake.lanes['ambience/0']!.$2, closeTo(a, 1e-9));
+      await slow.advance(const Duration(seconds: 3));
+      expect(fake.lanes.keys.where((k) => k.startsWith('ambience')), ['ambience/0']);
+      await slow.stopScene();
+      await slow.advance(const Duration(seconds: 3));
+      expect(fake.lanes, isEmpty);
+    });
+
+    test('the closest thing is heard on top, the general ambience steps back', () async {
+      await audio.scene('day');
+      await audio.surroundings({'amb_water_fountain': 0.8, 'amb_garden_windchime': 0.3, 'amb_cloud_mist': 0});
+      expect(fake.loops[LoopSlot.spot]!.$1, endsWith('amb_water_fountain.ogg'));
+      expect(fake.loops[LoopSlot.spot]!.$2, closeTo(0.5 * 0.8, 1e-6));
+      expect(fake.loops[LoopSlot.ambience]!.$2, closeTo(0.5 * 0.6, 1e-6));
+      // nearly equal: no flicker between the two
+      await audio.surroundings({'amb_water_fountain': 0.50, 'amb_garden_windchime': 0.55});
+      expect(fake.loops[LoopSlot.spot]!.$1, endsWith('amb_water_fountain.ogg'));
+      await audio.surroundings({'amb_water_fountain': 0.2, 'amb_garden_windchime': 0.7});
+      expect(fake.loops[LoopSlot.spot]!.$1, endsWith('amb_garden_windchime.ogg'));
+      await audio.surroundings(const {});
+      expect(fake.loops.keys, isNot(contains(LoopSlot.spot)));
+      expect(fake.loops[LoopSlot.ambience]!.$2, closeTo(0.5, 1e-6));
+    });
+
+    test('rapid taps do not pile up', () async {
+      var now = DateTime(2026, 12, 22, 12);
+      final a = AudioService(prefs, fake, crossfade: Duration.zero, clock: () => now);
+      await a.init(bundle: FileBundle(), bundled: ready);
+      for (var i = 0; i < 20; i++) {
+        await a.play('sfx_ui_tap');
+        now = now.add(const Duration(milliseconds: 10));
+      }
+      expect(fake.shots.length, 3, reason: '200 ms of hammering are three clicks');
+      fake.shots.clear();
+      now = now.add(const Duration(seconds: 1));
+      for (final f in a.files.values.where((f) => f.ready && f.category == 'creatures')) {
+        await a.play(f.id);
+      }
+      expect(fake.shots.length, AudioService.kBurst, reason: 'never more than a handful at once');
+      // a clock that was set back must not silence anything
+      now = now.subtract(const Duration(hours: 1));
+      fake.shots.clear();
+      await a.play('sfx_ui_tap');
+      expect(fake.shots, hasLength(1));
     });
 
     test('licensed files are not part of the repository', () {
