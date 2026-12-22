@@ -77,6 +77,15 @@
 5. 指令：`view` 產生未對齊的模型圖與格線、`auto` 校色並預覽、`turn` 四面檢查、`final` 輸出 `art/renders/_compare_<id>.png`、`blend` 存 `art/models/<id>.blend`。
 6. **改了模型的比例或 `SHOT` 之後，`pairs` 的模型座標會失效**，要重跑 `view` 再更新。
 
+### 自動接續（2026-12-22 11:03 UTC 起）
+
+`/home/user/lumi_raw/keep.sh`（不在 git 內，紀錄在 `keep.log`，建立 `keep.stop` 可停止）會自己：
+1. 建築批次被時間限制停止時重新接上，直到 `BATCH_EXIT 0`。
+2. 100/100 之後補算「巨書拱門」（符文原本被書頁擋住，夜間沒亮），再產生建築總覽圖並提交。
+3. 重啟角色預覽佇列，並提交 `art/renders/_compare_<id>.png`。
+
+正式角色渲染仍要人確認十張對照圖後，手動 `touch /home/user/lumi_raw/friends.go` 才開始。`render_ultra.py` 已改成每個姿勢只建一次模型。
+
 | 項目 | 狀態 |
 |---|---|
 | 正式 256 取樣渲染 | 等 100 棟建築完成、且十張對照圖都確認後，建立 `/home/user/lumi_raw/friends.go` 才會自動開始 |
