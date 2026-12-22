@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../island.dart' show BuildingDef;
 import '../prefs.dart';
 import 'repo.dart';
 import 'rules.dart';
@@ -101,6 +102,15 @@ class IslandLife extends ChangeNotifier {
     for (final p in snap.buildings)
       if (harvestFor(p) case final h when !h.bundle.isEmpty) p.placementId: h.bundle,
   };
+
+  /// What the resonance would be if [def] stood at (x, y): the bonus it gets as
+  /// a producer, or how many producers it would brighten as a landscape piece.
+  /// [moving] = the placement that is being moved, which does not count itself.
+  ({double bonus, int served}) preview(BuildingDef def, int x, int y, {int? moving}) {
+    final level = moving == null ? 1 : building(moving)?.level ?? 1;
+    final p = Producer(placementId: moving ?? -1, def: def, x: x, y: y, level: level, since: now);
+    return (bonus: p.produces ? auraFor(p) : 0, served: p.role == Role.aura ? served(p).length : 0);
+  }
 
   // ---- workshop
   int craftable(Recipe r) {
