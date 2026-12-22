@@ -202,6 +202,8 @@ class Face2(F.Face):
         self.nostrils = nostrils
         self.hi_tint = hi_tint
         super().__init__(spec, surface)
+        if getattr(spec, "ink", None):              # softer line colour than plain ink
+            self.mat_ink = M.principled(f"Ink_{spec.name}", spec.ink, rough=0.5)
 
     def eyes(self, state="open", lid=0.0, lid_tilt=0.0, look=(0, 0), sparkle=False):
         s = self.s
@@ -292,7 +294,7 @@ class Face2(F.Face):
 
     def mouth(self, kind="smile"):
         kind = getattr(self.s, "mouth_map", {}).get(kind, kind)
-        if kind in ("laugh", "tri", "wopen"):
+        if kind in ("laugh", "tri", "wopen", "cub"):
             return self._open_mouth(kind)
         if kind in ("wcat", "arc"):
             s = self.s
@@ -323,7 +325,14 @@ class Face2(F.Face):
         w, y0 = s.mouth_w * s.mouth_scale, s.mouth_y
         h = w * s.mouth_h
         u = np.linspace(-1, 1, 25)
-        if kind == "laugh":            # wide "D": straight top lip, round chin
+        if kind == "cub":              # long smile line of a muzzle, small mouth open below its middle
+            self.mouth("wcat")
+            W, w = w, w * getattr(s, "cub_w", 0.50)
+            line = lambda x: -0.30 * W * np.sin(np.pi * np.minimum(1, np.abs(x) / W / 0.92)) ** 0.75   # hangs from the smile
+            top = line(u * w)
+            bot = line(w) - h * (1 - np.abs(u) ** 2.1) ** 0.62
+            self.features.append((self.on_face(0, y0 - h * 0.6)[0], w * 1.35, w * 2.0))
+        elif kind == "laugh":          # wide "D": straight top lip, round chin
             top = -0.05 * w * (1 - u ** 2) + 0.03 * w
             bot = -h * np.sqrt(np.clip(1 - np.abs(u) ** 2.4, 0, 1))
         elif kind == "tri":            # small pointed corners, soft triangle
@@ -352,7 +361,7 @@ class Face2(F.Face):
             self.patch("Teeth", [(x * w, y0 + b) for x, b in zip(v, t0)] + [(x * w, y0 + b) for x, b in
                        zip(v[::-1][1:-1], t1[::-1][1:-1])], M.principled("Tooth2", "#F7F1EA", rough=0.3), off=0.0075)
         lipm = self.mat_ink if getattr(s, "lip", None) is None else M.principled(f"Lip_{s.name}", s.lip, rough=0.45, sss=0.3)
-        self.stroke("MouthLine", Tp + Bt[::-1][1:], s.line_w * (0.55 if kind != "wopen" else 0.4), lipm, off=0.004, taper=False)
+        self.stroke("MouthLine", Tp + Bt[::-1][1:], s.line_w * (0.55 if kind not in ("wopen", "cub") else 0.4), lipm, off=0.004, taper=False)
         if kind == "wopen":
             self.stroke("LipTop", Tp, s.line_w * 0.8, self.mat_ink, off=0.0045, taper=True)
         self.features.append((self.on_face(0, y0 - h * 0.4)[0], w * 1.08, w * 1.8))

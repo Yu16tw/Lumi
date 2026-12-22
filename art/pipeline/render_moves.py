@@ -8,7 +8,6 @@ Output: app/assets/creatures/<c>/island/{walk|float}_{fl,fr,bl,br}_XX.webp,
 The game plays these while a creature moves, so it never slides on idle frames.
 """
 import argparse
-import importlib
 import json
 import math
 import os
@@ -24,7 +23,7 @@ from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import render_sets as RS  # noqa: E402
-from lumi import scene  # noqa: E402
+from lumi import creatures, scene  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MODE = {"puff": "walk", "mushie": "walk", "fluff": "walk", "luna": "walk", "stella": "float", "misty": "float"}
@@ -115,8 +114,8 @@ def main():
     args = ap.parse_args()
     name = args.creature
     mode = MODE[name]
-    mod = importlib.import_module(f"lumi.creatures.{name}")
-    fr = json.load(open(os.path.join(ROOT, "art", "renders", name, "frame.json")))
+    mod = creatures.load(name)
+    fr = json.load(open(os.path.join(creatures.renders(name), "frame.json")))
     size, center = fr["size"], Vector(fr["center"])
     res, spp = (128, 8) if args.quick else (384, 32)
     out = os.path.join(ROOT, "app", "assets", "creatures", name, "island")

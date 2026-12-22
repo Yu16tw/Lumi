@@ -6,7 +6,7 @@
 - 產生所有素材的 3D 管線（Blender 5 + Python）
 - 一個 Flutter Android 展示 App
 
-![全家福](art/sheets/lineup.png)
+![全家福](art/sheets/legacy6/lineup.png)
 
 ![主視覺](art/renders/world/keyart_creatures.png)
 
@@ -14,12 +14,12 @@
 
 | | 角色 | 一句話 |
 |---|---|---|
-| ![](art/renders/puff/avatar.png) | **Puff 噗芙** | 學院的迎賓毛球，粉紅長毛、張嘴大笑 |
-| ![](art/renders/stella/avatar.png) | **Stella 星拉** | 鐘塔上的數星星助教，藍色捲毛、粉彩翅膀 |
-| ![](art/renders/luna/avatar.png) | **Luna 露娜** | 害羞的月光絨球，紫色天鵝絨、超紅腮紅 |
-| ![](art/renders/mushie/avatar.png) | **Mushie 蘑希** | 花園的蘑菇守護者，白色長毛、大尾巴 |
-| ![](art/renders/fluff/avatar.png) | **Fluff 芙芙** | 把雲縫成兜帽的小裁縫，熊耳兜帽、毛球流蘇 |
-| ![](art/renders/misty/avatar.png) | **Misty 米絲蒂** | 收集晨露的霧之精靈，紫藍漸層、捧著發光水滴 |
+| ![](art/renders/legacy6/puff/avatar.png) | **Puff 噗芙** | 學院的迎賓毛球，粉紅長毛、張嘴大笑 |
+| ![](art/renders/legacy6/stella/avatar.png) | **Stella 星拉** | 鐘塔上的數星星助教，藍色捲毛、粉彩翅膀 |
+| ![](art/renders/legacy6/luna/avatar.png) | **Luna 露娜** | 害羞的月光絨球，紫色天鵝絨、超紅腮紅 |
+| ![](art/renders/legacy6/mushie/avatar.png) | **Mushie 蘑希** | 花園的蘑菇守護者，白色長毛、大尾巴 |
+| ![](art/renders/legacy6/fluff/avatar.png) | **Fluff 芙芙** | 把雲縫成兜帽的小裁縫，熊耳兜帽、毛球流蘇 |
+| ![](art/renders/legacy6/misty/avatar.png) | **Misty 米絲蒂** | 收集晨露的霧之精靈，紫藍漸層、捧著發光水滴 |
 
 每隻角色都有以下素材：
 - 四視圖：正面、3/4、側面、背面

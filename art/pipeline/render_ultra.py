@@ -7,11 +7,10 @@ Raw 8-bit PNG frames (plus emit_*.png night layers) go to
 Every finished file is written atomically and skipped on the next run, so the
 batch can be stopped at any time.
 
-One ortho camera per creature is locked in art/renders/<id>/frame_v2.json; views,
+One ortho camera per creature is locked in art/renders/<cast>/<id>/frame_v2.json; views,
 poses, clips and the 16-frame loops all use it.
 """
 import argparse
-import importlib
 import json
 import math
 import os
@@ -28,7 +27,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 import render_buildings as RB  # noqa: E402
 import render_moves as RM  # noqa: E402
 import render_sets as RS  # noqa: E402
-from lumi import scene, ultra as U  # noqa: E402
+from lumi import creatures, scene, ultra as U  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 RAW = os.environ.get("LUMI_RAW", os.path.abspath(os.path.join(ROOT, "..", "lumi_raw")))
@@ -164,7 +163,7 @@ def shot(path, emit_out):
 
 
 def get_frame(mod, name):
-    p = os.path.join(ROOT, "art", "renders", name, "frame_v2.json")
+    p = os.path.join(creatures.renders(name), "frame_v2.json")
     if os.path.exists(p):
         fr = json.load(open(p))
         if fr.get("look") == 2:
@@ -187,7 +186,7 @@ def main():
     ap.add_argument("--spp", type=int, default=256)
     a = ap.parse_args()
     name = a.creature
-    mod = importlib.import_module(f"lumi.creatures.{name}")
+    mod = creatures.load(name)
     res, spp = (160, 16) if a.quick else (a.res, a.spp)
     out = os.path.join(RAW, "_quick" if a.quick else "creatures", name)
     only = set(filter(None, a.only.split(",")))

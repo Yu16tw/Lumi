@@ -68,7 +68,7 @@ class Creature {
   final Color deep;
   final List<String> expressions;
 
-  /// Camera frame of every sprite (`art/renders/<id>/frame.json`): world units
+  /// Camera frame of every sprite (`art/renders/legacy6/<id>/frame.json`): world units
   /// covered by the image height, and the frame centre height.
   final double frameSize;
   final double frameCenterZ;

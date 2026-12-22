@@ -614,5 +614,45 @@
   "build_s": 0.6,
   "frame_s": 14.8,
   "total_s": 178.4
+ },
+ "bubble_spring": {
+  "res": 512,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.2,
+  "frame_s": 22.6,
+  "total_s": 361.8
+ },
+ "brook_bridge": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.9,
+  "frame_s": 38.0,
+  "total_s": 609.4
+ },
+ "wishing_well": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 26.2,
+  "total_s": 315.1
+ },
+ "puff_strawberry_cushion": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 14.5,
+  "total_s": 174.2
+ },
+ "stella_bell_perch": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.2,
+  "frame_s": 21.8,
+  "total_s": 261.6
  }
 }
