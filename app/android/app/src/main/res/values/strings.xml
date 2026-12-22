@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">LUMI 今天的星光</string>
+    <string name="widget_about">今天還有幾份星光委託，和一句毛球的悄悄話</string>
+    <string name="widget_title">今天的星光委託</string>
+    <string name="widget_line">打開 LUMI，看看毛球們在做什麼吧</string>
+    <string name="widget_open_notice">委託</string>
+    <string name="widget_open_notes">寫手札</string>
+</resources>

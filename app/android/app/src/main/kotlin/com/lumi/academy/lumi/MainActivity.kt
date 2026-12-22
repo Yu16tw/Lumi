@@ -6,8 +6,14 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-/** Backup export / import through the system document picker (no storage permission needed). */
+/**
+ * Backup export / import through the system document picker (no storage permission needed),
+ * postcards for the gallery and the share sheet, and the home screen widget.
+ */
 class MainActivity : FlutterActivity() {
+    private val photos = PhotoSaver(this)
+    private var widgetChannel: MethodChannel? = null
+
     private var pending: MethodChannel.Result? = null
     private var pendingContent: String? = null
 
@@ -40,11 +46,48 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "lumi/photo").setMethodCallHandler { call, result ->
+            val bytes = call.argument<ByteArray>("bytes")
+            val name = call.argument<String>("name") ?: "LUMI.png"
+            when {
+                bytes == null -> result.error("empty", "No picture", null)
+                call.method == "save" -> photos.save(bytes, name, result)
+                call.method == "share" -> photos.share(bytes, name, result)
+                else -> result.notImplemented()
+            }
+        }
+        widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "lumi/widget").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "update" -> {
+                        LumiWidget.store(this@MainActivity, call.argument<String>("json") ?: "{}")
+                        result.success(LumiWidget.refresh(this@MainActivity))
+                    }
+                    // which button of the widget opened the app; asked once per start
+                    "opened" -> {
+                        result.success(intent?.getStringExtra(LumiWidget.EXTRA_OPEN))
+                        intent?.removeExtra(LumiWidget.EXTRA_OPEN)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val open = intent.getStringExtra(LumiWidget.EXTRA_OPEN) ?: return
+        intent.removeExtra(LumiWidget.EXTRA_OPEN)
+        widgetChannel?.invokeMethod("open", open)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PhotoSaver.REQ_PHOTO) {
+            photos.onPicked(if (resultCode == Activity.RESULT_OK) data?.data else null)
+            return
+        }
         if (requestCode != REQ_EXPORT && requestCode != REQ_IMPORT) return
         val result = pending ?: return
         pending = null
