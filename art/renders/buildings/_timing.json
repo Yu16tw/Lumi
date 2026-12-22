@@ -662,5 +662,13 @@
   "build_s": 0.6,
   "frame_s": 104.0,
   "total_s": 832.4
+ },
+ "mushie_toadstool_ring": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 71.2,
+  "total_s": 854.2
  }
 }
