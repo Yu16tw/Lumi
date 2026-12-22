@@ -15,7 +15,7 @@ f = lambda s: ImageFont.truetype(FONT, s)
 d.text((40, 34), "十隻新朋友：左邊是你的圖，右邊是 3D 模型", font=f(48), fill=INK)
 for i, (c, n) in enumerate(NAMES.items()):
     x, y = 40 + (i % 2) * (W * 2 + 60), 130 + (i // 2) * (H + 80)
-    r = Image.open(glob.glob(os.path.join(ROOT, "art", "refs", "friends10", f"*_{c}.*"))[0]).convert("RGB")
+    r = Image.open(glob.glob(os.path.join(ROOT, "art", "references", "creatures_v2", f"{c}_reference.*"))[0]).convert("RGB")
     if c == "fiona":
         r = r.crop((60, 370, 1020, 1480))
     k = max(W / r.width, H / r.height)

@@ -34,7 +34,7 @@ def main():
         W.paste(c.convert("RGB"), (x, y))
         d.text((x + 4, y + s + 8), label, font=f(26), fill=INK)
     d.text((40, 26), NAMES[a.id], font=f(56), fill=INK)
-    ref = Image.open(glob.glob(os.path.join(ROOT, "art", "refs", "friends10", f"*_{a.id}.*"))[0]).convert("RGB")
+    ref = Image.open(glob.glob(os.path.join(ROOT, "art", "references", "creatures_v2", f"{a.id}_reference.*"))[0]).convert("RGB")
     if a.crop:
         ref = ref.crop(tuple(int(v) for v in a.crop.split(",")))
     ref.thumbnail((940, 940), Image.LANCZOS)
