@@ -54,7 +54,7 @@ ROWS.append((B + "creatures/sfx_creature_greet.ogg", "sfx", 0.3, 1.2, CC,
              "Two tiny round bells greeting each other, two friendly notes a major third apart." + NEG))
 
 _I = [
-    ("build_select", 0.2, 0.6, VA, "Wood - Wooden Block Hit Quick Equip; search: wooden block pick up, wood toy"),
+    ("build_select", 0.2, 0.6, CC, "Light hollow wooden toy block tok"),
     ("build_place", 0.3, 1.2, CC, "Round soft 'thump-puff' of a plush object landing on a cloud, then a fine quiet starlight sparkle tail"),
     ("build_invalid", 0.2, 0.8, CC, "Two low muffled wooden knocks, soft and kind, gently saying no"),
     ("build_flip", 0.2, 0.6, VA, "Paper - Book Page Turn + Wind Forest Leaves"),
@@ -78,7 +78,7 @@ _U = [
     ("starlight_gain", 0.4, 1.4, CC, "Quick run of tiny clear soft celesta grains rising like collecting stardust"),
     ("achievement_unlock", 1.5, 2.0, CC, "Short glowing harp flourish with star bells, soft and proud, resolving warmly"),
     ("note_open_page", 0.15, 0.8, VA, "Paper - Book Page Turn"),
-    ("note_save_pin", 0.1, 0.5, VA, "search: thumbtack, pushpin, cork board, quill pen; candidate: Objects - Balsa Hit Wood"),
+    ("note_save_pin", 0.1, 0.5, CC, "Pushpin into cork board"),
 ]
 for _d, _l in (("island", _I), ("ui", _U)):
     for _n, _a, _b, _t, _p in _l:

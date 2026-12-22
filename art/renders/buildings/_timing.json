@@ -395,9 +395,9 @@
   "res": 768,
   "spp": 192,
   "frames": 12,
-  "build_s": 0.5,
-  "frame_s": 40.2,
-  "total_s": 482.4
+  "build_s": 0.3,
+  "frame_s": 50.9,
+  "total_s": 610.8
  },
  "hearth_firepit": {
   "res": 512,
@@ -412,16 +412,16 @@
   "spp": 192,
   "frames": 12,
   "build_s": 0.3,
-  "frame_s": 16.0,
-  "total_s": 192.8
+  "frame_s": 14.9,
+  "total_s": 178.6
  },
  "star_lantern": {
   "res": 512,
   "spp": 192,
   "frames": 12,
   "build_s": 0.3,
-  "frame_s": 16.2,
-  "total_s": 194.5
+  "frame_s": 14.4,
+  "total_s": 173.2
  },
  "glowmote_jar": {
   "res": 512,
@@ -443,9 +443,9 @@
   "res": 512,
   "spp": 192,
   "frames": 12,
-  "build_s": 0.4,
-  "frame_s": 20.0,
-  "total_s": 240.9
+  "build_s": 0.3,
+  "frame_s": 20.3,
+  "total_s": 244.4
  },
  "mushroom_lamp": {
   "res": 512,
@@ -566,5 +566,13 @@
   "build_s": 0.3,
   "frame_s": 10.5,
   "total_s": 125.8
+ },
+ "lily_pond": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.4,
+  "frame_s": 35.2,
+  "total_s": 423.2
  }
 }
