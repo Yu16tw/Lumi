@@ -70,10 +70,13 @@ def halo(glow, res):
     return v / np.maximum(v.max(-1, keepdims=True), 1e-4), np.where(a < 0.012, 0, a)
 
 
-def render(iid, look=False):
+def render(iid, look=False, halo_only=False):
+    """halo_only: keeps the finished 160-sample picture and only renders its glow again
+    (the halo is blurred, so a few samples are plenty)."""
+    import cv2
     from PIL import Image
     t = time.time()
-    res, spp = (256, 32) if look else (512, 160)
+    res, spp = (256, 32) if look else (512, 24 if halo_only else 160)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     K.reset()
     K.setup_render(res, spp)
@@ -89,27 +92,24 @@ def render(iid, look=False):
     scn = bpy.context.scene
     fo = RB.emit_output(scn)
     png = os.path.join(RAW, f"{iid}.png")
-    scn.render.filepath = png
+    scn.render.filepath = png if not halo_only else os.path.join(RAW, "_halo.png")
     fo.directory, fo.file_name = RAW + os.sep, f"{iid}_"
     bpy.ops.render.render(write_still=True)
     base = RB.load_rgba(png)
     exr = os.path.join(RAW, f"{iid}_glow.exr")
     col, ha = halo(RB.read_exr_rgb(exr), res)
-    os.remove(exr)
     a, ha = base[..., 3:], ha[..., None]
     out_a = a + ha * (1 - a)
-    rgb = (base[..., :3] * a + col * ha * (1 - a)) / np.maximum(out_a, 1e-4)
-    im = Image.fromarray((np.clip(np.concatenate([rgb * out_a, out_a], -1), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")   # premultiplied: no dark fringe
+    pre = np.concatenate([base[..., :3] * a + col * ha * (1 - a), out_a], -1).astype(np.float32)      # premultiplied floats: no dark fringe
     if res != PX:
-        im = im.resize((PX, PX), Image.LANCZOS)
-    q = np.asarray(im).astype(np.float32) / 255
-    q = np.concatenate([np.clip(q[..., :3] / np.maximum(q[..., 3:], 1e-3), 0, 1), q[..., 3:]], -1)
+        pre = np.clip(cv2.resize(pre, (PX, PX), interpolation=cv2.INTER_AREA), 0, 1)
+    q = np.concatenate([np.clip(pre[..., :3] / np.maximum(pre[..., 3:], 1e-4), 0, 1), pre[..., 3:]], -1)
     folder = os.path.join(RAW, "look") if look else OUT
     os.makedirs(folder, exist_ok=True)
     p = os.path.join(folder, f"{iid}.webp")
     Image.fromarray((q * 255 + 0.5).astype(np.uint8), "RGBA").save(p, "WEBP", quality=95, method=6, alpha_quality=100)
     al = q[..., 3]
-    rep = dict(px=PX, samples=spp, seconds=round(time.time() - t, 1), kb=round(os.path.getsize(p) / 1024, 1), cover=round(float((al > 0.5).mean()), 3),
+    rep = dict(px=PX, samples=160 if halo_only else spp, seconds=round(time.time() - t, 1), kb=round(os.path.getsize(p) / 1024, 1), cover=round(float((al > 0.5).mean()), 3),
                corners_clear=bool(max(al[0, 0], al[0, -1], al[-1, 0], al[-1, -1]) == 0),
                inside=bool(max((al[0] > 0.5).any(), (al[-1] > 0.5).any(), (al[:, 0] > 0.5).any(), (al[:, -1] > 0.5).any()) == 0))
     print(f"[{iid}] {rep}", flush=True)
@@ -141,13 +141,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ids", nargs="?", default="all")
     ap.add_argument("--look", action="store_true", help="quick design check")
+    ap.add_argument("--halo", action="store_true", help="only the glow again, the picture itself is kept")
     ap.add_argument("--overview", action="store_true", help="only the overview sheet")
     a = ap.parse_args()
     ids = list(NAMES) if a.ids == "all" else a.ids.split(",")
     rep = {}
     if not a.overview:
         for i in ids:
-            rep[i] = render(i, a.look)
+            rep[i] = render(i, a.look, a.halo)
         if not a.look:
             p = os.path.join(ROOT, "art", "renders", "items_qc.json")
             old = json.load(open(p)) if os.path.exists(p) else {}
