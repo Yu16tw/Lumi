@@ -6,10 +6,10 @@
   "lab90": 10.0
  },
  "puffy": {
-  "kind": "fit",
-  "iou": 0.976,
+  "kind": "final",
+  "iou": 0.974,
   "lab": 8.3,
-  "lab90": 19.3
+  "lab90": 19.2
  },
  "fiona": {
   "kind": "final",
@@ -49,9 +49,9 @@
  },
  "doris": {
   "kind": "final",
-  "iou": 0.975,
-  "lab": 7.0,
-  "lab90": 13.1
+  "iou": 0.969,
+  "lab": 8.3,
+  "lab90": 14.4
  },
  "chichiro": {
   "kind": "final",

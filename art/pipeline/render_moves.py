@@ -30,7 +30,9 @@ MODE = {"puff": "walk", "mushie": "walk", "fluff": "walk", "luna": "walk", "stel
         "lumia": "walk", "puffy": "walk", "fiona": "walk", "noah": "walk", "milulu": "float", "yulian": "walk", "nimo": "float", "vera": "walk", "doris": "walk", "chichiro": "walk"}
 # facing in world: fl = toward -Y (screen left-down), fr = +X, bl = -X, br = +Y
 DIRS = {"fl": 0.0, "fr": 90.0, "bl": -90.0, "br": 180.0}
-CAM_YAW, CAM_PITCH = 45.0, 30.0
+# the buildings are seen from 30 degrees; from there a friend with a big head only shows its
+# forehead, so the friends are taken from a lower angle and look at the player
+CAM_YAW, CAM_PITCH = 45.0, 15.0
 FRAMES, FPS = 10, 12
 # creatures that sit with their paws forward get them tucked under the body to walk
 WALK_PAWS = {"puff": (0.3, -0.5, 0.07), "luna": (0.26, -0.42, 0.06), "fluff": (0.24, -0.36, 0.06)}
@@ -73,7 +75,7 @@ def pose_frame(clip, t, bd, piv, base, paws, paw_base, wings, wing_base, mode):
         h = 0.12 * hop
         sz = 1 + 0.05 * hop - 0.08 * (1 - hop) ** 6
         sxy = 1 / math.sqrt(sz)
-        lean = math.radians(7 + 2 * math.cos(2 * ph))
+        lean = math.radians(3 + 2 * math.cos(2 * ph))
         roll = math.radians(3.5) * math.sin(ph)
         piv.rotation_euler = (br.x + lean, br.y + roll, br.z)
         for k, p in enumerate(paws):
