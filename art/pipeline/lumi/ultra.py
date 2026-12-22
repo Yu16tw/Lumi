@@ -295,7 +295,7 @@ class Face2(F.Face):
         s = self.s
         h, k = 1.0 - 2.0 * cover, math.tan(math.radians(tilt)) * side
         cut = lambda x: h - arch * 0.55 + arch * (1 - x * x) + k * x
-        nu, nv, R_ = 33, 11, 1.05
+        nu, nv, R_ = 73, 31, 1.05
         vs, fs = [], []
         for j in range(nv):
             for i in range(nu):

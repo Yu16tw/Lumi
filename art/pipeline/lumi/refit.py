@@ -119,6 +119,65 @@ class Refit:
         self.pic = lut[cv2.imdecode(d["pic"], 1)[..., ::-1]] if "pic" in d.files else self.img     # coat with the mouth of the picture
         self.bare = cv2.imdecode(d["bare"], 0).astype(np.float32) / 255 if "bare" in d.files else None
 
+        for im in {id(q): q for q in (self.img, self.pic)}.values():
+            self.eyelid_fur(im)
+
+    def eyelid_fur(self, img):
+        """Behind the painted-out eyes: the fur around each eye, mirrored inwards, on top of the
+        smooth local colour. Closed and half-closed lids then look like part of the face."""
+        sy, sx = img.shape[0] / self.a.shape[0], img.shape[1] / self.a.shape[1]
+        for ex, ey, rx, ry, an in self.dd.get("eyes", ()):
+            A, B = 1.32 * rx, 1.32 * ry
+            r = max(A, B) + 2
+            x0, x1 = (int(np.clip((ex + d) * sx, 0, img.shape[1])) for d in (-r, r))
+            y0, y1 = (int(np.clip((ey + d) * sy, 0, img.shape[0])) for d in (-r, r))
+            if x1 - x0 < 8 or y1 - y0 < 8:
+                continue
+            Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+            dx, dy = (X + 0.5) / sx - 0.5 - ex, (Y + 0.5) / sy - 0.5 - ey
+            ca, sa = math.cos(an), math.sin(an)
+            u, v = (dx * ca + dy * sa) / A, (-dx * sa + dy * ca) / B
+            rho = np.hypot(u, v) + 1e-5
+            k = (2 - rho) / rho                                       # mirrored at the rim
+            mx, my = ex + (u * A * ca - v * B * sa) * k, ey + (u * A * sa + v * B * ca) * k
+            tex = cv2.remap(img, ((mx + 0.5) * sx - 0.5).astype(np.float32), ((my + 0.5) * sy - 0.5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            low = cv2.GaussianBlur(tex, (0, 0), max(2.0, 0.22 * min(A, B) * sx))
+            det = np.clip((tex + 0.004) / (low + 0.004), 0.55, 1.7)
+            w = (ss(0.12, 0.45, rho) * ss(1.0, 0.88, rho))[..., None]
+            img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1 + (det - 1) * w).astype(img.dtype)
+
+    def lid(self, o):
+        """Half-closed lid: colour of the fur around the eye, a little shade towards its edge."""
+        P = world_points(o)[0]
+        U, V, _ = self.uvw(P)
+        t = (V - V.min()) / max(1e-6, V.max() - V.min())
+        c = np.clip(self.sample(self.img, U, V), 0, 1) * (0.72 + 0.28 * ss(0.0, 0.55, t))[:, None]
+        n = len(P)
+        for nme, val in (("ref_col", np.c_[c, np.ones(n)]), ("ref_w", np.ones((n, 4)))):
+            at = o.data.color_attributes.get(nme) or o.data.color_attributes.new(nme, "FLOAT_COLOR", "POINT")
+            at.data.foreach_set("color", val.astype(np.float32).ravel())
+        self.picture_material(o)
+
+    def lid_patch(self, side, skins, lift=0.002):
+        """Fine picture of the closed lid, resting on the skin under the lash line."""
+        ex, ey, rx, ry, an = self.dd["eyes"][0 if side < 0 else 1]
+        A, B = 1.30 * rx, 1.30 * ry
+        r = int(max(A, B)) + 2
+        x0, y0 = int(ex) - r, int(ey) - r
+        Y, X = np.mgrid[y0:y0 + 2 * r, x0:x0 + 2 * r].astype(np.float32)
+        ca, sa = math.cos(an), math.sin(an)
+        dx, dy = X - ex, Y - ey
+        rho = np.hypot((dx * ca + dy * sa) / A, (-dx * sa + dy * ca) / B)
+        key = f"lid{side}"
+        self.d[f"rel_{key}"] = cv2.imencode(".png", (ss(1.0, 0.70, rho) * 255).astype(np.uint8))[1]
+        self.d[f"rel_{key}_at"] = np.array([x0, y0])
+        sy, sx = self.img.shape[0] / self.a.shape[0], self.img.shape[1] / self.a.shape[1]
+        c = cv2.remap(self.img, (X + 0.5) * sx - 0.5, (Y + 0.5) * sy - 0.5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        c = np.clip(c, 0, 1)
+        s = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+        self.dd[f"relc_{key}"] = cv2.imencode(".png", (s[..., ::-1] * 255 + 0.5).astype(np.uint8))[1]
+        return self.relief(key, lift=lift, bulge=0.010, step=1.0, skins=skins)
+
     # ---- view plane
     def uvw(self, P):
         q = P - self.c
@@ -564,6 +623,10 @@ class Refit:
         for nme, val in (("ref_col", np.c_[c, np.ones(n)]), ("ref_w", np.c_[w, w, w, np.ones(n)])):
             at = o.data.color_attributes.get(nme) or o.data.color_attributes.new(nme, "FLOAT_COLOR", "POINT")
             at.data.foreach_set("color", val.astype(np.float32).ravel())
+        self.picture_material(o)
+
+    def picture_material(self, o):
+        """Mixes the attributes ref_col / ref_w into the materials of `o`."""
         for s in o.material_slots:
             m = s.material.copy()
             s.material = m
