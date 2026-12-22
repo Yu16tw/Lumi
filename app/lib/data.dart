@@ -197,9 +197,9 @@ const creatures = <Creature>[
     light: Color(0xFFFBE3CC),
     deep: Color(0xFFC9762F),
     expressions: _exprStd,
-    frameSize: 2.543,
-    frameCenterZ: 1.157,
-    anchorX: 0.5800,
+    frameSize: 2.560,
+    frameCenterZ: 1.165,
+    anchorX: 0.5679,
   ),
   Creature(
     id: 'noah',

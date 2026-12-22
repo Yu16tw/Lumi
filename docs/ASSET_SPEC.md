@@ -9,7 +9,8 @@ art/
     render_sets.py          角色一致性套組（四視圖／姿勢／表情／動畫）
     render_world.py         浮島世界（主視覺／App 首頁背景）
     render_fx.py            互動特效（愛心、星星、Z）
-    export_assets.py        後處理：陰影、頭像、圖鑑卡、設定表、序列圖、App WebP
+    export_stills.py        十位新朋友的定版立繪、頭像、圖鑑卡（整套動作圖完成前使用）
+    export_ultra.py         整套動作圖匯出成 App WebP
   renders/<角色>/           透明 PNG 原始輸出（交付素材）
     turnaround/             <角色>_{front,three_quarter,side,back}.png
     poses/                  <角色>_{idle,happy,sleep,interact}.png
@@ -79,7 +80,7 @@ cd art/pipeline
 python render_sets.py puff            # 一隻角色的完整套組（turn,poses,expr,anim）
 python render_sets.py puff --quick    # 低解析度預覽
 python render_world.py home           # App 首頁背景
-python render_world.py keyart --creatures
+python render_world.py keyart
 python render_fx.py
-python export_assets.py               # 後處理並更新 app/assets 與 app/lib/data.dart
+python export_stills.py               # 立繪、頭像與 app/lib/data.dart 的取景數值
 ```
