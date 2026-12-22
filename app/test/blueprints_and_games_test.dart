@@ -327,12 +327,12 @@ void main() {
     await db.insert('island_placements', {'building_def_id': 'cream_cloud_house', 'grid_x': 20, 'grid_y': 20, 'placed_at': 1, 'level': 4, 'last_collected_at': 5});
     Future<Map<String, Object?>> snap() async => {
       for (final t in backupTables)
-        if (!const {'island_blueprints', 'minigame_records'}.contains(t)) t: await db.query(t),
+        if (!const {'island_blueprints', 'minigame_records', 'friend_drops'}.contains(t)) t: await db.query(t),
     };
     final before = await snap();
     await db.close();
     db = await env.open(kDbVersion);
-    expect(await db.getVersion(), 6);
+    expect(await db.getVersion(), kDbVersion);
     expect(await snap(), before);
     eco = EconomyRepo(db, catalog, clock: clock.call);
     await BlueprintRepo(eco).save(1, '日常');

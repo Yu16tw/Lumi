@@ -17,42 +17,28 @@ import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'island_panels.dart' show ResourceBar;
 
-const recipeIcons = <String, (IconData, Color)>{
-  'cloud_candy': (Icons.icecream_rounded, Color(0xFFF2A7C3)),
-  'dew_bouquet': (Icons.local_florist_rounded, Color(0xFF8CCF9F)),
-  'moon_tea': (Icons.emoji_food_beverage_rounded, Color(0xFFE8B95C)),
-  'wish_cake': (Icons.cake_rounded, Color(0xFFF0A08C)),
-  'mist_perfume': (Icons.spa_rounded, Color(0xFF9FC4EA)),
-  'aurora_jelly': (Icons.bubble_chart_rounded, Color(0xFF84D3C4)),
-  'starmap_cookie': (Icons.cookie_rounded, Color(0xFFD9A56C)),
-  'dream_pillow': (Icons.bedtime_rounded, Color(0xFFB59AE6)),
-  'rainbow_nectar': (Icons.local_drink_rounded, Color(0xFFF2A25C)),
-  'glass_lantern': (Icons.light_rounded, Color(0xFFF2C14E)),
-};
-
+/// Picture of a workshop item (rendered with the same light as the buildings).
 class RecipeIcon extends StatelessWidget {
   final String recipe;
   final double size;
   final bool faded;
-  const RecipeIcon(this.recipe, {super.key, this.size = 44, this.faded = false});
+  const RecipeIcon(this.recipe, {super.key, this.size = 52, this.faded = false});
   @override
-  Widget build(BuildContext context) {
-    final (icon, col) = recipeIcons[recipe] ?? (Icons.auto_awesome_rounded, Lumi.lavender);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Color.lerp(col, Colors.white, faded ? 0.88 : 0.72),
-        borderRadius: BorderRadius.circular(size * 0.34),
-        border: Border.all(color: Colors.white, width: 2),
-      ),
-      child: Icon(icon, size: size * 0.56, color: faded ? const Color(0xFFBDB2CC) : Color.lerp(col, Lumi.ink, 0.12)),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: faded ? const Color(0xFFF1EDF6) : const Color(0xFFFFF7EA),
+          borderRadius: BorderRadius.circular(size * 0.30),
+          border: Border.all(color: Colors.white, width: 2),
+        ),
+        child: Opacity(
+          opacity: faded ? 0.38 : 1,
+          child: Image.asset(recipeById[recipe]!.picture, fit: BoxFit.contain, semanticLabel: recipeById[recipe]!.nameZh, filterQuality: FilterQuality.medium),
+        ),
+      );
 }
 
-/// 魔法工坊 and 學院訂單板. Nothing here can be lost: finished pieces wait, and
-/// an order that is not delivered simply makes room for the next one.
 class WorkshopScreen extends StatefulWidget {
   final IslandLife life;
   final int tab;
@@ -223,6 +209,10 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
       const SizedBox(height: 10),
       StationTile(life: life, post: Post.workshop, onChanged: _assign),
       const SizedBox(height: 14),
+      const SectionTitle('直接兌換星光'),
+      const SizedBox(height: 6),
+      _exchange(),
+      const SizedBox(height: 14),
       const SectionTitle('配方'),
       const SizedBox(height: 6),
       for (final r in recipes) _recipe(r),
@@ -257,6 +247,86 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: done ? const Color(0xFF3F9A78) : Lumi.inkSoft)),
         ),
         SoftBar(t, height: 5, color: done ? const Color(0xFF6CC3A0) : const Color(0xFFE8A070)),
+      ]),
+    );
+  }
+
+  Future<void> _sell(Map<String, int> pieces) async {
+    final stars = await _trade((x) => x.exchange(pieces), Cue.harvest);
+    if (stars == null || stars == 0 || !mounted) return;
+    cue(Cue.deliver);
+    _say('換到星光 +$stars');
+  }
+
+  Future<void> _sellAll() async {
+    final all = life.bag, spare = life.spare;
+    if (spare.isEmpty) return _say('手上的都是訂單正在等的，直接交付可以拿更多喔');
+    final kept = all.length != spare.length || all.entries.any((e) => spare[e.key] != e.value);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: Lumi.cream,
+        scrollable: true,
+        title: const Text('一鍵兌換星光', style: TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final e in spare.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(children: [
+                RecipeIcon(e.key, size: 36),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${recipeById[e.key]!.nameZh} ×${e.value}', style: const TextStyle(fontWeight: FontWeight.w700, color: Lumi.ink))),
+                ResAmount(Res.starlight, recipeById[e.key]!.price * e.value, size: 13),
+              ]),
+            ),
+          if (kept) const Text('訂單需要的已經幫你留著了。', style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('先不要')),
+          FilledButton(key: const Key('sell-all-yes'), onPressed: () => Navigator.pop(c, true), child: Text('換 ${directValue(spare)} 星光')),
+        ],
+      ),
+    );
+    if (ok == true) await _sell(spare);
+  }
+
+  /// Finished things and what they bring right away.
+  Widget _exchange() {
+    final bag = life.bag;
+    if (bag.isEmpty) return const HintBubble(text: '做好的東西會放在這裡，可以馬上換星光；交給學院訂單會拿到更多。');
+    final n = directValue(life.spare);
+    return SoftCard(
+      key: const Key('exchange'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final e in bag.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              RecipeIcon(e.key, size: 46),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${recipeById[e.key]!.nameZh} ×${e.value}', key: Key('bag-${e.key}'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Lumi.ink)),
+                  Text('每個 ${recipeById[e.key]!.price} 星光', style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+                ]),
+              ),
+              const SizedBox(width: 6),
+              OutlinedButton(
+                key: Key('sell-${e.key}'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), foregroundColor: const Color(0xFFB07A1E)),
+                onPressed: () => _sell({e.key: 1}),
+                child: const Text('換 1 個', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              ),
+            ]),
+          ),
+        FilledButton.icon(
+          key: const Key('sell-all'),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE0A33E), minimumSize: const Size(0, 46)),
+          onPressed: _sellAll,
+          icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text(n > 0 ? '一鍵兌換　+$n 星光' : '都是訂單要的，先交付吧', style: const TextStyle(fontWeight: FontWeight.w900))),
+        ),
       ]),
     );
   }
@@ -320,6 +390,18 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
             if (open) ...[
               Wrap(spacing: 9, runSpacing: 2, children: [
                 for (final e in r.cost.amounts.entries) ResAmount(e.key, life.snap.stock[e.key], need: e.value, size: 12),
+              ]),
+              const SizedBox(height: 2),
+              Row(children: [
+                ResAmount(Res.starlight, r.price, size: 12),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text('直兌・訂單 ${(r.price * kOrderFactorMin).round()} 起',
+                      key: Key('price-${r.id}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFB07A1E))),
+                ),
               ]),
               const SizedBox(height: 2),
               Text('${waitText(r.craftMs(crew: life.crew, hour: life.hour))}・可合成 $n 份',

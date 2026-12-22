@@ -214,7 +214,7 @@ void main() {
         final want = rewardFor(Minigame.stargaze, 8, 1, 0).bundle;
         expect(w.life.snap.stock[Res.starlight], before[Res.starlight] + want[Res.starlight]);
         expect(w.life.snap.stock[Res.shard], before[Res.shard] + 1);
-        expect(find.textContaining('還有 2 次大份獎勵'), findsOneWidget);
+        await until(tester, () => find.textContaining('還有 2 次大份獎勵').evaluate().isNotEmpty, 'the count of today');
         for (final t in ['失敗', '錯過', '沒接到 ', '體力']) {
           expect(find.textContaining(t), findsNothing);
         }

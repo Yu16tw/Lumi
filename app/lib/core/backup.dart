@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -37,6 +38,7 @@ const backupTables = [
   'economy_state',
   'island_blueprints',
   'minigame_records',
+  'friend_drops',
 ];
 
 class BackupError implements Exception {
@@ -121,11 +123,15 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
   if (pr is Map) await prefs.importAll(pr.cast<String, dynamic>());
 }
 
+/// The web version has no folder for this; there the user exports by hand.
+bool get snapshotsPossible => !kIsWeb;
+
 /// Daily automatic snapshot inside the app's private storage (also covered
 /// by Android Auto Backup). Keeps the newest [keep] files.
 Future<String?> autoSnapshot(Database db, Prefs prefs, String dir, {DateTime? now, int keep = 7}) async {
   final n = now ?? DateTime.now();
   final today = ymd(n);
+  if (!snapshotsPossible) return null;
   if (prefs.lastAutoBackup == today) return null;
   final path = await writeSnapshot(db, prefs, dir, 'auto-$today', keep: keep);
   await prefs.setLastAutoBackup(today);
@@ -133,6 +139,7 @@ Future<String?> autoSnapshot(Database db, Prefs prefs, String dir, {DateTime? no
 }
 
 Future<String> writeSnapshot(Database db, Prefs prefs, String dir, String name, {int keep = 7}) async {
+  if (!snapshotsPossible) return '';
   final d = Directory(dir);
   await d.create(recursive: true);
   final f = File(p.join(dir, '$name.json'));
@@ -148,6 +155,7 @@ Future<String> writeSnapshot(Database db, Prefs prefs, String dir, String name, 
 }
 
 List<File> listSnapshots(String dir) {
+  if (!snapshotsPossible) return [];
   final d = Directory(dir);
   if (!d.existsSync()) return [];
   return d.listSync().whereType<File>().where((x) => x.path.endsWith('.json')).toList()

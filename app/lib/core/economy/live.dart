@@ -49,9 +49,13 @@ class IslandLife extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Where the friends stand right now, so that their drops fall beside them.
+  Map<String, math.Point<int>> Function()? whereabouts;
+
   /// Lets everything arrive that is due and reads the island again.
   Future<ArrivalReport> arrive() async {
     final r = await repo.arrive(rhythm: rhythm);
+    await repo.friendDrops(at: whereabouts?.call() ?? const {});
     await refresh();
     return r;
   }
@@ -119,6 +123,23 @@ class IslandLife extends ChangeNotifier {
       n = math.min(n, snap.stock[e.key] ~/ e.value);
     }
     return n;
+  }
+
+  /// Finished things in the bag, in the order of the recipes.
+  Map<String, int> get bag => {
+    for (final r in recipes)
+      if ((snap.goods[r.id] ?? 0) > 0) r.id: snap.goods[r.id]!,
+  };
+
+  /// What can be exchanged without taking anything an open order asks for.
+  Map<String, int> get spare {
+    final left = bag;
+    for (final o in snap.orders) {
+      for (final e in o.wants.entries) {
+        if (left.containsKey(e.key)) left[e.key] = math.max(0, left[e.key]! - e.value);
+      }
+    }
+    return left..removeWhere((_, n) => n == 0);
   }
 
   int get slots => workshopSlots(level);
