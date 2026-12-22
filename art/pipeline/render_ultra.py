@@ -257,7 +257,7 @@ def friend_frame(mod):
         return 2 * out
     size = need(c, list(RS.VIEWS.values()) + [mod.SHOT["yaw"]], SHOT_PITCH) * 1.05
     c2 = np.array([0, 0, c[2]])
-    move = need(c2, [RM.CAM_YAW - d for d in RM.DIRS.values()], RM.CAM_PITCH) * 1.04
+    move = need(c2, [RM.CAM_YAW - d for d in RM.DIRS.values()], RM.CAM_PITCH) * 1.11
     return dict(size=round(float(size), 4), center=c.round(4).tolist(), move_size=round(float(move), 4), move_center=c2.round(4).tolist(), lo=lo.round(4).tolist(), hi=hi.round(4).tolist())
 
 
@@ -356,11 +356,16 @@ def main():
             go([(f"expr_{lab}.png", lambda bd, cam: None)], builder("idle", e),
                lambda: stage(yaw0 if creatures.group(name) == "friends10" else -8, 4, osize=cs, target=Vector((0, 0, tz))))
     if "anim" in jobs:
+        def stage_clip():                             # also notes where the feet are in the picture
+            cam, eo = stage(yaw0, SHOT_PITCH)
+            B_update()
+            json.dump(dict(res=res, size=size, anchor_px=RM.anchor_px(cam, res)), open(os.path.join(out, "stage.json"), "w"))
+            return cam, eo
         for clip in ("idle", "happy", "sleep"):
             def mk(i):
                 return lambda act, cam: act.pose(i)
             go([(f"anim_{clip}_{i:02d}.png", mk(i)) for i in range(N)],
-               lambda c=clip: Actor(builder(c, anim=True)(), name, c), lambda: stage(yaw0, SHOT_PITCH))
+               lambda c=clip: Actor(builder(c, anim=True)(), name, c), stage_clip)
     if "move" in jobs:
         mode = RM.MODE[name]
         meta = dict(creature=name, mode=mode, frames=N, fps=FPS["move"], res=res, directions=list(RM.DIRS), clips={})

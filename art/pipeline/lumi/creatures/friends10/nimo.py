@@ -14,7 +14,7 @@ from ... import ultra as U
 from ...ultra import lin
 from .. import base as B
 
-CR, CRT, MI, MIT = "#E4DACA", "#FFFDF6", "#92C4BA", "#DDF3EB"
+CR, CRT, MI, MIT = "#E4DACA", "#FFFDF6", "#A2CDC4", "#E6F6F0"
 HEAD, R = (0, -0.30, 0.700), (0.640, 0.540, 0.545)
 FACE = dict(
     eye_sep=0.285, eye_y=-0.055, eye_r=0.120, eye_sx=1.02, eye_sy=0.98, eye_depth=0.62, eye_embed=0.24, eye_toe=0.42,
@@ -166,14 +166,14 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
         x, y, z = face.plate_coords(p)
         ax, w = np.abs(x), 0.03 * np.sin(p[:, 0] * 23 + p[:, 2] * 19)
         r, t = K.fullc(p, MI, MIT)
-        mask = fur.smoothstep(1.12, 0.72, np.sqrt((x / 0.50) ** 2 + ((y + 0.20) / 0.30) ** 2) + w) * (z > -0.55)
+        mask = fur.smoothstep(1.12, 0.72, np.sqrt((x / 0.54) ** 2 + ((y + 0.18) / 0.34) ** 2) + w) * (z > -0.55)
         blaze = fur.smoothstep(0.20, 0.06, ax + w) * fur.smoothstep(0.30, 0.04, y) * 0.55
         r, t = K.tint(r, t, np.maximum(mask, blaze), CR, CRT)
         if closed:
             lid = np.exp(-(((ax - 0.285) / 0.115) ** 2 + ((y + 0.045) / 0.062) ** 2) ** 2)
             r, t = K.tint(r, t, lid * 0.95, "#F2DEDC", "#FFF6F4")
         for s in (-1, 1):                                          # faint rose brow marks
-            r, t = K.tint(r, t, np.exp(-(((x - s * 0.215) / 0.040) ** 2 + ((y - 0.130) / 0.020) ** 2)) * 0.95, "#E2A6B0", "#F3C6CC")
+            r, t = K.tint(r, t, np.exp(-(((x - s * 0.215) / 0.040) ** 2 + ((y - 0.130) / 0.020) ** 2)) * 0.95 * (z > -0.5), "#E2A6B0", "#F3C6CC")
         frost = fur.smoothstep(0.16, 0.40, y) * 0.30
         r, t = K.tint(r, t, frost, "#BFE2DA", "#FFFFFF")
         r, t = K.tint(r, t, U.cheeks(face, p, soft=(0.15, 1.35)) * 0.60 * min(1.3, face.blush), "#F5A3A6", "#FFC8C6")

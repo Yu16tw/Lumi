@@ -307,7 +307,7 @@ def build(pose="idle", expr=None, seed=911, hair_scale=1.0, props=True):
         r, t = K.tint(r, t, np.maximum.reduce([cap * 0.85, side * 0.85, back * 0.9]), LA, LAT)
         for s in (-1, 1):                                                  # round lilac brow dots
             d = np.hypot(x - s * 0.175, y - 0.150)
-            r, t = K.tint(r, t, np.exp(-(d / 0.024) ** 4), "#B484C8", "#CFA2DE")
+            r, t = K.tint(r, t, np.exp(-(d / 0.024) ** 4) * (z > -0.5), "#B484C8", "#CFA2DE")
         r, t = K.tint(r, t, U.cheeks(face, p, soft=(0.2, 1.5)) * 0.45 * face.blush, "#F2A6C0", "#FFD2E0")
         return K.vary(r, t, rng, 0.05)
     hf = rg.head_coat(hcol, 0.122, front=0.36, cheek=0.55, locks=2500, strands=46, lift=0.23)

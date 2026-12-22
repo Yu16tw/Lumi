@@ -59,15 +59,25 @@
 
 ## 十隻新朋友（friends10）— 進行中（2026-12-22 起，取代舊六隻）
 
-- 使用者提供自己 prompt 的十張圖。要求：**全部最高品質**、**做到一模一樣**、**每隻有自己專屬的精緻配件（不共用）**、**每隻不同的待機動作**、**每隻不同的配音**、名字由使用者決定。
-- 使用者定案的名字（id）：露米婭 `lumia`、帕菲 `puffy`、菲歐娜 `fiona`、諾亞星 `noah`、米露露 `milulu`、尤莉安 `yulian`、妮夢 `nimo`、薇拉 `vera`、桃莉絲 `doris`、奇奇洛 `chichiro`。注意 `puffy`（新）與 `puff`（舊）是兩隻不同角色，不要用前綴比對檔名。使用者稱妮夢為貓、奇奇洛為鼠、米露露為小羊角。
-- 使用者要求：九隻直接做、菲歐娜同時修到最像，最高品質，不用管額度。
-- 玩法、駐點專長、每隻的待機動作與聲線方向：`docs/GAME_DESIGN.md`（正式設計文件）。文件與新內容一律用新生物，不再用舊六隻舉例。
-- 配音用免費工具自行製作，不用 Creative Claw 點數、不加值；先出試聽給使用者挑。
-- 新十隻與舊六隻分開放：參考圖、建模程式、渲染、設定表都各有 `friends10/`、`legacy6/`（見 `art/refs/README.md`）。`lumi/creatures/__init__.py` 的 `load(name)` 會自動找對資料夾。
-- `lumi/kit.py` 只有建模工具；配件一律寫在角色自己的檔案裡。
-- 流程：每隻先跟參考圖同角度並排比對（`friend_sheet.py` → `art/renders/friends10/<id>/compare.png`）再定稿；示範是菲歐娜。正式 256 取樣渲染等 100 棟建築完成後才開始。
-- App 仍使用舊六隻的 id 與素材；替換時依設計文件第 6 節做 id 對應，不得清除使用者資料，並把含舊生物名的建築／區塊顯示名稱改掉（id 不變）。v1.3.0 正式 APK 等新角色換上後再打包。
+**使用者的要求**：用使用者自己 prompt 的十張圖，做到一模一樣、全部最高品質、不用管額度；每隻有自己專屬的精緻配件（不共用）、不同的待機動作、不同的配音。名字由使用者決定。
+
+- 名字（id）：露米婭 `lumia`、帕菲 `puffy`、菲歐娜 `fiona`、諾亞星 `noah`、米露露 `milulu`、尤莉安 `yulian`、妮夢 `nimo`、薇拉 `vera`、桃莉絲 `doris`、奇奇洛 `chichiro`。`puffy`（新）與 `puff`（舊）是不同角色，不要用前綴比對檔名。使用者稱妮夢為貓、奇奇洛為鼠、米露露為小羊角。
+- 玩法與駐點專長：`docs/GAME_DESIGN.md`。文件與新內容一律用新生物，不再用舊六隻舉例。
+
+| 項目 | 狀態 | 位置 |
+|---|---|---|
+| 十隻模型、專屬配件 | 完成 | `art/pipeline/lumi/creatures/friends10/<id>.py`（配件都寫在自己的檔案裡；`lumi/kit.py` 只有建模工具） |
+| 與參考圖比對 | 完成 | `friend_gate.py` + `friend_sheet.py` → `art/renders/friends10/<id>/compare.png` |
+| 十種待機動作 | 完成（低解析測過循環） | 每個角色檔最後的 `idle(A, ph, i)` |
+| 配音 40 檔 | 合成完成，**等使用者試聽** | `art/audio/voices.py`（純合成，無授權問題、不花點數）；試聽頁 `art/audio/friends10_voices.html` |
+| 正式 256 取樣渲染 | 等 100 棟建築完成後自動開始 | `/home/user/lumi_raw/run_chain2.sh`（需要 `/home/user/lumi_raw/friends.go` 存在）→ `render_ultra.py` → `export_ultra.py` |
+| App 換角色 | 程式已寫好並測過，等正式圖 | `art/pending/`（合併步驟在該資料夾的 README） |
+
+- 全毛量一隻約需 4–5.5 GB 記憶體，**一次只能跑一隻**，否則會被系統終止。
+- 角度：每隻用自己參考圖的角度（各檔的 `SHOT`），取景由 `friend_frame()` 算出，存 `frame_v2.json`；改模型後要刪掉它重算。
+- 走路時：妮夢坐小雲、薇拉抱著小燈瓶、尤莉安把花籃掛在手上、菲歐娜不帶場景燈籠。
+- App 圖示目前還是舊的噗芙，合併時由 `export_ultra.py --data` 換成菲歐娜。
+- v1.3.0 正式 APK 等新角色換上後再打包。
 
 ## 角色 look v2（極致升級）— 已暫停（使用者指示，2026-12-22）
 
