@@ -7,7 +7,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bpy  # noqa: E402
 import render_sets as RS  # noqa: E402
+import render_moves as RM  # noqa: E402
 from lumi import creatures, scene, ultra as U  # noqa: E402
 
 name, out = sys.argv[1], os.path.abspath(sys.argv[2])
@@ -24,9 +26,13 @@ def views(items, pose="idle", expr=None):
     RS.setup(items[0][3], items[0][4])
     bd = mod.build(pose=pose, expr=expr)
     U.lights(bd.center, **mod.LIGHT)
+    bpy.context.view_layer.update()                    # lights need their matrices before the rig is turned
     cam = scene.camera(loc=(0, -10, 1), target=tuple(bd.center), lens=70)
+    lit = sh["yaw"]
     for n, yaw, pitch, res, spp in items:
         t = time.time()
+        RM.turn_lights(yaw - lit)                  # the studio turns with the camera
+        lit = yaw
         RS.res(res, spp)
         scene.set_camera(cam, tuple(bd.center), 12, yaw, pitch, ortho_scale=sh["size"] * (1.0 if n == "ref" else 1.10))
         scene.render_to(os.path.join(out, n + ".png"))

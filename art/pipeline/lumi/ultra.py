@@ -499,6 +499,9 @@ def tufts(surface_ob, name, material, count, strands, length, spread, comb, colo
     pos, n, _ = geo.sample_surface(co, nrm, tri, count * 3, rng)
     if density is not None:
         k = rng.random(len(pos)) < np.clip(density(pos, n), 0, 1)
+        if k.sum() < 8:                                          # tiny region: look for it with many more samples
+            pos, n, _ = geo.sample_surface(co, nrm, tri, max(count * 60, 20000), rng)
+            k = rng.random(len(pos)) < np.clip(density(pos, n), 0, 1)
         pos, n = pos[k], n[k]
     # keep tufts evenly spaced: greedy thinning on a jittered grid order
     tree = cKDTree(pos)
