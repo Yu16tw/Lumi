@@ -152,7 +152,7 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
     head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.985, iris_off=(0.0, 0.0), sclera="#A9D6CC", rim=("#3A4A4C", 0.0036, 0, 360), ink="#3E2C34", iris_glow=0.28,
                          lash=3, lash_w=0.0062, lash_len=0.24, mouth_map={"smile": "wcat", "cat": "wcat", "open": "cub", "grin": "cub"}, cub_w=0.50, o_scale=0.50,
                          mouth_in="#8A2E34", tongue="#F08A86", lip="#7A4A50", nose_shape="tri")
-    if closed:                                              # heavier lash line with soft outer lashes
+    if closed and not rg.eye_reliefs:                       # heavier lash line with soft outer lashes
         r0 = FACE["eye_r"]
         for s in (-1, 1):
             arc = lambda t: (s * FACE["eye_sep"] + t * r0 * 0.98, FACE["eye_y"] - 0.30 * r0 - 0.24 * r0 * (1 - t * t) + 0.16 * r0 * t * s)
@@ -193,9 +193,12 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
                                    comb=lambda p, n: np.c_[p[:, 0] * 0.5, p[:, 0] * 0 - 0.2, np.ones(len(p))], seed=rg.seed()), f"NimEarIn{s}", rg.fur)
         M_ = Matrix.Translation(rg.H + Vector((s * 0.455, 0.03, 0.345))) @ Euler((math.radians(-8), math.radians(s * 42), math.radians(-s * 12))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef + [tf], "head", "y", s * 7.0, to=M_)
+        rg.relief("earL" if s < 0 else "earR", f"Ear{s}", tf, lift=0.012, bulge=0.03)
     SF = rg.surf(head)
     q, n = SF.cast(rg.H, (-0.26, -0.18, 0.92))
-    rg.joint("Sprout", tuple(q), K.put(_sprout(), Matrix.Translation(q + n * 0.055) @ Matrix.Rotation(math.radians(24), 4, "Z") @ Matrix.Rotation(math.radians(6), 4, "Y") @ Matrix.Scale(1.12, 4)), "head", "y", 9.0)
+    sprout = K.put(_sprout(), Matrix.Translation(q + n * 0.055) @ Matrix.Rotation(math.radians(24), 4, "Z") @ Matrix.Rotation(math.radians(6), 4, "Y") @ Matrix.Scale(1.12, 4))
+    rg.joint("Sprout", tuple(q), sprout, "head", "y", 9.0)
+    rg.relief("sprout", "Sprout", sprout, lift=0.02, bulge=0.04)
     dm = K.mat("NimDust", "#FFFFFF", emit=1.9, ecol="#F2FFFA")
     rg.add("head", K.dust(rg, head, 110, 0.125, dm, r=(0.002, 0.0046), keep=lambda c: c[2] > 0.92))
 
@@ -222,12 +225,14 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
 
     acol = lambda p, n, rng: K.vary(*K.tint(*K.fullc(p, MI, MIT), fur.smoothstep(-0.62, -0.76, p[:, 1] + 0.02 * np.sin(p[:, 0] * 40)), "#EBDCD4", "#FFFAF4"), rng, 0.05)
     for s in (-1, 1):
-        pts = [(s * 0.42, -0.02, 0.250), (s * 0.44, -0.36, 0.165), (s * 0.300, -0.660, 0.125), (s * 0.215, -0.790, 0.105)]
+        pts = [(s * 0.42, -0.02, 0.250), (s * 0.46 + 0.10, -0.36, 0.165), (s * 0.300 + 0.22, -0.660, 0.125), (s * 0.215 + 0.25, -0.790, 0.105)]      # both paws tucked under the chin
         arm = K.limb(f"NimArm{s}", pts, [0.180, 0.150, 0.128, 0.108], U.velvet("NimArmSkin", "#BFDAD0", grain=0.2))
         af = rg.coat(arm, f"ArmFur{s}", acol, lambda p, n, s=s: np.tile(np.array([-s * 0.35, -1.0, -0.15]), (len(p), 1)), 0.095, under=90000, locks=640, strands=48, spread=0.019, lift=0.30,
                      density=lambda p, n: fur.smoothstep(0.004, 0.04, p[:, 2]))
-        hd = K.paw(f"NimHand{s}", (s * 0.195, -0.855, 0.085), (-s * 0.25, -1, -0.08), (0, 0, 1), 0.112, 4, pink, long=0.46, fan=0.30, curl=0.24, thick=0.74)
-        rg.joint(f"Arm{s}", pts[0], [arm] + af + hd + K.fuzz(rg, hd, U.cols("#F1D6D0", "#FFF8F4"), length=0.010), "feet")
+        hd = K.paw(f"NimHand{s}", (s * 0.195 + 0.25, -0.855, 0.085), (-s * 0.25, -1, -0.08), (0, 0, 1), 0.112, 4, pink, long=0.46, fan=0.30, curl=0.24, thick=0.74)
+        fz = K.fuzz(rg, hd, U.cols("#F1D6D0", "#FFF8F4"), length=0.010)
+        rg.joint(f"Arm{s}", pts[0], [arm] + af + hd + fz, "feet")
+        rg.relief("handL" if s < 0 else "handR", f"Arm{s}", hd, fz, lift=0.02, bulge=0.05)
         hx = s * 0.500
         leg = K.limb(f"NimLeg{s}", [(hx, 0.72, 0.26), (hx * 1.10, 0.52, 0.160), (hx * 1.12, 0.34, 0.090)], [0.210, 0.150, 0.092], U.velvet("NimLegSkin", "#D9E4DA", grain=0.2))
         lf = rg.coat(leg, f"LegFur{s}", lambda p, n, rng: K.vary(*K.fullc(p, "#CFDCD0", "#FFFFF8"), rng, 0.05), lambda p, n: np.tile(np.array([0, -1.0, -0.4]), (len(p), 1)), 0.110, under=60000, locks=420, strands=48, spread=0.019, lift=0.30,
@@ -243,9 +248,12 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
     def band(u, v):
         a = 2 * math.pi * u
         return (math.cos(a) * 0.560, 0.02 + 0.10 * math.sin(a) + (v - 0.5) * 0.075, 0.480 + math.sin(a) * 0.430)
-    rg.add("body", K.sheet("NimBand", band, sat, nu=120, nv=6, thick=0.007, cyclic=True))
+    bnd = K.sheet("NimBand", band, sat, nu=120, nv=6, thick=0.007, cyclic=True)
+    rg.add("body", bnd)
     bp = Vector((0.640, -0.470, 0.400))
-    rg.joint("Bow", tuple(bp), K.put(bow, K.frame(bp, (0.62, -0.78, 0.12), roll=math.radians(-24)) @ Matrix.Scale(1.16, 4)), "body", "x", 5.0)
+    K.put(bow, K.frame(bp, (0.62, -0.78, 0.12), roll=math.radians(-24)) @ Matrix.Scale(1.16, 4))
+    rg.joint("Bow", tuple(bp), rg.place(bow, at=(312, 269, 158)), "body", "x", 5.0)
+    rg.relief("bow", "Bow", bow, bnd, lift=0.06, bulge=0.07)
     if rg.pz.get("cloud"):
         rg.add("body", _cloud(rg))
     return rg.finish((0, 0.06, 0.62), body_at=(0, 0.3, 0.05), center=(-0.02, 0.24, 0.62), nod=2.0, feet_follow=("happy", "walk"))

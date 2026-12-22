@@ -1326,12 +1326,12 @@ def book_arch(spec, bd, rng):
     # glowing runes floating off the pages
     rm = G("#D9C6FF", 3.0, base="#EFE6FF", tag="Rune")
     runes = []
-    for k in range(7):
-        sgn = 1 if k % 2 else -1
-        u = 0.25 + 0.5 * (k / 7)
-        p = spine + (AX * (0.66 * sgn) + Vector((0, 0, -1.33))) * u + inward[sgn] * 0.14 + \
-            SIDE * (-0.3 + 0.6 * ((k * 0.37) % 1.0))
-        st = K.star_mesh(f"Rune{k}", 0.03 + 0.01 * (k % 3), rm, points=4 + (k % 3), inner=0.45, depth=0.3)
+    # they drift out of the doorway towards the visitor and over the open pages, where the camera sees them
+    spots = ((0.0, 0.92, 0.50), (-0.13, 0.70, 0.54), (0.15, 0.66, 0.50), (-0.27, 0.42, 0.52), (0.03, 0.44, 0.58), (0.30, 0.38, 0.52),
+             (-0.36, 1.46, 0.30), (0.36, 1.52, 0.28), (0.02, 1.62, 0.44))
+    for k, (dx, dz, ds) in enumerate(spots):
+        p = AX * dx + SIDE * ds + Vector((0, 0, z0 + dz))
+        st = K.star_mesh(f"Rune{k}", 0.060 + 0.013 * (k % 3), rm, points=4 + (k % 3), inner=0.45, depth=0.3)
         pv = K.pivot(f"RunePiv{k}", tuple(p))
         st.location = p
         face_cam(st)

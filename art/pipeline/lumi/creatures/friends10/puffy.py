@@ -128,7 +128,7 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
         ck = math.exp(-((c.z + 0.36) / 0.40) ** 2)
         return (1 + 0.10 * ck, 1 + 0.17 * mz + 0.05 * ck, 1)
     head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.90, iris_off=(0.02, 0.02), sclera="#E9DDD2", rim=("#1E1412", 0.0040, 0, 360), ink="#4A2E28", closed_ink="#B89684",
-                         lash=1, lash_w=0.0055, lash_len=0.0, mouth_map={"smile": "wcat", "cat": "wcat", "open": "cub", "grin": "cub"}, cub_w=0.52, o_scale=0.45,
+                         eye_pic=True, lash=1, lash_w=0.0055, lash_len=0.0, mouth_map={"smile": "wcat", "cat": "wcat", "open": "cub", "grin": "cub"}, cub_w=0.52, o_scale=0.45,
                          mouth_in="#7A2420", tongue="#EE746C", lip="#4A2E28")
 
     def patch(x, y):
@@ -160,7 +160,9 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
                      density=lambda p, n: fur.smoothstep(-0.55, -0.10, n[:, 1] + 0.0 * p[:, 0]) + (np.hypot(p[:, 0], p[:, 2] - 0.15) > 0.125))
         M_ = Matrix.Translation(rg.H + Vector((s * 0.440, 0.03, 0.340))) @ Euler((math.radians(-6), math.radians(s * 40), math.radians(-s * 12))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * 7.0, to=M_)
-    rg.add("head", _crown(rg.surf(head), rg.H))
+    cr = _crown(rg.surf(head), rg.H)
+    rg.add("head", cr)
+    rg.relief("crown", "head", cr, lift=0.03, bulge=0.07)
 
     # ---------------------------------------------------------------- sitting body
     body = U.ellipsoid("PufBody", (0, 0.02, 0.475), (0.590, 0.500, 0.470), lambda c: (1 + 0.05 * max(0, -c.z), 1 + 0.05 * max(0, -c.z), 1))
@@ -180,13 +182,17 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
         arm = K.limb(f"PufArm{s}", pts, rad, dark, res=0.018)
         dv = np.array((Vector(pts[-1]) - Vector(pts[1])).normalized())
         af = rg.coat(arm, f"ArmFur{s}", dcol, lambda p, n, d=dv: np.tile(d, (len(p), 1)), 0.060, under=110000, locks=760, strands=42, spread=0.017, lift=0.30)
+        for o in af:
+            o["strict"] = True
         rg.joint(f"Arm{s}", pts[0], [arm] + af, "body", "x", 5.0)
         lp = [(s * 0.34, -0.10, 0.20), (s * 0.40, -0.40, 0.175), (s * 0.385, -0.585, 0.200)]           # legs stretched towards the viewer
         leg = K.limb(f"PufLeg{s}", lp, [0.170, 0.175, 0.182], dark, res=0.018)
         lf = rg.coat(leg, f"LegFur{s}", dcol, lambda p, n: np.tile(np.array([0, -1.0, 0.1]), (len(p), 1)), 0.060, under=110000, locks=760, strands=42, spread=0.017, lift=0.30,
-                     density=lambda p, n, s=s: fur.smoothstep(0.004, 0.04, p[:, 2]) * np.clip(1 - (p[:, 1] < -0.66) * np.max([np.hypot((p[:, 0] - s * 0.385 - a) / (c + 0.012), (p[:, 2] - 0.200 - b) / (d + 0.012)) < 1 for a, b, c, d in ((0, -0.030, 0.082, 0.066), (-0.078, 0.070, 0.030, 0.034), (0.0, 0.098, 0.031, 0.036), (0.078, 0.070, 0.030, 0.034))], axis=0), 0, 1))
+                     density=(lambda p, n: fur.smoothstep(0.004, 0.04, p[:, 2])) if rg.fit else lambda p, n, s=s: fur.smoothstep(0.004, 0.04, p[:, 2]) * np.clip(1 - (p[:, 1] < -0.66) * np.max([np.hypot((p[:, 0] - s * 0.385 - a) / (c + 0.012), (p[:, 2] - 0.200 - b) / (d + 0.012)) < 1 for a, b, c, d in ((0, -0.030, 0.082, 0.066), (-0.078, 0.070, 0.030, 0.034), (0.0, 0.098, 0.031, 0.036), (0.078, 0.070, 0.030, 0.034))], axis=0), 0, 1))
+        for o in lf:
+            o["strict"] = True
         sole = []
-        for i, (dx, dz, rx, rz) in enumerate(((0, -0.030, 0.082, 0.066), (-0.078, 0.070, 0.030, 0.034), (0.0, 0.098, 0.031, 0.036), (0.078, 0.070, 0.030, 0.034))):
+        for i, (dx, dz, rx, rz) in enumerate(() if rg.fit else ((0, -0.030, 0.082, 0.066), (-0.078, 0.070, 0.030, 0.034), (0.0, 0.098, 0.031, 0.036), (0.078, 0.070, 0.030, 0.034))):
             o = U.ellipsoid(f"PufSole{s}{i}", (s * 0.385 + dx, -0.776 + 0.9 * (dx * dx + dz * dz), 0.200 + dz), (rx, 0.018, rz), seg=30, rings=18)
             o.data.materials.append(pad)
             sole.append(o)
@@ -233,8 +239,12 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
         x, z = rnd.uniform(-0.18, 0.14), rnd.uniform(0.50, 0.56)
         sc.append(K.tube(f"PufTh{i}", [(x, -0.620, z + 0.03), (x + rnd.uniform(-.02, .02), -0.635, z), (x + rnd.uniform(-.03, .03), -0.630, z - rnd.uniform(.01, .04))], 0.0016, th))
     rg.joint("Scarf", (0, -0.1, 0.88), sc, "body", "x", 2.5)
+    rg.relief("scarfL", "Scarf", sc, lift=0.02, bulge=0.03)
+    rg.relief("scarfR", "Scarf", lift=-0.05, bulge=0.03, depth=0.10)
     pz_ = Vector((-0.135, -0.690, 0.655))
-    rg.joint("Pendant", tuple(pz_ + Vector((0, 0, 0.05))), K.put(_pendant(gold), Matrix.Translation(pz_) @ Matrix.Rotation(math.radians(-6), 4, "X")), "body", "y", 8.0)
+    pd = K.put(_pendant(gold), Matrix.Translation(pz_) @ Matrix.Rotation(math.radians(-6), 4, "X"))
+    rg.joint("Pendant", tuple(pz_ + Vector((0, 0, 0.05))), pd, "body", "y", 8.0)
+    rg.relief("star", "Pendant", pd, lift=0.05, bulge=0.05)
 
     # round water leaf held in the left paw
     if props:
@@ -251,6 +261,7 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
             a = math.pi / 2 + math.radians(30) + math.radians(300) * i / 8
             J.append(K.tube(f"PufLeafV{i}", [(0, -0.004, 0), (math.cos(a) * 0.06, -0.012, math.sin(a) * 0.06), (math.cos(a) * 0.118, -0.031, math.sin(a) * 0.118)], 0.0022, lv, radii=[1.3, 0.9, 0.4]))
         J.append(K.tube("PufLeafStem", [(0, 0.0, 0), (0.01, 0.03, -0.09), (-0.02, 0.05, -0.20)], 0.0060, lv))
+        rg.relief("leaf", "Leaf", J, lift=0.0, bulge=0.03, depth=0.72)
         rg.joint("Leaf", (-0.330, -0.700, 0.700), K.put(J, Matrix.Translation((-0.300, -0.730, 0.845)) @ Matrix.Rotation(math.radians(-18), 4, "Z") @ Matrix.Rotation(math.radians(16), 4, "Y")), "body", "y", 6.0)
     return rg.finish((0, -0.05, 0.92), center=(0.0, -0.02, 0.96), feet_follow=("happy",))
 
