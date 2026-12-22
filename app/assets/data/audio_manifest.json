@@ -1,0 +1,379 @@
+{
+ "format": "lumi-audio",
+ "version": 1,
+ "note": "由 art/audio/audio_manifest.json 產生（art/pipeline/sync_assets.py）。ready=false 或檔案不在 App 裡時，AudioService 會安靜略過。",
+ "files": [
+  {
+   "file": "assets/audio/bgm/bgm_dawn.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": false
+  },
+  {
+   "file": "assets/audio/bgm/bgm_day.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_dusk.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": false
+  },
+  {
+   "file": "assets/audio/bgm/bgm_night.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": false
+  },
+  {
+   "file": "assets/audio/ambience/amb_sky_breeze.ogg",
+   "category": "ambience",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ambience/amb_water_fountain.ogg",
+   "category": "ambience",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ambience/amb_garden_windchime.ogg",
+   "category": "ambience",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ambience/amb_night_meadow.ogg",
+   "category": "ambience",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ambience/amb_cloud_mist.ogg",
+   "category": "ambience",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/fluff_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/fluff_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/fluff_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/fluff_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/puff_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/puff_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/puff_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/puff_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/luna_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/luna_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/luna_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/luna_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/stella_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/stella_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/stella_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/stella_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/mushie_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/mushie_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/mushie_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/mushie_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/misty_pet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/misty_happy.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/misty_pickup.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/misty_sleep.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/creatures/sfx_creature_greet.ogg",
+   "category": "creatures",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_build_select.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_build_place.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_build_invalid.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_build_flip.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_build_recall.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_zone_unlock.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_feed_toss.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_feed_eat.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_camera_focus.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_building_tap.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_ui_tap.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_ui_open_sheet.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_ui_close_sheet.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_ui_toggle.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_notice_complete.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_notice_snooze.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_notice_skip.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_med_taken.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_med_low_stock.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_starlight_gain.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_achievement_unlock.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_note_open_page.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_note_save_pin.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "android_raw/notif_starbell.ogg",
+   "category": "android_raw",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "android_raw/notif_musicbox.ogg",
+   "category": "android_raw",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "android_raw/notif_waterdrop.ogg",
+   "category": "android_raw",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "android_raw/notif_cloud_chime.ogg",
+   "category": "android_raw",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "android_raw/notif_warm_chord.ogg",
+   "category": "android_raw",
+   "loop": false,
+   "ready": true
+  }
+ ]
+}

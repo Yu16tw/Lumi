@@ -15,7 +15,14 @@ const rhythmNames = <Rhythm, String>{Rhythm.standard: '標準（30 分／1 小�
 
 enum Beat { find, gift, mail }
 
-int beatMs(Beat b, Rhythm r) => switch (b) { Beat.find => 30, Beat.gift => 60, Beat.mail => 120 } * 60000 * (r == Rhythm.relaxed ? 2 : 1);
+int beatMs(Beat b, Rhythm r) =>
+    switch (b) {
+      Beat.find => 30,
+      Beat.gift => 60,
+      Beat.mail => 120,
+    } *
+    60000 *
+    (r == Rhythm.relaxed ? 2 : 1);
 
 /// At most this many finds lie around at once.
 const kMaxFinds = 16;
@@ -129,10 +136,20 @@ Mail rollMail(math.Random rng, {required int nextLetter, required int academyLev
     return Mail(MailKind.story, letter: nextLetter % kLetterCount, bundle: Bundle({Res.starlight: 10 + rng.nextInt(11)}));
   }
   if (roll < 0.78) {
-    return Mail(MailKind.parcel,
-        bundle: Bundle({Res.starlight: 15 + rng.nextInt(16), Res.dew: 2 + rng.nextInt(3), Res.cloud: 2 + rng.nextInt(3), if (rng.nextDouble() < 0.35) Res.shard: 1}));
+    return Mail(
+      MailKind.parcel,
+      bundle: Bundle({
+        Res.starlight: 15 + rng.nextInt(16),
+        Res.dew: 2 + rng.nextInt(3),
+        Res.cloud: 2 + rng.nextInt(3),
+        if (rng.nextDouble() < 0.35) Res.shard: 1,
+      }),
+    );
   }
-  return Mail(MailKind.urgent, order: draftOrder(rng, academyLevel, kind: OrderKind.urgent, crew: crew, hour: hour));
+  return Mail(
+    MailKind.urgent,
+    order: draftOrder(rng, academyLevel, kind: OrderKind.urgent, crew: crew, hour: hour),
+  );
 }
 
 /// Same beat -> same surprise, however often the app is opened or killed. (Not

@@ -26,18 +26,21 @@ class Bundle {
   int get total => amounts.values.fold(0, (a, b) => a + b);
 
   Bundle operator +(Bundle o) => Bundle({
-        for (final r in Res.values)
-          if (this[r] + o[r] != 0) r: this[r] + o[r],
-      });
+    for (final r in Res.values)
+      if (this[r] + o[r] != 0) r: this[r] + o[r],
+  });
 
   Map<String, int> toJson() => {for (final e in amounts.entries) e.key.name: e.value};
   static Bundle fromJson(Map<String, dynamic> m) => Bundle({
-        for (final r in Res.values)
-          if (m[r.name] is num) r: (m[r.name] as num).toInt(),
-      });
+    for (final r in Res.values)
+      if (m[r.name] is num) r: (m[r.name] as num).toInt(),
+  });
 
   @override
-  String toString() => [for (final r in Res.values) if (this[r] != 0) '${resNames[r]} ${this[r]}'].join('、');
+  String toString() => [
+    for (final r in Res.values)
+      if (this[r] != 0) '${resNames[r]} ${this[r]}',
+  ].join('、');
 }
 
 // ---------------------------------------------------------------- time of day
@@ -46,9 +49,7 @@ class Bundle {
 /// night split so that late-night friends have their own window.
 enum Period { dawn, day, dusk, night, late }
 
-const periodNames = <Period, String>{
-  Period.dawn: '晨曦', Period.day: '白天', Period.dusk: '黃昏', Period.night: '夜晚', Period.late: '深夜',
-};
+const periodNames = <Period, String>{Period.dawn: '晨曦', Period.day: '白天', Period.dusk: '黃昏', Period.night: '夜晚', Period.late: '深夜'};
 
 Period periodOfHour(int h) {
   if (h >= 5 && h < 8) return Period.dawn;
@@ -64,9 +65,16 @@ Period periodOfHour(int h) {
 enum Post { orders, garden, lighting, academy, whimsical, observatory, cloudHomes, paths, workshop, water }
 
 const postNames = <Post, String>{
-  Post.orders: '訂單板與漂浮信箱', Post.garden: '溫室與花園', Post.lighting: '燈飾與地標', Post.academy: '學院',
-  Post.whimsical: '奇想與毛球主題', Post.observatory: '觀星', Post.cloudHomes: '雲屋與休憩', Post.paths: '步道',
-  Post.workshop: '工坊與廣場', Post.water: '水景與秘境',
+  Post.orders: '訂單板與漂浮信箱',
+  Post.garden: '溫室與花園',
+  Post.lighting: '燈飾與地標',
+  Post.academy: '學院',
+  Post.whimsical: '奇想與毛球主題',
+  Post.observatory: '觀星',
+  Post.cloudHomes: '雲屋與休憩',
+  Post.paths: '步道',
+  Post.workshop: '工坊與廣場',
+  Post.water: '水景與秘境',
 };
 
 class FriendSpec {
@@ -258,7 +266,12 @@ class Harvest {
 Harvest harvestOf(Producer p, Iterable<Producer> all, int now, {Crew crew = Crew.nobody, int hour = 12}) {
   if (!p.produces) return Harvest(Bundle.empty, p.since, 0);
   if (now < p.since) return Harvest(Bundle.empty, now, 0);
-  final rate = rateOf(p, aura: auraOn(p, all, crew: crew, hour: hour), crew: crew, hour: hour);
+  final rate = rateOf(
+    p,
+    aura: auraOn(p, all, crew: crew, hour: hour),
+    crew: crew,
+    hour: hour,
+  );
   final cap = offlineCapMs(crew);
   final waited = now - p.since;
   final counted = math.min(waited, cap);
@@ -275,7 +288,12 @@ Harvest harvestOf(Producer p, Iterable<Producer> all, int now, {Crew crew = Crew
 /// 0..1: how close a building is to its next cycle (1 = something is ready).
 double readiness(Producer p, Iterable<Producer> all, int now, {Crew crew = Crew.nobody, int hour = 12}) {
   if (!p.produces || now <= p.since) return 0;
-  final r = rateOf(p, aura: auraOn(p, all, crew: crew, hour: hour), crew: crew, hour: hour);
+  final r = rateOf(
+    p,
+    aura: auraOn(p, all, crew: crew, hour: hour),
+    crew: crew,
+    hour: hour,
+  );
   return math.min(1, (now - p.since) / r.cycleMs);
 }
 
@@ -308,7 +326,10 @@ const recipes = <Recipe>[
 ];
 
 final recipeById = {for (final r in recipes) r.id: r};
-List<Recipe> recipesAt(int level) => [for (final r in recipes) if (r.level <= level) r];
+List<Recipe> recipesAt(int level) => [
+  for (final r in recipes)
+    if (r.level <= level) r,
+];
 
 // ---------------------------------------------------------------- academy level
 
@@ -331,12 +352,12 @@ int orderSlots(int level, {Crew crew = Crew.nobody}) => 3 + (level >= 4 ? 1 : 0)
 
 /// What becomes available at a level (shown on the level-up card).
 List<String> unlocksAt(int level) => [
-      if (level == kHarvestCircleLevel) '一鍵收成魔法陣',
-      if (level > 1 && workshopSlots(level) > workshopSlots(level - 1)) '工坊多 1 個生產欄位',
-      if (level > 1 && orderSlots(level) > orderSlots(level - 1)) '訂單板多 1 張訂單',
-      for (final r in recipes)
-        if (r.level == level && level > 1) '新配方：${r.nameZh}',
-    ];
+  if (level == kHarvestCircleLevel) '一鍵收成魔法陣',
+  if (level > 1 && workshopSlots(level) > workshopSlots(level - 1)) '工坊多 1 個生產欄位',
+  if (level > 1 && orderSlots(level) > orderSlots(level - 1)) '訂單板多 1 張訂單',
+  for (final r in recipes)
+    if (r.level == level && level > 1) '新配方：${r.nameZh}',
+];
 
 // ---------------------------------------------------------------- order board
 
@@ -375,8 +396,17 @@ int nextBoardDelayMs(math.Random rng) => (60 + rng.nextInt(61)) * 60000;
 // ---------------------------------------------------------------- prices
 
 const _largePrices = <String, int>{
-  'starry_fountain': 480, 'bell_tower': 560, 'treehouse_nest': 600, 'misty_dew_shrine': 640, 'aurora_tower': 680, 'starlight_dorm': 740,
-  'twin_cloud_villa': 780, 'classroom_hall': 800, 'friendship_plaza': 820, 'library_rotunda': 860, 'magic_greenhouse': 900,
+  'starry_fountain': 480,
+  'bell_tower': 560,
+  'treehouse_nest': 600,
+  'misty_dew_shrine': 640,
+  'aurora_tower': 680,
+  'starlight_dorm': 740,
+  'twin_cloud_villa': 780,
+  'classroom_hall': 800,
+  'friendship_plaza': 820,
+  'library_rotunda': 860,
+  'magic_greenhouse': 900,
 };
 const _legendPrices = <String, int>{'hot_air_balloon': 1500, 'dream_carousel': 1800, 'planetarium_dome': 2100, 'star_observatory': 2500};
 
@@ -385,8 +415,8 @@ enum PriceBand { basic, medium, large, legend }
 PriceBand bandOf(String id, int w) => _legendPrices.containsKey(id)
     ? PriceBand.legend
     : _largePrices.containsKey(id)
-        ? PriceBand.large
-        : (w <= 1 ? PriceBand.basic : PriceBand.medium);
+    ? PriceBand.large
+    : (w <= 1 ? PriceBand.basic : PriceBand.medium);
 
 /// v1.4.0 price of a building from its v1.3.0 price. Only new purchases use it.
 int rebalancedPrice(String id, int w, int oldCost) {
@@ -406,7 +436,7 @@ int rebalancedPrice(String id, int w, int oldCost) {
 /// Large landmarks wait for the first cleared cloud zone, legends for a secret
 /// corner. Buildings that are already owned stay owned.
 bool bandOpen(PriceBand band, Set<String> unlockedZones) => switch (band) {
-      PriceBand.basic || PriceBand.medium => true,
-      PriceBand.large => unlockedZones.any((z) => zoneTier(z) != ZoneTier.start),
-      PriceBand.legend => unlockedZones.any((z) => zoneTier(z) == ZoneTier.corner),
-    };
+  PriceBand.basic || PriceBand.medium => true,
+  PriceBand.large => unlockedZones.any((z) => zoneTier(z) != ZoneTier.start),
+  PriceBand.legend => unlockedZones.any((z) => zoneTier(z) == ZoneTier.corner),
+};

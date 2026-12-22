@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Licensed sound files (VidAssets, Creative Claw) are bundled locally and never committed.
+/assets/audio/
+/android/app/src/main/res/raw/notif_*.ogg
