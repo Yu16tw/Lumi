@@ -670,5 +670,21 @@
   "build_s": 0.4,
   "frame_s": 71.2,
   "total_s": 854.2
+ },
+ "fluff_sewing_hut": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.8,
+  "frame_s": 58.2,
+  "total_s": 699.5
+ },
+ "misty_dew_shrine": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 1.0,
+  "frame_s": 62.8,
+  "total_s": 1005.4
  }
 }

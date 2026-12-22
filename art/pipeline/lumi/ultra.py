@@ -294,7 +294,9 @@ class Face2(F.Face):
 
     def mouth(self, kind="smile"):
         kind = getattr(self.s, "mouth_map", {}).get(kind, kind)
-        if kind in ("laugh", "tri", "wopen", "cub"):
+        if kind == "none":             # beaks bring their own mouth
+            return
+        if kind in ("laugh", "tri", "wopen", "cub", "moon"):
             return self._open_mouth(kind)
         if kind in ("wcat", "arc"):
             s = self.s
@@ -344,6 +346,9 @@ class Face2(F.Face):
         elif kind == "tri":            # small pointed corners, soft triangle
             top = 0.26 * w * np.abs(u) ** 1.5 - 0.10 * w * (1 - np.abs(u))
             bot = 0.26 * w - (h + 0.26 * w) * (1 - np.abs(u) ** 1.5) ** 0.85
+        elif kind == "moon":           # upper lip hugs a round muzzle, corners pulled up
+            top = 0.42 * w * np.abs(u) ** 1.9 - 0.02 * w
+            bot = 0.42 * w - (h + 0.42 * w) * (1 - np.abs(u) ** 2.3) ** 0.62
         else:                          # "w" upper lip, shallow opening
             top = 0.20 * w * np.abs(u) ** 2 - 0.16 * w * np.sin(np.pi * np.abs(u)) ** 0.9
             bot = 0.20 * w - (h + 0.20 * w) * (1 - np.abs(u) ** 2.2) ** 0.9
@@ -377,7 +382,7 @@ class Face2(F.Face):
             s = self.s                                 # little inverted triangle
             r, y = s.nose_size, s.nose_y
             a = np.linspace(0, 2 * np.pi, 28)[:-1]
-            rr = 1 / (1 + 0.42 * np.cos(3 * (a + np.pi / 2) + np.pi))
+            rr = 1 / (1 + getattr(s, "nose_k", 0.42) * np.cos(3 * (a + np.pi / 2) + np.pi))
             pts = [(r * 1.25 * k * math.cos(t), y + r * 0.85 * k * math.sin(t)) for k, t in zip(rr, a)]
             m = M.principled(f"Nose_{s.name}", s.nose_col, rough=0.35, sss=0.3, coat=0.3)
             self.patch("Nose", pts, m, off=0.008)

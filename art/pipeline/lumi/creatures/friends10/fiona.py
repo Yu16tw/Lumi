@@ -31,7 +31,7 @@ EXPR_DEFAULT = {"idle": "fio_smile", "happy": "joy", "sleep": "sleep", "interact
 F.EXPRESSIONS.setdefault("fio_smile", dict(eyes="open", mouth="open", brows="none", blush=0.5))
 CLOSEUP = (1.42, 1.75)
 SHOT = dict(yaw=-25, pitch=4, size=2.45, crop=(60, 370, 1020, 1480))
-LIGHT = dict(key=360, fill=75, rim=2100, top=420, world=0.34, key_col="#FFE9CC", fill_col="#E6E2FF",
+LIGHT = dict(key=360, fill=75, rim=1650, top=380, world=0.34, key_col="#FFE9CC", fill_col="#E6E2FF",
              rim_l="#FFCF90", rim_r="#FFDDA8", top_col="#FFF3E2", sky="#EEF0FF", ground="#EBD2B8")
 
 
@@ -168,7 +168,7 @@ def _lantern(loc):
     geo.link(lo)
     lo.lightgroup = U.RIM_GROUP
     fl.lightgroup = U.RIM_GROUP
-    obs += [lo, K.halo("FioLanHalo", (0, 0, .15), 0.21, "#FFC24E", 1.2, power=2.0, alpha=0.42)]
+    obs += [lo, K.halo("FioLanHalo", (0, 0, .15), 0.22, "#FFB43C", 1.2, power=2.0, alpha=0.20)]
     return K.put(obs, Matrix.Translation(L))
 
 
@@ -336,7 +336,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     core = K.mat("IceCore", "#EAF4FF", emit=2.2, ecol="#BFE0FF")
     qm, nq = face.on_face(0.0, 0.215, 0.026)
     fl = K.put(_ice_flower("FioMark", 0.102, 6, ice, core), K.frame(qm, nq, roll=0.2))
-    fl.append(K.halo("FioMarkHalo", qm + nq * 0.02, 0.150, "#7FA0FF", 1.1, power=2.2, alpha=0.42))
+    fl.append(K.halo("FioMarkHalo", qm + nq * 0.02, 0.150, "#6C8CFF", 1.1, power=2.4, alpha=0.20))
     headstuff += fl
     bd.extra += fl
 
@@ -425,7 +425,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     h_t = K.coat(core_t, "FioTailFur", furm, tcol, tcomb, 0.25, under=170000, locks=1700, strands=78, spread=0.026, leaf=1.1, lift=0.27, curl=0.10, fly=0, hs=hs, seed=seed + 41)
     ts = Vector((-0.66, 0.385, 0.66))
     J = K.put(_ice_flower("FioTailFl", 0.108, 6, ice, core), K.frame(ts, (-0.25, -1, 0.1)))
-    J.append(K.halo("FioTailHalo", ts + Vector((-0.01, -0.03, 0)), 0.150, "#7FA0FF", 1.1, power=2.2, alpha=0.42))
+    J.append(K.halo("FioTailHalo", ts + Vector((-0.01, -0.03, 0)), 0.150, "#6C8CFF", 1.1, power=2.4, alpha=0.20))
     for i in range(7):                                        # crystal sprig below the tail flower
         c0_ = ts + Vector((0.012 * i, -0.005, -0.115 - 0.024 * i))
         f = U.leaf(f"FioSprig{i}", c0_, c0_ + Vector((0.055 if i % 2 else -0.050, -0.012, -0.030)), 0.013, nu=5, nv=8, cup=0.3)
@@ -439,7 +439,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     soft.append((tp, "y", 11.0))
 
     # ------------------------------------------------ lilac glass feathers on the shoulders
-    wing = K.film("LilacFeather", "#6E70DC", "#CFCBFF", glitter="#FFFFFF", alpha=0.80, rim=0.55, glow=0.05, sparkle=0.75, scale=52)
+    wing = K.film("LilacFeather", "#4F56CC", "#A9ACF4", glitter="#FFFFFF", alpha=0.82, rim=0.42, glow=0.02, sparkle=0.75, scale=52)
     wp = []
     for side in (-1, 1):
         w = B.pivot(f"FioWing{side}", (side * 0.27, 0.02, 0.88))
@@ -496,7 +496,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     K.put([gem], Matrix.Translation(fz + Vector((0, -0.005, -0.068))))
     B.attach([gem], gp)
     soft.append((gp, "x", 14.0))
-    gh = K.halo("FioGemHalo", fz + Vector((0, -0.03, -0.165)), 0.170, "#6FB4FF", 1.25, power=2.2, alpha=0.50)
+    gh = K.halo("FioGemHalo", fz + Vector((0, -0.03, -0.165)), 0.170, "#5AA6FF", 1.25, power=2.2, alpha=0.26)
     B.attach([gh], gp)
     bd.extra += neck + st + [lk, gem, gh]
 

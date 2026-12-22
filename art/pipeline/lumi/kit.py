@@ -283,7 +283,7 @@ class Rig:
         self.H, self.R = Vector(center), R
         ob = U.ellipsoid(self.t + "Head", self.H, R, shape)
         spec = F.FaceSpec(head_center=tuple(self.H), direction=(0, -1, 0), name=self.id, **face)
-        self.face = U.Face2(spec, geo.Surface(ob), **{**dict(hi_tint="#FFFFFF", fibre=0.6, iris_glow=0.16), **eye}).build(self.expr)
+        self.face = U.Face2(spec, geo.Surface(ob), **{**dict(hi_tint="#FFFFFF", fibre=0.6, iris_glow=0.16, nose_k=0.17), **eye}).build(self.expr)
         self.bd.face = self.face
         self.headm = ob
         return ob, self.face
@@ -377,7 +377,7 @@ def paw(name, at, aim, back, r, n, material, long=0.62, fan=0.30, curl=0.35, thi
     return put(obs, M_)
 
 
-def fuzz(rg, obs, color, length=0.014, dens=26000, lift=0.45, r=0.0016, comb=None):
+def fuzz(rg, obs, color, length=0.014, dens=52000, lift=0.45, r=0.0014, comb=None):
     """Very short velvet fuzz on paws and skin parts."""
     out = []
     for o in obs:
@@ -475,6 +475,59 @@ def whisker(name, a, b, material, bow=0.06, r=0.0016):
     a, b = Vector(a), Vector(b)
     m = (a + b) / 2 + Vector((0, 0, -bow * (b - a).length))
     return tube(name, [a, a.lerp(m, 0.6), m.lerp(b, 0.3), b], r, material, radii=[1.0, 0.8, 0.55, 0.12])
+
+
+def petal(name, base, tip, width, normal=(0, -1, 0), a=0.70, b=0.40, cup=0.12, bow=0.0, nu=11, nv=22, curl=0.0):
+    """Rounded blade (petal, butterfly or fairy wing lobe). a / b shape the root
+    and the tip: small b = broad round tip. curl bends the tip along the normal."""
+    base, tip = Vector(base), Vector(tip)
+    d = tip - base
+    L = d.length
+    d.normalize()
+    n = (Vector(normal) - d * Vector(normal).dot(d)).normalized()
+    s = d.cross(n)
+    top = (a / (a + b)) ** a * (b / (a + b)) ** b
+    vs, at = [], []
+    for j in range(nv + 1):
+        t = 0.5 - 0.5 * math.cos(math.pi * j / nv)
+        w = width * (t ** a) * ((1 - t) ** b) / top
+        c = base + d * (L * t) + s * (bow * L * math.sin(math.pi * t)) + n * (curl * L * t * t)
+        for i in range(nu):
+            u = 2 * i / (nu - 1) - 1
+            vs.append(c + s * (u * w) + n * (cup * w * (1 - u * u)))
+            at.append((t, max(abs(u), 0.0 if t < 0.9 else (t - 0.9) * 9.7)))
+    fs = [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nv) for i in range(nu - 1)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in vs], [], fs)
+    me.polygons.foreach_set("use_smooth", [True] * len(fs))
+    at = np.array(at, dtype=np.float32)
+    for q, c in (("wt", 0), ("we", 1)):
+        me.attributes.new(q, "FLOAT", "POINT").data.foreach_set("value", at[:, c])
+    o = bpy.data.objects.new(name, me)
+    geo.link(o)
+    return o
+
+
+def cells(ob, size, seed=3):
+    """Evenly spaced feather cells on a surface: fn(p) -> (cell id, 0 middle .. 1 rim)."""
+    from scipy.spatial import cKDTree
+    rng = np.random.default_rng(seed)
+    co, nr, tri = geo.mesh_arrays(ob)
+    a = 0.5 * np.linalg.norm(np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]]), axis=1).sum()
+    p, _, _ = geo.sample_surface(co, nr, tri, int(a / size ** 2 * 9), rng)
+    keep, tree = [], cKDTree(p)
+    dead = np.zeros(len(p), bool)
+    for i in range(len(p)):
+        if not dead[i]:
+            keep.append(i)
+            dead[tree.query_ball_point(p[i], size * 0.9)] = True
+    tree = cKDTree(p[keep])
+
+    def fn(q):
+        d, i = tree.query(q)
+        return i, np.clip(d / (size * 0.75), 0, 1)
+    fn.n, fn.points = len(keep), p[keep]
+    return fn
 
 
 # --------------------------------------------------------------------------- light and glass
