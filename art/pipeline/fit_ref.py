@@ -418,7 +418,7 @@ def hidden(c, res):
     return cv2.dilate(cv2.remap(h, X.astype(np.float32), Y.astype(np.float32), cv2.INTER_LINEAR), np.ones((3, 3), np.uint8))
 
 
-def outline(c, res):
+def whole(c, res, zoom=1.0):
     """Everything of the friend that the picture shows, in the camera of the model:
     the cut-out plus the props that are kept apart from it (staff, basket, hat ...).
     Second mask: where the picture can tell at all - inside its border, and not
@@ -438,7 +438,7 @@ def outline(c, res):
     seen[T + 1:h - B_ - 1, L + 1:w - R_ - 1] = 255
     if sp.get("cut"):
         seen[polys(sp["cut"], (h, w)) > 0] = 0
-    s, k, o = vw["size"] / res, float(d["scale"]), d["origin"]
+    s, k, o = vw["size"] * zoom / res, float(d["scale"]), d["origin"]
     y, x = np.mgrid[0:res, 0:res]
     X, Y = (o[0] + (x + 0.5 - res / 2) * s / k).astype(np.float32), (o[1] + (y + 0.5 - res / 2) * s / k).astype(np.float32)
     get = lambda q: cv2.remap(q.astype(np.float32) / 255, X, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
@@ -454,8 +454,8 @@ def score(c, p, quiet=False):
     R, ra = load_render(p)
     I, ia = aligned(c, R.shape[0])
     both = (ra > 0.5) & (ia > 0.5)
-    whole, seen = outline(c, R.shape[0])
-    m, q = (ra > 0.5) & seen, (whole > 0.5) & seen
+    all_, seen = whole(c, R.shape[0])
+    m, q = (ra > 0.5) & seen, (all_ > 0.5) & seen
     iou = (m & q).sum() / (m | q).sum()
     lab = [cv2.cvtColor(cv2.GaussianBlur(to_srgb(np.clip(q, 0, 1)).astype(np.float32), (0, 0), 2), cv2.COLOR_RGB2LAB) for q in (R, I)]
     de = np.linalg.norm(lab[0] - lab[1], axis=-1)
