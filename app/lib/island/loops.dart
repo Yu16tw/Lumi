@@ -14,7 +14,15 @@ class LoopNeed {
 
   /// Has a light layer that is shown now.
   final bool lit;
-  const LoopNeed(this.id, this.res, this.frames, {this.lit = false});
+
+  /// Size this loop needs on the screen (1, 2, 4); null: the same as everything else.
+  final int? down;
+
+  /// Has to move even when loops are off, e.g. somebody who is walking.
+  final bool moving;
+  const LoopNeed(this.id, this.res, this.frames, {this.lit = false, this.down, this.moving = false});
+
+  bool sameAs(LoopNeed o) => res == o.res && frames == o.frames && lit == o.lit && down == o.down && moving == o.moving;
 }
 
 class LoopPlan {
@@ -46,8 +54,10 @@ class LoopPlan {
 /// expensive loop gives way first, in steps that are hard to notice.
 Map<String, LoopPlan> planLoops(Iterable<LoopNeed> needs, int budget, {int down = 1, int step = 1, bool still = false}) {
   final all = needs.toList()..sort((a, b) => a.id.compareTo(b.id));
+  final all0 = down;
   List<LoopPlan> ladder(LoopNeed n) {
-    if (still) return [LoopPlan(down, n.frames), LoopPlan(math.min(4, down * 2), n.frames), LoopPlan(4, n.frames)];
+    final down = n.down ?? all0;
+    if (still && !n.moving) return [LoopPlan(down, n.frames), LoopPlan(math.min(4, down * 2), n.frames), LoopPlan(4, n.frames)];
     final d2 = math.min(4, down * 2);
     return {
       LoopPlan(down, step),
@@ -89,14 +99,14 @@ class LoopPlanner {
   int _down = 1, _step = 1;
   bool _still = false, _new = false;
 
-  LoopPlan planOf(String id) => _plans[id] ?? LoopPlan(math.min(4, _down * 2), _step * 2);
+  LoopPlan planOf(String id, {int? down}) => _plans[id] ?? LoopPlan(math.min(4, (down ?? _down) * 2), _step * 2);
   Map<String, LoopPlan> get plans => _plans;
   int get plannedBytes => _seen.values.fold(0, (s, e) => s + (_plans[e.$1.id]?.bytes(e.$1) ?? 0));
 
   /// Called for every loop that is drawn.
   void see(LoopNeed n, double now) {
     final was = _seen[n.id];
-    if (was == null || was.$1.lit != n.lit) _new = true;
+    if (was == null || !was.$1.sameAs(n)) _new = true;
     _seen[n.id] = (n, now);
   }
 

@@ -198,6 +198,28 @@ def B_update():
     bpy.context.view_layer.update()
 
 
+def inside(lay, alpha):
+    """Night layer only where the friend is: no pale rim around the outline."""
+    a = np.clip(alpha / 0.6, 0, 1)
+    lay = lay.copy()
+    lay[..., 3] *= a * a * (3 - 2 * a)
+    return lay
+
+
+def soft_spill(rgb):
+    """Light that a lamp throws on fur arrives as single bright hairs when there are few
+    samples. Lamps, gems and stars keep their edge; the faint light around them becomes
+    the soft glow it would be with thousands of samples."""
+    from scipy.ndimage import gaussian_filter, median_filter
+    res = rgb.shape[0]
+    lum = median_filter(rgb.max(-1), size=max(3, round(res * 0.010)) | 1)
+    k = np.clip((lum - 0.30) / 0.45, 0, 1)
+    k = (k * k * (3 - 2 * k))[..., None]
+    tame = rgb * np.minimum(1, 1.2 / np.maximum(rgb.max(-1, keepdims=True), 1e-6))      # keeps the colour of the light
+    calm = np.stack([gaussian_filter(tame[..., i], res * 0.012) for i in range(3)], -1)
+    return rgb * k + calm * (1 - k)
+
+
 def shot(path, emit_out):
     """Render beauty (and the night light group) atomically; returns seconds."""
     t = time.time()
@@ -210,7 +232,8 @@ def shot(path, emit_out):
         from PIL import Image
         d = os.path.dirname(path)
         exr = [f for f in os.listdir(d) if f.startswith("_e_" + os.path.basename(path)[:-4]) and f.endswith(".exr")]
-        lay = RB.emit_layer(RB.read_exr_rgb(os.path.join(d, exr[0])))
+        alpha = np.asarray(Image.open(tmp).convert("RGBA")).astype(np.float32)[..., 3] / 255
+        lay = inside(RB.emit_layer(soft_spill(RB.read_exr_rgb(os.path.join(d, exr[0])))), alpha)
         Image.fromarray((np.clip(lay, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(
             os.path.join(d, "emit_" + os.path.basename(path)))
         for f in exr:
@@ -223,7 +246,7 @@ def friend_frame(mod):
     """Tight camera for a friend: every pose from every camera angle that is used.
     The stage camera may look past the origin (tails, props); the island camera
     always looks at the origin because the friend turns round it."""
-    P, idle = [], None
+    P, Q, idle = [], [], None
     for pose in mod.POSES:
         RS.setup(64, 1)
         bd = mod.build(pose=pose, hair_scale=0.03)
@@ -250,11 +273,13 @@ def friend_frame(mod):
             idle = q
         jump = 0.40 if pose == "happy" else 0.0
         P.append(np.r_[q, q + [0, 0, jump]] if jump else q)
+        if pose in ("walk", "interact") or (pose == "idle" and "walk" not in mod.POSES):
+            Q.append(np.r_[q, q + [0, 0, 0.16]])                 # the island only shows walking and waving
     A = np.concatenate(P)
     lo, hi = A.min(0), A.max(0)
     c = np.array([(idle[:, 0].min() + idle[:, 0].max()) / 2, (idle[:, 1].min() + idle[:, 1].max()) / 2, (lo[2] + hi[2]) / 2])
 
-    def need(c, yaws, pitch):
+    def need(c, yaws, pitch, A=A):
         d, out = A - c, 0.0
         for y in yaws:
             a, p = math.radians(y), math.radians(pitch)
@@ -264,22 +289,23 @@ def friend_frame(mod):
             out = max(out, np.abs(u).max(), np.abs(v).max())
         return 2 * out
     size = max(need(c, list(RS.VIEWS.values()), SHOT_PITCH), need(c, [mod.SHOT["yaw"]], mod.SHOT["pitch"])) * 1.05
-    c2 = np.array([0, 0, c[2]])
-    move = need(c2, [RM.CAM_YAW - d for d in RM.DIRS.values()], RM.CAM_PITCH) * 1.11
+    W = np.concatenate(Q)
+    c2 = np.array([0, 0, (W[:, 2].min() + W[:, 2].max()) / 2])
+    move = need(c2, [RM.CAM_YAW - d for d in RM.DIRS.values()], RM.CAM_PITCH, W) * 1.06
     return dict(size=round(float(size), 4), center=c.round(4).tolist(), move_size=round(float(move), 4), move_center=c2.round(4).tolist(), lo=lo.round(4).tolist(), hi=hi.round(4).tolist())
 
 
 def get_frame(mod, name):
-    p = os.path.join(creatures.renders(name), "frame_v2.json")
+    p = os.path.join(creatures.renders(name), "frame_v3.json")
     if os.path.exists(p):
         fr = json.load(open(p))
-        if fr.get("look") == 2:
+        if fr.get("look") == 3:
             return fr
     fr = friend_frame(mod) if creatures.group(name) == "friends10" else RS.frame_for(mod, name)
     # room for jumps, stretch and swaying tips on every side
     if "move_size" not in fr:
         fr["size"] = round(fr["size"] * 1.05, 4)
-    fr["look"] = 2
+    fr["look"] = 3
     json.dump(fr, open(p, "w"), indent=1)
     return fr
 
@@ -373,8 +399,9 @@ def main():
 
     def clip_part(clip):
         def prep(bd, cam):                                # also notes where the feet are in the picture
-            aim(cam, yaw0, pitch0)
-            json.dump(dict(res=res, size=size, anchor_px=RM.anchor_px(cam, res)), open(os.path.join(out, "stage.json"), "w"))
+            r = min(res, 512)                             # loops have 16 pictures each: never larger than needed
+            aim(cam, yaw0, pitch0, r=r)
+            json.dump(dict(res=r, size=size, anchor_px=RM.anchor_px(cam, r)), open(os.path.join(out, "stage.json"), "w"))
             return Actor(bd, name, clip)
         return prep, [(f"anim_{clip}_{i:02d}.png", (lambda act, cam, i=i: act.pose(i))) for i in range(N)]
 
@@ -387,7 +414,7 @@ def main():
             def prep(bd, cam):
                 act = who.setdefault("act", None) or who.update(act=Actor(bd, name, clip, mode)) or who["act"]
                 bd.root.rotation_euler = (0, 0, math.radians(RM.DIRS[d]))
-                aim(cam, RM.CAM_YAW, RM.CAM_PITCH, osize=msize, target=mcenter + Vector((0, 0, 0.12)))
+                aim(cam, RM.CAM_YAW, RM.CAM_PITCH, osize=msize, target=mcenter)
                 meta["anchor_px"], meta["px_per_unit"] = RM.anchor_px(cam, res), round(res / msize, 3)
                 json.dump(meta, open(os.path.join(out, "island.json"), "w"), indent=1)
                 return act

@@ -38,13 +38,14 @@ const kCullBuffer = 2;
 /// One creature unit (the Blender model) in building units: a 1.8-unit
 /// fluffball stands about door-high next to the cloud cottage.
 const kCreatureScale = 0.34;
+
+/// Cells that one cycle of steps covers.
+const kStride = 1.5;
 /// So many friends stroll at the same time at most.
 const kMostWalking = 6;
 
 /// Level at which a building gets its floating halo.
 const kMaxLevelGlow = 5;
-
-AnimClip? _clip(String id) => clips.where((c) => c.id == id).firstOrNull;
 
 class Lighting {
   final Color sky1, sky2;
@@ -122,6 +123,13 @@ enum CreatureMode { idle, walk, held, interact, sit }
 /// Little signs above the head: drawn, not typed.
 enum Sign { heart, note, spark, sleep }
 
+class FriendShown {
+  final String stem, base;
+  final String? light;
+  final SpriteMeta meta;
+  const FriendShown(this.stem, this.base, this.light, this.meta);
+}
+
 class CreatureActor {
   CreatureActor(this.creature, this.x, this.y);
   final Creature creature;
@@ -131,8 +139,11 @@ class CreatureActor {
   String dir = 'fl';
   List<math.Point<int>> path = [];
 
-  /// The frame drawn last (texture key and its measures).
-  (String, SpriteMeta)? shown;
+  /// What was drawn last; kept until the next picture has arrived.
+  FriendShown? shown;
+
+  /// Waiting for the first picture of a walk; nobody slides on a standing picture.
+  double waitsForWalk = 0;
   double animT = 0, hop = 0, bubbleT = 0, nextWander = 3, interactT = 0;
 
   /// What it does at the end of its walk, for how long, and at which building.
@@ -299,15 +310,18 @@ class IslandGame extends FlameGame {
 
   Future<void> _loadCreatureMeta(CreatureActor a) async {
     final c = a.creature;
-    // idle (320 px, orthographic camera framing `frameSize` units); the portrait is 512 px
-    final px = c.moving ? 320 : 512;
-    a.idleMeta = SpriteMeta(anchorX: px * c.anchorX, anchorY: px * c.groundFromTop, ppu: px / c.frameSize,
-        frames: _clip('idle')?.frames ?? 12, fps: 10, res: px);
-    if (!c.moving) return;
+    if (!c.moving) {
+      // one portrait of 512 px
+      a.idleMeta = SpriteMeta(anchorX: 512 * c.anchorX, anchorY: 512 * c.groundFromTop, ppu: 512 / c.frameSize, frames: 1, fps: 10, res: 512);
+      return;
+    }
     final j = await _text('${c.dir}/island/island.json');
     if (j == null) return;
     try {
       final m = jsonDecode(j) as Map<String, dynamic>;
+      final stage = m['stage'] as Map<String, dynamic>, at = (stage['anchor_px'] as List).cast<num>();
+      a.idleMeta = SpriteMeta(anchorX: at[0].toDouble(), anchorY: at[1].toDouble(),
+          ppu: (stage['res'] as num) / (stage['size'] as num), frames: m['frames'] as int, fps: 10, res: stage['res'] as int);
       final anchor = (m['anchor_px'] as List).cast<num>();
       a.moveKind = m['mode'] as String? ?? 'walk';
       a.moveMeta = SpriteMeta(anchorX: anchor[0].toDouble(), anchorY: anchor[1].toDouble(),
@@ -520,7 +534,7 @@ class IslandGame extends FlameGame {
     _pops.removeWhere((p) => p.age > _Pop.life);
     textures.sweep();
     _shaders.sweep();
-    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: actors.length << 20);
+    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: actors.where((a) => !a.creature.moving).length << 20);
   }
 
 
@@ -540,6 +554,10 @@ class IslandGame extends FlameGame {
     if (a.mode == CreatureMode.walk) {
       if (a.path.isEmpty) {
         _arrive(a);
+        return;
+      }
+      if (a.creature.moving && a.waitsForWalk < 1 && !(a.shown?.stem.startsWith('${a.moveKind}_') ?? false)) {
+        a.waitsForWalk += dt; // a moment for the pictures of the walk
         return;
       }
       final target = a.path.first;
@@ -601,6 +619,7 @@ class IslandGame extends FlameGame {
           ..stroll = s
           ..path = s.way.sublist(1)
           ..mode = CreatureMode.walk
+          ..waitsForWalk = 0
           ..sittingOn = null;
         if (_rng.nextDouble() < 0.25) _chat(a, walking: true);
         return;
@@ -747,6 +766,7 @@ class IslandGame extends FlameGame {
     if (p.length < 2) return false;
     a.path = p.sublist(1);
     a.mode = CreatureMode.walk;
+    a.waitsForWalk = 0;
     a.sittingOn = null;
     a.stroll = null;
     a.stop = null;
@@ -1063,6 +1083,7 @@ class IslandGame extends FlameGame {
         if (_canMove(a)) {
           a.path = [spot];
           a.mode = CreatureMode.walk;
+          a.waitsForWalk = 0;
         } else {
           a.x = spot.x + 0.5;
           a.y = spot.y + 0.5;
@@ -1343,6 +1364,28 @@ class IslandGame extends FlameGame {
     }
     zones(true);
     groundArt.falls(canvas, grid, v, _t, l.night, calm: calm, rich: rich);
+    if (l.glow > 0) _drawLampLight(canvas, v, l);
+  }
+
+  /// Lamps throw a round pool of light on the ground at night.
+  void _drawLampLight(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
+    for (final p in grid.placements.values) {
+      if (p.x < v.x0 - 3 || p.x > v.x1 + 3 || p.y < v.y0 - 3 || p.y > v.y1 + 3 || p.id == movingPlacement) continue;
+      final d = catalog[p.defId];
+      if (d == null || d.category != 'lighting') continue;
+      final c = _middleOf(p, d), r = kTileW * (1.25 + 0.35 * d.w);
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.scale(1, 0.5);
+      canvas.drawCircle(Offset.zero, r, Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.radial(Offset.zero, r, [
+          const Color(0xFFFFB95E).withValues(alpha: 0.36 * l.glow),
+          const Color(0xFFFFA060).withValues(alpha: 0.13 * l.glow),
+          const Color(0x00FFA060),
+        ], const [0, 0.5, 1]));
+      canvas.restore();
+    }
   }
 
   /// Lawn of a zone, and the earth below its two front edges when nothing is there.
@@ -1693,55 +1736,70 @@ class IslandGame extends FlameGame {
   /// exact frame ready, the frame drawn last stays, and before that the first
   /// frame of the idle loop; the coloured dot is only for the very first second.
   @visibleForTesting
-  (ui.Image, SpriteMeta)? frameOf(CreatureActor a) {
-    final dir = a.creature.dir;
+  ({ui.Image image, ui.Image? light, SpriteMeta meta, String stem})? frameOf(CreatureActor a, {bool lit = false}) {
     if (!a.creature.moving) {
       final img = textures.get(textureKey(a.creature.still, 1));
       final meta = a.idleMeta;
-      return img == null || meta == null ? null : (img, meta);
+      return img == null || meta == null ? null : (image: img, light: null, meta: meta, stem: '');
     }
-    String two(int i) => i.toString().padLeft(2, '0');
-    final move = a.moveMeta, idle = a.idleMeta;
-    String? stem;
-    if (move != null && a.mode == CreatureMode.walk && a.hasMoveFrames) stem = '${a.moveKind}_${a.dir}';
-    if (move != null && a.mode == CreatureMode.interact && a.hasInteractFrames) stem = 'interact';
-    final (String, SpriteMeta)? want;
-    if (stem != null) {
-      want = (textureKey('$dir/island/${stem}_${two((a.animT * move!.fps).floor() % move.frames)}.webp', 1), move);
-    } else if (idle != null) {
-      final clip = a.mode == CreatureMode.sit ? 'sleep' : 'idle';
-      final n = _clip(clip)?.frames ?? idle.frames;
-      want = (textureKey('$dir/anim_${clip}_${two((a.animT * 10).floor() % n)}.webp', 1), idle);
+    final move = a.moveMeta, idle = a.idleMeta, dir = a.creature.dir;
+    if (idle == null) return null;
+    final String stem;
+    final SpriteMeta meta;
+    var fps = 10.0;
+    if (move != null && a.mode == CreatureMode.walk && a.hasMoveFrames) {
+      stem = '${a.moveKind}_${a.dir}';
+      meta = move;
+      fps = move.frames * a.habit.speed / kStride; // the feet keep up with the ground
+    } else if (move != null && a.mode == CreatureMode.interact && a.hasInteractFrames) {
+      stem = 'interact';
+      meta = move;
+      fps = move.fps.toDouble();
     } else {
-      want = null;
+      stem = a.mode == CreatureMode.sit || a.stop == Stop.nap || a.creature.stillAsleep ? 'anim_sleep' : 'anim_idle';
+      meta = idle;
     }
-    if (want != null) {
-      final img = textures.get(want.$1);
-      if (img != null) {
-        a.shown = want;
-        return (img, want.$2);
+    final folder = stem.startsWith('anim_') ? dir : '$dir/island', n = meta.frames, id = 'friend:${a.id}';
+    // friends are small on the island: never decode more than the screen can show
+    final shrunk = meta.ppu / (kTileW / math.sqrt2 * kCreatureScale * zoom * pixelRatio) / (saver ? 0.5 : 1);
+    final down = shrunk >= 3.9 ? 4 : (shrunk >= 1.9 ? 2 : 1), walking = a.mode == CreatureMode.walk;
+    loops.see(LoopNeed(id, meta.res, n, lit: lit, down: down, moving: walking), time);
+    final plan = loops.planOf(id, down: down);
+    final still = plan.step >= n || (calm && !walking);
+    final i = still ? 0 : ((a.animT * fps).floor() % n) ~/ plan.step * plan.step;
+    String two(int k) => k.toString().padLeft(2, '0');
+    String base(int k) => textureKey('$folder/${stem}_${two(k)}.webp', plan.down);
+    // the light layer is stored at half the size already
+    String light(int k) => textureKey('$folder/emit_${stem}_${two(k)}.webp', math.max(1, plan.lightDown ~/ 2));
+    final b = textures.get(base(i)), e = lit ? textures.get(light(i)) : null;
+    if (!still) {
+      for (var k = 1; k <= 2; k++) {
+        final next = (i + k * plan.step) % n ~/ plan.step * plan.step;
+        textures.request(base(next));
+        if (lit) textures.request(light(next));
       }
     }
-    final last = a.shown;
-    if (last != null) {
-      final img = textures.get(last.$1, request: false);
-      if (img != null) return (img, last.$2);
-    }
-    if (idle == null) return null;
-    final first = textures.get(textureKey('$dir/anim_idle_00.webp', 1));
-    return first == null ? null : (first, idle);
+    if (b != null && (!lit || e != null || a.shown?.light == null)) a.shown = FriendShown(stem, base(i), e == null ? null : light(i), meta);
+    final s = a.shown;
+    final img = s == null ? null : textures.get(s.base, request: false);
+    if (img != null) return (image: img, light: lit && s!.light != null ? textures.get(s.light!, request: false) : null, meta: s!.meta, stem: s.stem);
+    // the very first moment, or thrown out: whatever is there
+    final first = b ?? textures.get(textureKey('$dir/anim_idle_00.webp', down));
+    return first == null ? null : (image: first, light: null, meta: b == null ? idle : meta, stem: b == null ? 'anim_idle' : stem);
   }
 
   void _drawCreature(Canvas canvas, CreatureActor a, Lighting l) {
     final c = a.creature;
     final light = l.forFriends.filter;
     final feet = feetOf(a);
-    // a friend with one picture walks in little hops, never gliding, and breathes when calm
-    final step = c.moving ? null : portraitStep(a.animT, walking: a.mode == CreatureMode.walk, still: c.stillAsleep || a.stop == Stop.nap, floats: a.floats);
-    final hopY = math.sin(a.hop * math.pi) * 14 + (step?.up ?? 0);
+    final shown = frameOf(a, lit: l.glow > 0 && !saver);
+    final walking = a.mode == CreatureMode.walk, own = c.moving && (!walking || (shown?.stem.startsWith('${a.moveKind}_') ?? false));
+    // without a picture of the walk a friend moves in little hops, never gliding, and breathes when calm
+    final step = own ? null : portraitStep(a.animT, walking: walking, still: c.stillAsleep || a.stop == Stop.nap, floats: a.floats);
+    final drift = own && a.floats ? 9 + 3.5 * math.sin(a.animT * 1.7) : 0.0;
+    final hopY = math.sin(a.hop * math.pi) * 14 + (step?.up ?? drift);
     canvas.drawOval(Rect.fromCenter(center: feet, width: 30 - hopY * 0.6, height: 13 - hopY * 0.25),
         Paint()..color = const Color(0xFF6E5A8A).withValues(alpha: 0.22));
-    final shown = frameOf(a);
     if (shown == null) {
       // silhouette: a soft puff in the creature's colour
       final p = Paint()
@@ -1750,21 +1808,32 @@ class IslandGame extends FlameGame {
       canvas.drawCircle(feet - Offset(0, 18 + hopY), 16, p);
       return;
     }
-    final (img, meta) = shown;
+    final meta = shown.meta, img = shown.image, lamp = shown.light;
     final scale = (kTileW / math.sqrt2) * kCreatureScale / meta.ppu;
     canvas.save();
     canvas.translate(feet.dx, feet.dy - hopY);
     final squash = 1 + 0.06 * math.sin(a.hop * math.pi * 2);
-    if (step != null) {
-      canvas.rotate(step.tilt);
+    if (step != null) canvas.rotate(step.tilt);
+    if (shown.stem.isEmpty || shown.stem.startsWith('anim_')) {
+      // pictures at rest look to one side: mirrored for the other one
       final left = a.dir == 'fl' || a.dir == 'bl';
-      canvas.scale((left == c.stillFacesLeft ? 1 : -1) * (2 - step.stretch), step.stretch);
+      if (left != c.stillFacesLeft) canvas.scale(-1, 1);
     }
+    if (step != null) canvas.scale(2 - step.stretch, step.stretch);
     canvas.scale(scale / squash, scale * squash);
     canvas.translate(-meta.anchorX, -meta.anchorY);
-    canvas.drawImage(img, Offset.zero, Paint()
+    final side = meta.res.toDouble(), whole = Rect.fromLTWH(0, 0, side, side);
+    Rect all(ui.Image i) => Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble());
+    canvas.drawImageRect(img, all(img), whole, Paint()
       ..colorFilter = light
-      ..filterQuality = FilterQuality.medium);
+      ..filterQuality = _smooth);
+    if (lamp != null) {
+      // lanterns, pearls and wands shine at night
+      canvas.drawImageRect(lamp, all(lamp), whole, Paint()
+        ..blendMode = BlendMode.plus
+        ..filterQuality = FilterQuality.low
+        ..color = Color.fromRGBO(0, 0, 0, (l.glow * (calm ? 0.8 : 0.76 + 0.07 * math.sin(time * 1.9 + a.x))).clamp(0, 1)));
+    }
     canvas.restore();
     if (!photoMode) _drawSign(canvas, a);
   }
