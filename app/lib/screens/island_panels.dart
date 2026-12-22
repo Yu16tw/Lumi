@@ -1,0 +1,418 @@
+import 'package:flutter/material.dart';
+
+import '../core/economy/live.dart';
+import '../core/economy/repo.dart';
+import '../core/economy/rules.dart';
+import '../core/island.dart';
+import '../data.dart';
+import '../widgets/notice_ui.dart';
+import '../widgets/res_ui.dart';
+
+/// Frame 0 of a building at thumbnail size; a soft silhouette if it is missing.
+class BuildingThumb extends StatelessWidget {
+  final BuildingDef def;
+  final double size;
+  const BuildingThumb(this.def, this.size, {super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: Image.asset(
+          def.framePath(0),
+          cacheWidth: (size * 2).round(),
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => Center(
+            child: Container(
+              width: size * 0.6,
+              height: size * 0.7,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Lumi.lavender]),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(size * 0.3), bottom: const Radius.circular(8)),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Second row of the island bar: the four resources, always visible.
+class ResourceBar extends StatelessWidget {
+  final Bundle stock;
+  const ResourceBar(this.stock, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (final r in Res.values)
+          Expanded(
+            child: Container(
+              key: Key(r == Res.starlight ? 'starlight' : 'res-${r.name}'),
+              margin: EdgeInsets.only(right: r == Res.shard ? 0 : 6),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.88),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Color.lerp(resColors[r], Colors.white, 0.45)!, width: 1.5),
+              ),
+              child: Tooltip(
+                message: resNames[r]!,
+                child: FittedBox(fit: BoxFit.scaleDown, child: ResAmount(r, stock[r])),
+              ),
+            ),
+          ),
+      ]);
+}
+
+/// Academy level with the way to the next one.
+class LevelCard extends StatelessWidget {
+  final IslandLife life;
+  final int zones;
+  final VoidCallback? onTap;
+  const LevelCard({super.key, required this.life, required this.zones, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        key: const Key('academy-level'),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 5, 12, 7),
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(18)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Text('學院 Lv.${life.level}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Lumi.ink)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('$zones/16 區',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontSize: 11, color: Lumi.inkSoft, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            SoftBar(life.levelProgress, height: 6),
+          ]),
+        ),
+      );
+}
+
+/// Round shortcut on the right edge of the island, with an optional counter.
+class IslandButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final int badge;
+  final bool locked;
+  final Color color;
+  final VoidCallback onTap;
+  const IslandButton(
+      {super.key, required this.icon, required this.label, required this.onTap, this.badge = 0, this.locked = false, this.color = Lumi.deepLavender});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: locked ? 0.66 : 0.92),
+                shape: BoxShape.circle,
+                border: Border.all(color: locked ? const Color(0xFFD8CFE4) : Color.lerp(color, Colors.white, 0.35)!, width: 2),
+                boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 10, offset: Offset(0, 4))],
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(locked ? Icons.lock_rounded : icon, size: 22, color: locked ? const Color(0xFFA79BB8) : color),
+                Text(label,
+                    maxLines: 1, style: const TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w800, color: Lumi.inkSoft)),
+              ]),
+            ),
+            if (badge > 0)
+              Positioned(
+                right: -2,
+                top: -2,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFF08DB0),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white, width: 1.5)),
+                  child: Text(badge > 99 ? '99+' : '$badge',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+/// Management drawer of one placed building: level and yield, upgrade, the
+/// landscape resonance around it, and the friend that looks after its kind.
+class BuildingDrawer extends StatelessWidget {
+  final IslandLife life;
+  final Placement placement;
+  final BuildingDef def;
+  final VoidCallback onClose, onMove, onStore, onHarvest, onUpgrade;
+  final Future<void> Function(String friend, bool working) onAssign;
+  const BuildingDrawer({
+    super.key,
+    required this.life,
+    required this.placement,
+    required this.def,
+    required this.onClose,
+    required this.onMove,
+    required this.onStore,
+    required this.onHarvest,
+    required this.onUpgrade,
+    required this.onAssign,
+  });
+
+  static String _num(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+  static const _head = TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Lumi.ink);
+  static const _soft = TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.35);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = life.building(placement.id) ??
+        Producer(placementId: placement.id, def: def, x: placement.x, y: placement.y, level: placement.level, since: life.now);
+    final post = postOfCategory[def.category];
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        BuildingThumb(def, 52),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(def.nameZh,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Lumi.ink)),
+            Row(children: [
+              Text('Lv.${p.level}',
+                  key: const Key('building-level'),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Lumi.deepLavender)),
+              const SizedBox(width: 6),
+              for (var i = 0; i < kMaxLevel; i++)
+                Icon(Icons.star_rounded, size: 15, color: i < p.level ? const Color(0xFFF2C14E) : const Color(0xFFE3DAEE)),
+              const SizedBox(width: 6),
+              Flexible(child: Text(def.categoryZh, maxLines: 1, overflow: TextOverflow.ellipsis, style: _soft)),
+            ]),
+          ]),
+        ),
+        IconButton(tooltip: '關閉', onPressed: onClose, icon: const Icon(Icons.close_rounded, color: Lumi.inkSoft)),
+      ]),
+      const SizedBox(height: 8),
+      Flexible(
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _yield(p),
+            const SizedBox(height: 8),
+            _upgrade(p),
+            const SizedBox(height: 8),
+            _aura(p),
+            if (post != null) ...[
+              const SizedBox(height: 8),
+              StationTile(life: life, post: post, onChanged: onAssign),
+            ],
+          ]),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: _flat('移動', Icons.open_with_rounded, onMove, const Key('move-placement'))),
+        const SizedBox(width: 8),
+        Expanded(child: _flat('收回收藏', Icons.inventory_2_rounded, onStore, const Key('store-placement'))),
+      ]),
+    ]);
+  }
+
+  Widget _box({required Widget child, Color color = Lumi.cream, Key? key}) => Container(
+        key: key,
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)),
+        child: child,
+      );
+
+  Widget _flat(String label, IconData icon, VoidCallback onTap, Key key) => OutlinedButton.icon(
+        key: key,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Lumi.ink,
+          side: const BorderSide(color: Lumi.lavender, width: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(0, 40),
+        ),
+        onPressed: onTap,
+        icon: Icon(icon, size: 18, color: Lumi.deepLavender),
+        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+      );
+
+  Widget _yield(Producer p) {
+    if (!p.produces) {
+      return _box(
+        child: Text(
+          p.role == Role.aura ? '造景不會自己產出，它讓附近的建築產得更多。' : '每一座都會讓驚喜小禮多一點點機會出現。',
+          style: _soft,
+        ),
+      );
+    }
+    final r = life.rateFor(p), h = life.harvestFor(p), t = life.progressOf(p);
+    final ready = !h.bundle.isEmpty;
+    return _box(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text('產量', style: _head),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('每 ${waitText(r.cycleMs)}', style: _soft),
+              _gain(r.res!, r.perCycle),
+              if (r.starlightPerCycle > 0) _gain(Res.starlight, r.starlightPerCycle),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: SoftBar(ready ? 1 : t, color: ready ? const Color(0xFF6CC3A0) : Lumi.deepLavender)),
+          const SizedBox(width: 10),
+          if (ready)
+            FilledButton(
+              key: const Key('harvest-one'),
+              style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF6CC3A0),
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              onPressed: onHarvest,
+              child: const Text('收成', style: TextStyle(fontWeight: FontWeight.w800)),
+            )
+          else
+            Text('再 ${waitText(((1 - t) * r.cycleMs).round())}', style: _soft),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _gain(Res r, double v) => Row(mainAxisSize: MainAxisSize.min, children: [
+        ResIcon(r, size: 16),
+        const SizedBox(width: 2),
+        Text(_num(v), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Lumi.ink)),
+      ]);
+
+  Widget _upgrade(Producer p) {
+    final cost = upgradeCost(def, p.level, crew: life.crew, hour: life.hour);
+    if (cost == null) {
+      return _box(
+        color: const Color(0xFFFFF3D6),
+        key: const Key('level-max'),
+        child: const Text('已經是最高等級 Lv.5，完整星芒與漂浮光環都亮起來了。', style: _soft),
+      );
+    }
+    final have = life.snap.stock[Res.shard];
+    final l = p.level;
+    String pct(double v) => '${(v * 100).round()}%';
+    final what = switch (p.role) {
+      Role.aura => '共鳴 +${pct(auraByLevel[l - 1])} → +${pct(auraByLevel[l])}',
+      Role.fun => '星芒：${levelSparkle[l]}',
+      _ => '產量 ${pct(levelYield[l - 1])} → ${pct(levelYield[l])}，時間 ${pct(levelTime[l - 1])} → ${pct(levelTime[l])}',
+    };
+    return _box(
+      color: const Color(0xFFF3ECFC),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('升到 Lv.${l + 1}', style: _head),
+            Text(what, style: _soft),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          key: const Key('upgrade'),
+          style: FilledButton.styleFrom(
+              backgroundColor: have >= cost ? Lumi.deepLavender : const Color(0xFFCFC3E0),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: const Size(0, 40)),
+          onPressed: onUpgrade,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Text('升級', style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(width: 6),
+            const ResIcon(Res.shard, size: 16),
+            const SizedBox(width: 2),
+            Text('$have/$cost', key: const Key('upgrade-cost'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _aura(Producer p) {
+    final range = kAuraRange + (life.crew.has('vera') ? 1 : 0);
+    final String big, text;
+    if (p.role == Role.aura) {
+      final n = life.served(p).length;
+      big = '+${(auraByLevel[p.level - 1] * 100).round()}%';
+      text = n == 0 ? '周圍 $range 格還沒有會產出的建築，搬近一點就能幫上忙。' : '正在讓周圍 $range 格的 $n 座建築產得更多。';
+    } else if (p.produces) {
+      final src = life.auraSources(p);
+      big = '+${(life.auraFor(p) * 100).round()}%';
+      text = src.isEmpty
+          ? '周圍 $range 格擺上步道、燈飾或水景，產量最多可以多 ${(kAuraCap * 100).round()}%。'
+          : '周圍 $range 格有 ${src.length} 座造景：${src.take(3).map((q) => q.def.nameZh).join('、')}${src.length > 3 ? '…' : ''}（上限 ${(kAuraCap * 100).round()}%）';
+    } else {
+      return const SizedBox.shrink();
+    }
+    return _box(
+      color: const Color(0xFFE9F5EE),
+      child: Row(children: [
+        const Icon(Icons.flare_rounded, size: 20, color: Color(0xFF6CB394)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('景觀共鳴光環', style: _head),
+            Text(text, style: _soft),
+          ]),
+        ),
+        const SizedBox(width: 6),
+        Text(big,
+            key: const Key('aura-percent'),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF3F9A78))),
+      ]),
+    );
+  }
+}
+
+/// One waiting present: which friend, what happened, what is inside.
+class GiftCard extends StatelessWidget {
+  final GiftItem gift;
+  final String text;
+  final VoidCallback onOpen;
+  const GiftCard({super.key, required this.gift, required this.text, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) => NoteCard(
+        tint: friendColors[gift.friend] ?? Lumi.lavender,
+        child: Row(children: [
+          FriendFace(gift.friend, size: 48),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(text, style: const TextStyle(fontSize: 13, height: 1.4, color: Lumi.ink, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 5),
+              BundleRow(gift.bundle),
+            ]),
+          ),
+          const SizedBox(width: 6),
+          FilledButton(
+            key: Key('gift-${gift.id}'),
+            style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE59BBE),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                minimumSize: const Size(0, 38)),
+            onPressed: onOpen,
+            child: const Text('收下', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ]),
+      );
+}
