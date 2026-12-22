@@ -15,6 +15,7 @@ import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
 import '../core/island.dart';
 import '../core/lore.dart';
+import '../core/models.dart' show OccStatus;
 import '../core/prefs.dart';
 import '../core/services.dart';
 import '../core/starter.dart';
@@ -217,6 +218,18 @@ class _IslandScreenState extends State<IslandScreen> {
       ..auraRange = kAuraRange + (l.crew.has('vera') ? 1 : 0);
   }
 
+  /// Reminder times of today that are still open: around them the friends hold
+  /// their little scenes.
+  List<DateTime> _due = const [];
+  Future<void> _lookAhead() async {
+    final now = store.clock();
+    _due = [for (final o in await store.today()) if (o.status(now) == OccStatus.pending) o.at];
+    _game?.holdTheatre = () {
+      final t = store.clock();
+      return _due.any((at) => at.difference(t).abs() < const Duration(minutes: 2));
+    };
+  }
+
   Future<void> _arrive({bool greet = false}) async {
     final l = _life;
     if (l == null || !mounted) return;
@@ -224,6 +237,7 @@ class _IslandScreenState extends State<IslandScreen> {
     final game = _game;
     if (game != null && (ModalRoute.of(context)?.isCurrent ?? true)) unawaited(Services.audio?.scene(game.phase.name));
     try {
+      await _lookAhead();
       final r = await l.arrive();
       if (!mounted) return;
       final news = [
@@ -785,7 +799,7 @@ class _IslandScreenState extends State<IslandScreen> {
   // ------------------------------------------------------------ gestures
 
   void _onScaleStart(ScaleStartDetails d) {
-    final g = _game!;
+    final g = _game!..stopSkit();
     _zoomAtStart = g.zoom;
     _lastFocal = d.localFocalPoint;
     _draggingGhost = false;
@@ -840,7 +854,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   void _onTap(TapUpDetails d) {
     if (_photo) return;
-    final g = _game!;
+    final g = _game!..stopSkit();
     final p = d.localPosition;
     if (_build) {
       if (g.brush != null) {

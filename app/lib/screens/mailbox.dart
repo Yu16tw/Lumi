@@ -8,6 +8,7 @@ import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
 import '../core/economy/surprises.dart';
 import '../core/lore.dart';
+import '../core/theatre.dart';
 import '../data.dart';
 import '../widgets/fx.dart';
 import '../widgets/notice_ui.dart';
@@ -76,7 +77,13 @@ class _MailboxScreenState extends State<MailboxScreen> {
     final got = l.isNew ? await life.act((r) => r.openLetter(l.id)) : Bundle.empty;
     if (!got.isEmpty) cue(Cue.gift);
     if (!mounted) return;
-    await showDialog<void>(context: context, builder: (_) => _LetterDialog(item: l, text: _text(l), got: got, onOpenOrders: widget.onOpenOrders));
+    final drop = await showDialog<bool>(context: context, builder: (_) => _LetterDialog(item: l, text: _text(l), got: got, onOpenOrders: widget.onOpenOrders));
+    if (drop == true) {
+      await life.act((r) async {
+        await r.deleteNote(l.id);
+        return Bundle.empty;
+      });
+    }
     if (mounted) await showLevelUp(context, life);
   }
 
@@ -174,6 +181,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
           MailKind.story => (t?.title ?? '一封信', '${_lore?.nameOf(t?.from ?? 'lumia') ?? '朋友'}寄來的信', friendColors[t?.from] ?? Lumi.pink),
           MailKind.parcel => ('驚喜包裹', '綁著緞帶，搖起來沙沙響', Lumi.vanilla),
           MailKind.urgent => ('特別急件訂單', '蓋著亮晶晶的星星郵戳', const Color(0xFFF2B27C)),
+          MailKind.note => ('${_noteName(l)}的小紙條', '摺得小小的一張', friendColors[noteOf(l.letter ?? 0).friend] ?? Lumi.pink),
         };
         return NoteCard(
           key: Key('letter-${l.id}'),
@@ -182,6 +190,8 @@ class _MailboxScreenState extends State<MailboxScreen> {
           child: Row(children: [
             if (l.kind == MailKind.story && t != null)
               FriendFace(t.from, size: 46)
+            else if (l.kind == MailKind.note)
+              FriendFace(noteOf(l.letter ?? 0).friend, size: 46)
             else
               Container(
                 width: 46,
@@ -218,12 +228,35 @@ class _MailboxScreenState extends State<MailboxScreen> {
     );
   }
 
+  String _noteName(LetterItem l) => friendSpecs[noteOf(l.letter ?? 0).friend]?.nameZh ?? '朋友';
+
   Widget _collection(Map<int, LetterItem> kept) {
     final all = _lore?.letters ?? const <LetterText>[];
     if (all.isEmpty) return _empty('信件收藏暫時打不開，信都還在喔。');
-    return GridView.builder(
-      key: const Key('letter-collection'),
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 28),
+    final notes = [for (final l in life.snap.letters) if (l.kind == MailKind.note && !l.isNew) l];
+    return CustomScrollView(key: const Key('letter-collection'), slivers: [
+      if (notes.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+          sliver: SliverList.list(children: [
+            Text('收著的小紙條 ${notes.length}', style: const TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
+            const SizedBox(height: 6),
+            for (final n in notes)
+              NoteCard(
+                key: Key('note-${n.id}'),
+                tint: friendColors[noteOf(n.letter ?? 0).friend] ?? Lumi.pink,
+                onTap: () => _open(n),
+                child: Row(children: [
+                  FriendFace(noteOf(n.letter ?? 0).friend, size: 36),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(noteOf(n.letter ?? 0).text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Lumi.ink))),
+                ]),
+              ),
+          ]),
+        ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 28),
+        sliver: SliverGrid.builder(
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 120, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.92),
       itemCount: all.length,
       itemBuilder: (_, i) {
@@ -254,7 +287,9 @@ class _MailboxScreenState extends State<MailboxScreen> {
           ),
         );
       },
-    );
+        ),
+      ),
+    ]);
   }
 }
 
@@ -272,16 +307,18 @@ class _LetterDialog extends StatelessWidget {
       MailKind.story => t?.text ?? '信紙上印著一朵小小的雲。',
       MailKind.parcel => '拆開緞帶，裡面塞得滿滿的，還有一張紙條：「剛好想到你。」',
       MailKind.urgent => '有人很想要你做的小禮物，報酬比平常更高。訂單已經貼到訂單板上了，想做再做就好。',
+      MailKind.note => noteOf(item.letter ?? 0).text,
     };
+    final noteFrom = item.kind == MailKind.note ? noteOf(item.letter ?? 0).friend : null;
     return AlertDialog(
       key: const Key('letter-dialog'),
       backgroundColor: Lumi.cream,
       shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
       scrollable: true,
       title: Column(children: [
-        if (t != null) FriendFace(t.from, size: 64) else Icon(item.kind == MailKind.parcel ? Icons.card_giftcard_rounded : Icons.local_shipping_rounded, size: 48, color: const Color(0xFFB0705F)),
+        if (t != null || noteFrom != null) FriendFace(t?.from ?? noteFrom!, size: 64) else Icon(item.kind == MailKind.parcel ? Icons.card_giftcard_rounded : Icons.local_shipping_rounded, size: 48, color: const Color(0xFFB0705F)),
         const SizedBox(height: 8),
-        Text(t?.title ?? (item.kind == MailKind.parcel ? '驚喜包裹' : '特別急件訂單'),
+        Text(t?.title ?? (noteFrom != null ? '${friendSpecs[noteFrom]?.nameZh ?? '朋友'}的小紙條' : item.kind == MailKind.parcel ? '驚喜包裹' : '特別急件訂單'),
             textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19, color: Lumi.ink)),
       ]),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -297,6 +334,8 @@ class _LetterDialog extends StatelessWidget {
       ]),
       actionsAlignment: MainAxisAlignment.center,
       actions: [
+        if (item.kind == MailKind.note)
+          TextButton(key: const Key('note-delete'), onPressed: () => Navigator.pop(context, true), child: const Text('丟掉這張')),
         if (item.kind == MailKind.urgent && onOpenOrders != null)
           TextButton(
             onPressed: () {

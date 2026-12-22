@@ -15,6 +15,7 @@ import '../core/island.dart';
 import '../core/texture_cache.dart';
 import '../data.dart';
 import '../core/themes.dart';
+import '../core/theatre.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
 import 'day_phase.dart';
 import 'ground_paint.dart';
@@ -753,7 +754,100 @@ class IslandGame extends FlameGame {
 
   /// Two creatures standing next to each other turn to each other and share
   /// a little moment (雙寵互動).
+  // ------------------------------------------------------------ little scenes
+
+  static const kSkitBeat = 2.4, kSkitPause = 45.0, kPairPause = 180.0, kSkitReach = 1.6;
+  ({CreatureActor a, CreatureActor b, List<SkitLine> beats})? _skit;
+  double _skitClock = 0;
+  int _skitStep = 0;
+  final Map<String, double> _pairAfter = {};
+
+  /// Set by the screen: true while something more important is going on, such
+  /// as a reminder that is about to ring.
+  bool Function()? holdTheatre;
+
+  bool get inSkit => _skit != null;
+
+  bool _free(CreatureActor a) => a.mode == CreatureMode.idle && a.stop != Stop.nap && !(following && a.id == companionId);
+
+  bool get _stageClosed => buildMode || photoMode || (holdTheatre?.call() ?? false);
+
+  /// Starts a scene between two friends who are standing close. One at a time.
+  bool startSkit(CreatureActor a, CreatureActor b) {
+    final pair = ([a.id, b.id]..sort()).join('+');
+    if (_skit != null || _stageClosed || !_free(a) || !_free(b)) return false;
+    if ((a.x - b.x).abs() + (a.y - b.y).abs() > kSkitReach || (_pairAfter[pair] ?? 0) > time) return false;
+    final beats = skitFor(a.id, b.id, _rng);
+    if (beats.isEmpty) return false;
+    _pairAfter[pair] = time + kPairPause;
+    _skit = (a: a, b: b, beats: beats);
+    _skitStep = 0;
+    _skitClock = 0;
+    for (final (x, y) in [(a, b), (b, a)]) {
+      _face(x, y.x - x.x, y.y - x.y);
+      x
+        ..stop = null
+        ..mode = CreatureMode.interact
+        ..interactT = kSkitBeat * beats.length;
+    }
+    _beat();
+    return true;
+  }
+
+  void _beat() {
+    final s = _skit!, beat = s.beats[_skitStep], who = beat.who == 0 ? s.a : s.b;
+    _reply(who, [beat.line], kSkitBeat + 0.1); // a talk, without gaps between the turns
+    who
+      ..hop = 1
+      ..show(const [Sign.note, Sign.spark, Sign.heart][_skitStep % 3], 1.6);
+  }
+
+  /// Ends a running scene at once; both go back to what they were doing. Called
+  /// whenever the player touches the island.
+  void stopSkit() {
+    final s = _skit;
+    if (s == null) return;
+    _skit = null;
+    for (final a in [s.a, s.b]) {
+      if (a.mode == CreatureMode.interact) {
+        a
+          ..mode = CreatureMode.idle
+          ..interactT = 0;
+      }
+      a
+        ..bubble = null
+        ..bubbleT = 0
+        ..signT = 0
+        ..nextWander = math.max(a.nextWander, 1.5);
+    }
+    bubbles.hush();
+    _groupCooldown = math.max(_groupCooldown, 8);
+  }
+
+  void _playSkit(double dt) {
+    final s = _skit;
+    if (s == null) return;
+    // somebody was picked up, petted or sent away: the scene is over for both
+    if (_stageClosed || s.a.mode == CreatureMode.held || s.b.mode == CreatureMode.held || s.a.path.isNotEmpty || s.b.path.isNotEmpty) {
+      stopSkit();
+      return;
+    }
+    _skitClock += dt;
+    if (_skitClock < kSkitBeat) return;
+    _skitClock = 0;
+    if (++_skitStep < s.beats.length) {
+      _beat();
+      return;
+    }
+    _skit = null;
+    _groupCooldown = kSkitPause;
+    unawaited(onInteract(s.a.id, 'group'));
+    unawaited(onInteract(s.b.id, 'group'));
+  }
+
   void _groupCheck(double dt) {
+    _playSkit(dt);
+    if (_skit != null) return;
     _groupCooldown -= dt;
     if (_groupCooldown > 0) return;
     _groupCooldown = 3;
@@ -764,9 +858,7 @@ class IslandGame extends FlameGame {
         if (bubbles.speaker != null || bubbles.quiet > 0) return; // they wait until it is quiet
         if ((a.x - b.x).abs() + (a.y - b.y).abs() > 1.6) continue;
         if (_rng.nextDouble() > 0.5) continue;
-        groupMoment(a, b);
-        _groupCooldown = 14;
-        return;
+        if (startSkit(a, b)) return;
       }
     }
   }
@@ -823,6 +915,7 @@ class IslandGame extends FlameGame {
 
   /// 撫摸: tap a creature.
   Future<void> pet(CreatureActor a) async {
+    stopSkit();
     a
       ..hop = 1
       ..path = []
@@ -843,6 +936,7 @@ class IslandGame extends FlameGame {
 
   /// 餵點心: a strawberry-cloud snack.
   Future<void> feed(CreatureActor a) async {
+    stopSkit();
     a.hop = 1;
     a.mode = CreatureMode.interact;
     a.interactT = 1.8;
@@ -857,6 +951,7 @@ class IslandGame extends FlameGame {
   /// 拿起: long-press picks a creature up; [drop] puts it on a cell or a
   /// building (it then plays the building's interaction pose).
   void pickUp(CreatureActor a, Offset screen) {
+    stopSkit();
     a.mode = CreatureMode.held;
     a.heldAt = screen;
     a.path = [];

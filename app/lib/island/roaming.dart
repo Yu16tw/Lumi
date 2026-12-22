@@ -180,6 +180,14 @@ class BubbleDirector {
     return line;
   }
 
+  /// Takes away what is being said, without an answer.
+  void hush() {
+    speaker = null;
+    _answer = null;
+    left = 0;
+    quiet = 2;
+  }
+
   /// [id] answers as soon as the present bubble is gone.
   void answer(String id, String line, {double seconds = 2.6}) => _answer = (id, line, seconds);
 
