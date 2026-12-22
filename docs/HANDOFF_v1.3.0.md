@@ -1,3 +1,16 @@
+# 目前接續點（2026-12-22 12:47 UTC）
+
+- 程式功能都在 `feat/v1.4-management`（1.4.0+5，資料庫 v7）。換成十位新朋友的程式已在本機副本接好（`wtt`，提交 `trial: ten friends on v1.4`），等圖片到齊就合併。
+- 算圖（都在背景，可續跑）：
+  1. `/home/user/lumi_raw/redo_two.sh`：旋轉木馬重算，完成後自動更新總覽圖、`summary.json`、`pubspec.yaml`。紀錄 `redo.log`。
+  2. 預覽佇列 `scratchpad/queue.txt`：桃莉絲、妮夢、菲歐娜（加提燈）、帕菲的對照圖。跑完執行 `art/pipeline/fit_table.py` 更新 QC 表。
+  3. `/home/user/lumi_raw/friends_run.sh pass1 <id…>`：可玩版整套圖（空島 384 px／32 取樣，其餘 512 px／48 取樣），輸出到 `lumi_raw/pass1/`，逐隻匯出並提交。
+  4. 全部 pass1 完成、十張對照圖確認後：建立 `/home/user/lumi_raw/friends.go`，執行 `friends_run.sh formal <id…>`（256 取樣，約 37 小時），逐隻替換。
+- pass1 十隻都完成後：合併 → `export_ultra.py --data` → 移除舊六隻素材 → 放入音檔（`dist/audio`、`lumi_raw/voices`）→ `sync_assets.py` → 全部測試 → 簽章 APK `dist/LUMI-v1.4.0-release.apk` → 重建網頁版。
+- 每張角色圖的 CPU 成本：約 35 秒固定（建毛髮）＋每取樣 1.3 秒。每個程序吃 4.8 GB 記憶體，最多同時兩個。
+
+---
+
 # v1.3.0 交接狀態（額度暫停點）
 
 最後更新：2026-12-22 00:45（台北時間）
