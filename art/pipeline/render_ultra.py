@@ -106,7 +106,7 @@ class Actor:
         self.sway = U.Sway(bd.hair)
         self.fn = lagged(clip, mode)
         self.soft = [(p, ax, amp, p.rotation_euler.copy()) for p, ax, amp in getattr(bd, "soft", [])]
-        self.paws = RM.paws_of(bd) if clip in ("move", "interact") else []
+        self.paws = getattr(bd, "feet", []) if clip in ("move", "interact") else []
         self.paw0 = [(p.location.copy(), p.rotation_euler.copy()) for p in self.paws]
         self.floaters = [(o, o.location.copy()) for o in getattr(bd, "floaters", [])]
 
@@ -265,7 +265,7 @@ def main():
             meta["clips"][stem] = dict(frames=N, fps=FPS[clip], loop=True)
 
             def bld(c=clip, d=d):
-                bd = builder("interact" if c == "interact" else "idle")()
+                bd = builder("interact" if c == "interact" else "walk" if "walk" in mod.POSES else "idle")()
                 act = Actor(bd, name, c, mode)
                 bd.root.rotation_euler = (0, 0, math.radians(RM.DIRS[d]))
                 return act

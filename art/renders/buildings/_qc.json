@@ -1462,5 +1462,20 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "rain_cloud_planter": {
+  "id": "rain_cloud_planter",
+  "frames": 12,
+  "res": 512,
+  "step_median": 0.006540701258927584,
+  "step_max": 0.008372797630727291,
+  "wrap": 0.006339024752378464,
+  "loop_seamless": true,
+  "transparent_frac": 0.7916107177734375,
+  "corners_clear": true,
+  "edge_pixels": 8865,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }
