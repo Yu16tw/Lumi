@@ -25,7 +25,7 @@ SHEETS = os.path.join(ROOT, "art", "sheets", "friends10")
 FONT = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
 CAST = {  # zh, latin, title, card colours (light, main)
     "lumia": ("露米婭", "Lumia", "抱光球的貓頭鷹", "#F6E3CE", "#D9A878"), "puffy": ("帕菲", "Puffy", "戴花環的熊貓", "#E3EEF6", "#9DBDE0"),
-    "fiona": ("菲歐娜", "Fiona", "藍花橘狐", "#FBE3CC", "#F2B27C"), "noah": ("諾亞星", "Noah", "藍貓魔法師", "#DCE6F6", "#8FA9D8"),
+    "fiona": ("菲歐娜", "Fiona", "藍花橘狐", "#FBE3CC", "#F2B27C"), "noah": ("諾亞", "Noah", "藍貓魔法師", "#DCE6F6", "#8FA9D8"),
     "milulu": ("米露露", "Milulu", "紫白小羊角", "#EDE3FA", "#BDA4E8"), "yulian": ("尤莉安", "Yulian", "拿星星棒的紫貓", "#EFE4F8", "#C3A6E6"),
     "nimo": ("妮夢", "Nimo", "薄荷睡覺貓", "#DFF2EC", "#9CD3C5"), "vera": ("薇拉", "Vera", "抱燈瓶的灰貓頭鷹", "#ECE8F2", "#B4ACD0"),
     "doris": ("桃莉絲", "Doris", "粉斗篷提燈鼠", "#F8E0EA", "#DE9CBC"), "chichiro": ("奇奇洛", "Chichiro", "背包抱蝴蝶鼠", "#E2EEE4", "#9CC0AC")}
