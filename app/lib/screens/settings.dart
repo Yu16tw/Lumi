@@ -377,7 +377,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('匯入這份備份？'),
-        content: const Text('目前的資料會先自動另存一份，接著換成備份檔裡的提醒、紀錄與收藏。'),
+        content: Text(snapshotsPossible
+            ? '目前的資料會先自動另存一份，接著換成備份檔裡的提醒、紀錄與收藏。'
+            : '現在的提醒、紀錄與收藏會換成備份檔裡的。如果還想保留現在的，請先按「取消」，匯出一份再回來。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('匯入')),
