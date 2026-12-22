@@ -334,11 +334,11 @@ class Fitted:
                     bd.extra.append(o)
                     if key in ("eye-1", "eye1"):
                         bd.eyes.setdefault(int(key[3:]), ([], []))[0].append(o)
-                for g in gone:
-                    for l in (bd.meshes, bd.extra, bd.hair):
-                        if g in l:
-                            l.remove(g)
-                    bpy.data.objects.remove(g)
+            for g in {g.name: g for _, _, gone, _ in self.fit.reliefs for g in gone}.values():     # last: one ornament may rest on another
+                for l in (bd.meshes, bd.extra, bd.hair):
+                    if g in l:
+                        l.remove(g)
+                bpy.data.objects.remove(g)
             B.update()
 
     def tuck_feet(self, bd, feet):
