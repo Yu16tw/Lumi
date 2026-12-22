@@ -308,6 +308,12 @@ class Face2(F.Face):
             self.stroke("Mouth", pts, s.line_w, self.mat_ink, radii=[0.6 + 0.4 * (1 - abs(x) ** 4) for x in xs])
             self.features.append((self.on_face(0, y0)[0], w * 1.05, w * 2.0))
             return
+        if kind in ("o", "small_o") and getattr(self.s, "o_scale", None):      # round mouth sized for a muzzle
+            k, y = self.s.mouth_scale, self.s.mouth_y
+            self.s.mouth_scale, self.s.mouth_y = k * self.s.o_scale, y - 0.045
+            super().mouth(kind)
+            self.s.mouth_scale, self.s.mouth_y = k, y
+            return
         if kind != "wflat":
             return super().mouth(kind)
         s = self.s                                   # wide, shallow "w"
