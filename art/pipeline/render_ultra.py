@@ -324,7 +324,9 @@ def main():
 
     def builder(pose, expr=None, r=res, **kw):
         def b():
-            configure(r, spp, emit)
+            configure(r, spp, emit).render.use_persistent_data = not kw.pop("anim", False)      # moving hair: keep only one copy in memory
+            if a.quick:
+                kw["hair_scale"] = 0.15
             return mod.build(pose=pose, expr=expr, **kw)
         return b
 
@@ -358,7 +360,7 @@ def main():
             def mk(i):
                 return lambda act, cam: act.pose(i)
             go([(f"anim_{clip}_{i:02d}.png", mk(i)) for i in range(N)],
-               lambda c=clip: Actor(builder(c)(), name, c), lambda: stage(yaw0, SHOT_PITCH))
+               lambda c=clip: Actor(builder(c, anim=True)(), name, c), lambda: stage(yaw0, SHOT_PITCH))
     if "move" in jobs:
         mode = RM.MODE[name]
         meta = dict(creature=name, mode=mode, frames=N, fps=FPS["move"], res=res, directions=list(RM.DIRS), clips={})
@@ -367,7 +369,7 @@ def main():
             meta["clips"][stem] = dict(frames=N, fps=FPS[clip], loop=True)
 
             def bld(c=clip, d=d):
-                bd = builder("interact" if c == "interact" else "walk" if "walk" in mod.POSES else "idle")()
+                bd = builder("interact" if c == "interact" else "walk" if "walk" in mod.POSES else "idle", anim=True)()
                 act = Actor(bd, name, c, mode)
                 bd.root.rotation_euler = (0, 0, math.radians(RM.DIRS[d]))
                 return act

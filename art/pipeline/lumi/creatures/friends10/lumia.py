@@ -224,7 +224,7 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
     rg.add("head", down_tufts(head, "Cap", lambda p, n: np.c_[p[:, 0] * 0.6, np.full(len(p), 0.55), -0.6 * np.ones(len(p)) + 0.9 * (p[:, 2] > 1.55)], 620, capd))
 
     # tousled crest between the ears
-    top = rg.coat(head, "Crest", lambda p, n, r_: K.vary(*plumage(p, r_), r_), lambda p, n: np.c_[p[:, 0] * 2, p[:, 1] * 0 + 0.6, np.ones(len(p))], 0.17, under=2500, locks=34, strands=50, spread=0.020, lift=0.70,
+    top = [] if rg.hs < 0.3 else rg.coat(head, "Crest", lambda p, n, r_: K.vary(*plumage(p, r_), r_), lambda p, n: np.c_[p[:, 0] * 2, p[:, 1] * 0 + 0.6, np.ones(len(p))], 0.17, under=2500, locks=34, strands=50, spread=0.020, lift=0.70,
                   density=lambda p, n: np.exp(-((p[:, 0] / 0.16) ** 2 + ((p[:, 1] + 0.10) / 0.16) ** 2)) * (p[:, 2] > 1.5))
     rg.add("head", top)
 

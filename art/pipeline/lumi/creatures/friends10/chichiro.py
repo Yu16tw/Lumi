@@ -136,7 +136,7 @@ def _pack(rg):
         o = U.ellipsoid(n, c, r, sh, seg=seg, rings=ring)
         co, _, _ = geo.mesh_arrays(o)
         w = (0.5 + 0.5 * np.sin(co[:, 2] * 9 + 2 * np.sin(co[:, 0] * 8)))[:, None] * 0.35 + 0.3 * fur.smoothstep(c[2] - r[2], c[2] + r[2], co[:, 2])[:, None]
-        U.paint(o, lin("#3A6060") * (1 - w) + lin("#7C9F9C") * w)
+        U.paint(o, lin("#3F5B56") * (1 - w) + lin("#7F9890") * w)
         o.data.materials.append(can)
         obs.append(o)
         return o
@@ -180,7 +180,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         low = np.maximum(fur.smoothstep(0.0, -0.16, y + w), np.exp(-(((ax - 0.13) / 0.16) ** 2 + ((y + 0.18) / 0.13) ** 2)))
         r, t = K.tint(r, t, low, CR, CRT)
         st = fur.smoothstep(0.155, 0.075, ax + 0.6 * w - 0.10 * np.clip(y - 0.15, 0, 0.3)) * fur.smoothstep(-0.09, 0.05, y)
-        st = st * (0.72 + 0.28 * np.sin(p[:, 0] * 60 + 4 * np.sin(p[:, 2] * 14)))                      # streaky slate blaze
+        st = st * (z > -0.5) * (0.90 + 0.10 * np.sin(p[:, 0] * 90 + 3 * np.sin(p[:, 2] * 9)))                      # streaky slate blaze
         r, t = K.tint(r, t, np.clip(st, 0, 1), GR, GRT)
         for s in (-1, 1):                                                                             # brow marks
             bx, by = x - s * 0.185, y - 0.225
@@ -235,7 +235,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         af = rg.coat(arm, f"ArmFur{s}", acol, lambda p, n, a=Vector((-s * 0.5, -0.6, -0.25)): np.tile(np.array(a), (len(p), 1)), 0.090, under=70000, locks=560, strands=46, spread=0.018, lift=0.28)
         hd = K.paw(f"ChiHand{s}", at, aim, back, 0.078, 4, handm, long=0.60, fan=0.34, curl=0.45)
         rg.joint(f"Arm{s}", (s * 0.44, -0.05, 0.80), [arm] + af + hd + K.fuzz(rg, hd, U.cols("#A87058", "#E0B49A"), length=0.010), "body", "x", 6.0)
-        ft = K.paw(f"ChiFoot{s}", (s * 0.265, -0.400, 0.066), (s * 0.22, -1, -0.08), (0, 0, 1), 0.108, 5, handm, long=0.46, fan=0.40, curl=0.16, thick=0.72)
+        ft = K.paw(f"ChiFoot{s}", (s * 0.265, -0.400, 0.066), (s * 0.22, -1, -0.08), (0, 0, 1), 0.112, 5, handm, long=0.36, fan=0.40, curl=0.16, thick=0.72)
         rg.joint(f"Foot{s}", (s * 0.265, -0.24, 0.10), ft + K.fuzz(rg, ft, U.cols("#A87058", "#E0B49A"), length=0.010), "feet")
 
     sp = [(0.02, 0.44, 0.24), (0.08, 0.72, 0.17), (0.15, 0.98, 0.20), (0.22, 1.20, 0.30), (0.26, 1.34, 0.42)]

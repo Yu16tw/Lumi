@@ -340,7 +340,11 @@ class Face2(F.Face):
 
     def _closed_eye(self, side, state):
         lw, self.s.line_w = self.s.line_w, self.s.line_w * 1.55      # readable at 48 px
+        ink = self.mat_ink
+        if getattr(self.s, "closed_ink", None):                      # light line on a dark eye patch
+            self.mat_ink = M.principled(f"ClosedInk_{self.s.name}", self.s.closed_ink, rough=0.5)
         super()._closed_eye(side, state)
+        self.mat_ink = ink
         self.s.line_w = lw
 
     def mouth(self, kind="smile"):

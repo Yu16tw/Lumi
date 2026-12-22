@@ -148,8 +148,8 @@ def _lantern():
     the origin (its ring)."""
     br = K.mat("DorBrass", "#6B4420", metal=1.0, rough=0.36)
     dk = K.mat("DorBrassDark", "#432812", metal=1.0, rough=0.45)
-    pane = K.mat("DorPane", "#FFC25A", rough=0.25, emit=0.75, ecol="#FF9F2E", alpha=0.52)
-    flame = K.mat("DorFlame", "#FFF0B8", emit=7.0, ecol="#FFD070")
+    pane = K.mat("DorPane", "#FFB02A", rough=0.4, emit=1.0, ecol="#FFA41C", alpha=0.62, spec=0.0)
+    flame = K.mat("DorFlame", "#FFF0B8", emit=5.0, ecol="#FFE07A")
     obs = []
 
     def lathe(n, prof, mt, seg=48, bumps=0, amp=0.0):

@@ -127,7 +127,7 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
         mz = math.exp(-((c.x / 0.30) ** 2 + ((c.z + 0.44) / 0.22) ** 2)) if f else 0
         ck = math.exp(-((c.z + 0.36) / 0.40) ** 2)
         return (1 + 0.10 * ck, 1 + 0.17 * mz + 0.05 * ck, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.90, iris_off=(0.02, 0.02), sclera="#E9DDD2", rim=("#1E1412", 0.0040, 0, 360), ink="#4A2E28",
+    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.90, iris_off=(0.02, 0.02), sclera="#E9DDD2", rim=("#1E1412", 0.0040, 0, 360), ink="#4A2E28", closed_ink="#B89684",
                          lash=1, lash_w=0.0055, lash_len=0.0, mouth_map={"smile": "wcat", "cat": "wcat", "open": "cub", "grin": "cub"}, cub_w=0.52, o_scale=0.45,
                          mouth_in="#7A2420", tongue="#EE746C", lip="#4A2E28")
 
