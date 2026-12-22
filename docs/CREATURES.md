@@ -1,6 +1,6 @@
 # LUMI 角色設定
 
-每隻角色都以使用者提供的參考圖為設計依據建模，程式碼在 `art/pipeline/lumi/creatures/legacy6/<id>.py`。角色設定表在 `art/sheets/legacy6/<id>_sheet.png`。
+每隻角色都以使用者提供的參考圖為設計依據建模，程式碼在 `art/pipeline/lumi/creatures/legacy6/<id>.py`。角色設定表在 `art/archive/creatures_v1/sheets/<id>_sheet.png`。
 
 所有角色共用：
 - **8 種表情**：招牌、開心、驚訝、害羞、難過、想睡、喜歡、好奇

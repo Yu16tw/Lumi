@@ -2,9 +2,9 @@
 
     python export_assets.py [creature ...]
 
-art/renders/legacy6/<c>/            raw renders (render_sets.py)
-  -> art/renders/legacy6/<c>/avatar.png, codex_card.png, anim/sheet_<clip>.png, anim/<clip>.gif
-  -> art/sheets/legacy6/<c>_sheet.png, art/sheets/legacy6/lineup.png
+art/archive/creatures_v1/renders/<c>/            raw renders (render_sets.py)
+  -> art/archive/creatures_v1/renders/<c>/avatar.png, codex_card.png, anim/sheet_<clip>.png, anim/<clip>.gif
+  -> art/archive/creatures_v1/sheets/<c>_sheet.png, art/archive/creatures_v1/sheets/lineup.png
   -> app/assets/creatures/<c>/*.webp, app/assets/world, app/assets/fx
   -> keeps app/lib/data.dart frame sizes in sync with frame.json
 """
@@ -17,8 +17,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-REN = os.path.join(ROOT, "art", "renders", "legacy6")
-SHEETS = os.path.join(ROOT, "art", "sheets", "legacy6")
+REN = os.path.join(ROOT, "art", "archive", "creatures_v1", "renders")
+SHEETS = os.path.join(ROOT, "art", "archive", "creatures_v1", "sheets")
 APP = os.path.join(ROOT, "app", "assets")
 FONT = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
 

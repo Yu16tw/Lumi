@@ -5,7 +5,7 @@
 Checks per clip: frame count 8-12, loop seam (last->first diff is no larger
 than the typical step), alpha present, no dark/white fringe on the matte edge,
 and that the four directions really differ (not one clip copied four times).
-Writes art/renders/legacy6/<id>/moves/{sheet.png, preview.gif, preview.webp, qc.json}.
+Writes art/archive/creatures_v1/renders/<id>/moves/{sheet.png, preview.gif, preview.webp, qc.json}.
 """
 import json, os, sys
 import numpy as np
@@ -37,7 +37,7 @@ def fringe(f):
 def qc(cid):
     d = f"{ROOT}/app/assets/creatures/{cid}/island"
     meta = json.load(open(f"{d}/island.json"))
-    out = f"{ROOT}/art/renders/legacy6/{cid}/moves"
+    out = f"{ROOT}/art/archive/creatures_v1/renders/{cid}/moves"
     os.makedirs(out, exist_ok=True)
     rep = {"creature": cid, "mode": meta["mode"], "clips": {}, "pass": True}
     clips = {}
