@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumi/core/island.dart';
 import 'package:lumi/data.dart';
-import 'package:lumi/island/island_game.dart' show portraitStep;
+import 'package:lumi/island/island_game.dart' show Lighting, portraitStep;
 import 'package:lumi/widgets/sprite.dart' show portraitMotion;
 
 void main() {
@@ -83,5 +83,16 @@ void main() {
     }
     expect(top, greaterThan(6));
     expect(low, lessThan(0.5));
+  });
+
+  test('friends are easier to see at night than the scenery, and look the same by day', () {
+    for (final l in Lighting.table.values) {
+      final f = l.forFriends;
+      expect(f.r, greaterThanOrEqualTo(l.r));
+      expect(f.g, greaterThanOrEqualTo(l.g));
+      expect(f.b, greaterThanOrEqualTo(l.b));
+      if (l.night == 0) expect((f.r, f.g, f.b, f.sat), (l.r, l.g, l.b, l.sat));
+      if (l.night == 1) expect(f.r, inInclusiveRange(0.6, 0.8), reason: 'visible, still clearly night');
+    }
   });
 }

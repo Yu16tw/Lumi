@@ -71,6 +71,13 @@ class Lighting {
     DayPhase.dusk: Lighting(Color(0xFFF3BFA8), Color(0xFFD9C9F2), 1.04, 0.86, 0.82, 0.92, 0.85, 0.35),
     DayPhase.night: Lighting(Color(0xFF1E1D3D), Color(0xFF4A3F78), 0.44, 0.47, 0.72, 0.78, 1.6, 1.0),
   };
+  /// Friends stay easier to see in the dark than the scenery: brown and navy fur
+  /// would turn into a muddy grey under the full night tint.
+  Lighting get forFriends {
+    double up(double v) => v < 1 ? v + (1 - v) * 0.42 : v;
+    return Lighting(sky1, sky2, up(r), up(g), up(b), up(sat), glow, night);
+  }
+
   ColorFilter get filter => ColorFilter.matrix(<double>[
         r * (0.2126 + 0.7874 * sat), r * 0.7152 * (1 - sat), r * 0.0722 * (1 - sat), 0, 0,
         g * 0.2126 * (1 - sat), g * (0.7152 + 0.2848 * sat), g * 0.0722 * (1 - sat), 0, 0,
@@ -1448,6 +1455,7 @@ class IslandGame extends FlameGame {
 
   void _drawCreature(Canvas canvas, CreatureActor a, Lighting l) {
     final c = a.creature;
+    final light = l.forFriends.filter;
     final feet = gridToWorld(a.x, a.y);
     // a friend with one picture walks in little hops, never gliding, and breathes when calm
     final step = c.moving ? null : portraitStep(a.animT, walking: a.mode == CreatureMode.walk, still: c.stillAsleep);
@@ -1458,7 +1466,7 @@ class IslandGame extends FlameGame {
     if (shown == null) {
       // silhouette: a soft puff in the creature's colour
       final p = Paint()
-        ..colorFilter = l.filter
+        ..colorFilter = light
         ..color = c.main.withValues(alpha: 0.85);
       canvas.drawCircle(feet - Offset(0, 18 + hopY), 16, p);
       return;
@@ -1476,7 +1484,7 @@ class IslandGame extends FlameGame {
     canvas.scale(scale / squash, scale * squash);
     canvas.translate(-meta.anchorX, -meta.anchorY);
     canvas.drawImage(img, Offset.zero, Paint()
-      ..colorFilter = l.filter
+      ..colorFilter = light
       ..filterQuality = FilterQuality.medium);
     canvas.restore();
   }
