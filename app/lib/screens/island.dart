@@ -657,7 +657,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   Widget _shortcuts() {
     final l = _life;
-    if (l == null) return const SizedBox.shrink();
+    if (l == null || !l.loaded) return const SizedBox.shrink(); // never flashes empty numbers
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 10, 12, 0),
       child: SingleChildScrollView(
@@ -717,7 +717,7 @@ class _IslandScreenState extends State<IslandScreen> {
         Row(children: [
           RoundBack(onTap: () => Navigator.of(context).pop()),
           const SizedBox(width: 8),
-          Expanded(child: life == null ? const SizedBox(height: 44) : LevelCard(life: life, zones: unlocked, onTap: _levelHint)),
+          Expanded(child: life == null || !life.loaded ? const SizedBox(height: 44) : LevelCard(life: life, zones: unlocked, onTap: _levelHint)),
           const SizedBox(width: 6),
           PopupMenuButton<String>(
             tooltip: '時段',
@@ -751,7 +751,7 @@ class _IslandScreenState extends State<IslandScreen> {
           ),
         ]),
         const SizedBox(height: 6),
-        ResourceBar(life?.snap.stock ?? Bundle({Res.starlight: _starlight})),
+        ResourceBar(life != null && life.loaded ? life.snap.stock : Bundle({Res.starlight: _starlight})),
       ]),
     );
   }
