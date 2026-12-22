@@ -1405,5 +1405,41 @@
   "edge_fringe_frac": 0.0,
   "edges_clean": true,
   "pass": true
+ },
+ "dew_basin": {
+  "id": "dew_basin",
+  "frames": 16,
+  "res": 512,
+  "step_median": 0.0006693504401482642,
+  "step_max": 0.0007040128693915904,
+  "wrap": 0.000668348919134587,
+  "loop_seamless": true,
+  "transparent_frac": 0.7635154724121094,
+  "corners_clear": true,
+  "edge_pixels": 6876,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9960784316062927,
+  "emit_cover_frac": 0.018895725388601035,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.0003458568244241178,
+  "emit_wrap_ok": true,
+  "emissive_ok": true,
+  "pass": true
+ },
+ "cloud_pond": {
+  "id": "cloud_pond",
+  "frames": 16,
+  "res": 768,
+  "step_median": 0.001907107885926962,
+  "step_max": 0.001984397880733013,
+  "wrap": 0.0019032559357583523,
+  "loop_seamless": true,
+  "transparent_frac": 0.8199632432725694,
+  "corners_clear": true,
+  "edge_pixels": 8452,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }

@@ -582,5 +582,21 @@
   "build_s": 0.6,
   "frame_s": 44.3,
   "total_s": 710.0
+ },
+ "dew_basin": {
+  "res": 512,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.2,
+  "frame_s": 22.3,
+  "total_s": 357.0
+ },
+ "cloud_pond": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.6,
+  "frame_s": 38.5,
+  "total_s": 616.6
  }
 }
