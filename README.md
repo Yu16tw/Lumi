@@ -21,7 +21,7 @@ LUMI 把兩件事放在一起：
 
 ## 十位朋友
 
-露米婭、帕菲、菲歐娜、諾亞星、米露露、尤莉安、妮夢、薇拉、桃莉絲、奇奇洛。全部由專案擁有者原創設計，再用 Blender 逐根毛做成 3D。造型、配件與個性見 [角色設定](docs/CREATURES.md)。
+露米婭、帕菲、菲歐娜、諾亞、米露露、尤莉安、妮夢、薇拉、桃莉絲、奇奇洛。全部由專案擁有者原創設計，再用 Blender 逐根毛做成 3D。造型、配件與個性見 [角色設定](docs/CREATURES.md)。
 
 ![十位朋友](art/renders/friends10/_overview.png)
 
@@ -33,7 +33,8 @@ LUMI 把兩件事放在一起：
 |---|---|
 | **一百棟建築** | 每棟都是 Cycles 算圖的 12–16 格循環動畫，68 棟晚上會發光 |
 | **慢慢經營** | 建築會長出星光、星露、雲絮、星晶碎片；擺在步道、燈飾、水景旁邊產量更好 |
-| **工坊與訂單** | 做小禮物，送給需要的朋友；沒有期限 |
+| **工坊與訂單** | 十種手作成品，直接換星光，或交給訂單拿更多；沒有期限 |
+| **毛球掉落** | 每隻毛球每 5–8 分鐘會在腳邊掉一點星光或素材 |
 | **毛球駐點** | 每隻朋友擅長不同的工作，也有自己的五段故事 |
 | **漂浮信箱** | 信件和小禮會等你，最多積著，不會消失 |
 | **空島藍圖** | 存三種擺設，一鍵切換；數量與等級保證不變，還能換回來 |
@@ -119,6 +120,7 @@ docs/                    文件
 | [CREATURES](docs/CREATURES.md) | 角色設定 |
 | [ART_BIBLE](docs/ART_BIBLE.md)・[ASSET_SPEC](docs/ASSET_SPEC.md)・[QC](docs/QC.md) | 美術規則、素材規格、品質檢查結果 |
 | [DATA_AND_UPDATES](docs/DATA_AND_UPDATES.md) | 資料保存、遷移、通知、備份、簽章 |
+| [IOS_FREE_PLAY_GUIDE](docs/IOS_FREE_PLAY_GUIDE.md) | iPhone 免費遊玩：網頁版、側載、GitHub 編譯 |
 | [PRIVACY_POLICY_DRAFT](docs/PRIVACY_POLICY_DRAFT.md) | 隱私權政策草稿 |
 | [RELEASE_CHECKLIST](docs/RELEASE_CHECKLIST.md)・[GIT_TAGS](docs/GIT_TAGS.md) | 發布清單、回退點 |
 | [art/audio](art/audio/README.md)・[art/models](art/models/README.md) | 聲音的製作與匯入、角色原始檔 |

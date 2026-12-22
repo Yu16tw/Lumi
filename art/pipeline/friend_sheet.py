@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 FONT = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
-NAMES = dict(lumia="露米婭 Lumia", puffy="帕菲 Puffy", fiona="菲歐娜 Fiona", noah="諾亞星 Noah", milulu="米露露 Milulu",
+NAMES = dict(lumia="露米婭 Lumia", puffy="帕菲 Puffy", fiona="菲歐娜 Fiona", noah="諾亞 Noah", milulu="米露露 Milulu",
              yulian="尤莉安 Yulian", nimo="妮夢 Nimo", vera="薇拉 Vera", doris="桃莉絲 Doris", chichiro="奇奇洛 Chichiro")
 BG, INK, SOFT = (255, 248, 240), (74, 56, 80), (216, 226, 216)
 
