@@ -193,6 +193,7 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
                                    comb=lambda p, n: np.c_[p[:, 0] * 0.5, p[:, 0] * 0 - 0.2, np.ones(len(p))], seed=rg.seed()), f"NimEarIn{s}", rg.fur)
         M_ = Matrix.Translation(rg.H + Vector((s * 0.455, 0.03, 0.345))) @ Euler((math.radians(-8), math.radians(s * 42), math.radians(-s * 12))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef + [tf], "head", "y", s * 7.0, to=M_)
+        rg.relief("earL" if s < 0 else "earR", f"Ear{s}", tf, lift=0.012, bulge=0.03)
     SF = rg.surf(head)
     q, n = SF.cast(rg.H, (-0.26, -0.18, 0.92))
     sprout = K.put(_sprout(), Matrix.Translation(q + n * 0.055) @ Matrix.Rotation(math.radians(24), 4, "Z") @ Matrix.Rotation(math.radians(6), 4, "Y") @ Matrix.Scale(1.12, 4))
