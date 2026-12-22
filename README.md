@@ -1,83 +1,128 @@
+<div align="center">
+
 # LUMI · 雲上的魔法學院
 
-療癒系奇幻 Android App。這個 repo 包含：
-- 六隻毛茸茸角色的完整美術套組
-- 浮空島魔法學院的世界美術
-- 產生所有素材的 3D 管線（Blender 5 + Python）
-- 一個 Flutter Android 展示 App
+**一座浮在雲海上的小島，十隻毛茸茸的朋友，和一個溫柔提醒你的地方。**
 
-![全家福](art/archive/creatures_v1/sheets/lineup.png)
+療癒系奇幻 Android App ・ Flutter + Flame ・ 資料只存在你的手機
 
-![主視覺](art/renders/world/keyart_creatures.png)
+![白天的一百棟建築](art/renders/buildings/overview_day.png)
 
-## 角色
+</div>
 
-| | 角色 | 一句話 |
+## 這是什麼
+
+LUMI 把兩件事放在一起：
+
+- **星光委託所**：吃藥、喝水、運動、休息的提醒。準時、重開機後會自動恢復，做到了就收到星光。
+- **雲海空島**：用星光蓋一座 48×48 的小島，和毛球們一起生活。
+
+整個 App 有四件事絕對不做：**沒有連續簽到、沒有逾期扣分、沒有體力條、沒有廣告或抽卡。** 忘記了也沒關係，東西只會越來越多，不會變少。
+
+## 十位朋友
+
+露米婭、帕菲、菲歐娜、諾亞星、米露露、尤莉安、妮夢、薇拉、桃莉絲、奇奇洛。全部由專案擁有者原創設計，再用 Blender 逐根毛做成 3D。造型、配件與個性見 [角色設定](docs/CREATURES.md)。
+
+![十位朋友](art/renders/friends10/_overview.png)
+
+## 可以玩什麼
+
+![v1.4 的空島經營畫面](docs/v1_4_screens.webp)
+
+| | |
+|---|---|
+| **一百棟建築** | 每棟都是 Cycles 算圖的 12–16 格循環動畫，68 棟晚上會發光 |
+| **慢慢經營** | 建築會長出星光、星露、雲絮、星晶碎片；擺在步道、燈飾、水景旁邊產量更好 |
+| **工坊與訂單** | 做小禮物，送給需要的朋友；沒有期限 |
+| **毛球駐點** | 每隻朋友擅長不同的工作，也有自己的五段故事 |
+| **漂浮信箱** | 信件和小禮會等你，最多積著，不會消失 |
+| **空島藍圖** | 存三種擺設，一鍵切換；數量與等級保證不變，還能換回來 |
+| **一分鐘小遊戲** | 「接流星・連星座」和「晨露澆水趣」，沒有失敗，想玩幾次都可以 |
+| **明信片相機** | 藏起所有按鈕，請一隻毛球來揮手，拍一張拍立得 |
+| **小地圖與成就牆** | 點地圖就飛過去；一路收集到的都在牆上 |
+| **星光手札** | 記下心情，可以變成提醒 |
+| **桌面小工具** | 今天還有幾份委託，和一句悄悄話 |
+
+![小遊戲、藍圖與成就牆](docs/v1_4_extras.webp)
+
+**舒適設定：** 減少動態、高對比柔和模式、震動開關、個別音量。所有頁面都在 360×760 dp、字體 1.5 倍下測試過。
+
+> **藥物提醒僅作個人紀錄提醒，不構成醫療建議。** 用藥請依照醫師或藥師的指示。
+
+## 目前進度
+
+| 版本 | 分支 | 狀態 |
 |---|---|---|
-| ![](art/archive/creatures_v1/renders/puff/avatar.png) | **Puff 噗芙** | 學院的迎賓毛球，粉紅長毛、張嘴大笑 |
-| ![](art/archive/creatures_v1/renders/stella/avatar.png) | **Stella 星拉** | 鐘塔上的數星星助教，藍色捲毛、粉彩翅膀 |
-| ![](art/archive/creatures_v1/renders/luna/avatar.png) | **Luna 露娜** | 害羞的月光絨球，紫色天鵝絨、超紅腮紅 |
-| ![](art/archive/creatures_v1/renders/mushie/avatar.png) | **Mushie 蘑希** | 花園的蘑菇守護者，白色長毛、大尾巴 |
-| ![](art/archive/creatures_v1/renders/fluff/avatar.png) | **Fluff 芙芙** | 把雲縫成兜帽的小裁縫，熊耳兜帽、毛球流蘇 |
-| ![](art/archive/creatures_v1/renders/misty/avatar.png) | **Misty 米絲蒂** | 收集晨露的霧之精靈，紫藍漸層、捧著發光水滴 |
+| 1.2.0 | 回退點 `829affb` | 已發布 |
+| 1.3.0 | `claude/kind-cerf-uk2dg9` | 建築 100/100；十位新朋友正在做最後的對位與正式算圖，換進 App 之後才打包 |
+| 1.4.0 | `feat/v1.4-management` | 經營玩法與這一頁列出的功能都完成；等 1.3.0 發布後合併 |
 
-每隻角色都有以下素材：
-- 四視圖：正面、3/4、側面、背面
-- 8 種表情
-- 4 種姿勢：待機、開心、睡覺、互動
-- 3 段循環動畫：待機、開心跳、睡覺
-- 頭像、圖鑑卡、角色設定表
+最早的六隻角色已停用，封存在 `art/archive/creatures_v1/`，不會放進正式版。
 
-設定表放在 `art/sheets/`。
+## 開發
+
+需要 Flutter 3.50 以上與 Android SDK。
+
+```bash
+cd app
+flutter pub get
+```
+
+```bash
+dart analyze lib test
+```
+
+```bash
+flutter test
+```
+
+```bash
+flutter run
+```
+
+正式 APK 需要簽章金鑰（`android/keystore/lumi-release.jks` 與 `android/key.properties`）。**這兩個檔案不在 git 裡，請自己保管好，遺失之後就不能再發出可以覆蓋安裝的更新。** 完整步驟與 15 分鐘實機壓測見 [發布清單](docs/RELEASE_CHECKLIST.md)。
+
+### 資料夾
+
+```
+app/                     Flutter App
+  lib/core/              資料庫、提醒、備份、經濟規則、音訊（不含畫面，可單獨測試）
+  lib/island/            Flame 空島引擎：地圖、尋路、貼圖快取、雲海著色器
+  lib/screens/           每一頁
+  lib/widgets/           共用元件
+  android/               小工具、相簿存檔、備份檔選取（Kotlin）
+  test/                  單元測試、遷移測試、每一頁的畫面測試
+art/
+  pipeline/              用程式產生所有素材（Blender 5 + Python）
+  references/            角色原圖與對位資料
+  renders/               算圖成果與對照圖
+  audio/                 聲音清單與製作腳本；音檔不進 git
+  archive/               停用的素材
+docs/                    文件
+```
+
+### 幾個不能破壞的約定
+
+1. **使用者的資料不能不見。** 資料庫只新增表和欄位，舊的遷移不改；升級在單一交易內完成，失敗就整個退回並進入唯讀安全模式，升級前自動備份。
+2. SQL 一律用參數，不拼字串。
+3. 提醒是第一優先。遊戲功能不能影響通知、開機恢復與藥物庫存。
+4. 100 棟建築不能全部預先載入；貼圖快取有上限，會回收。
+5. 文字永遠溫柔：不說漏掉、逾期、連續幾天。測試會檢查。
+6. 金鑰、密碼、音檔都不進 git。
 
 ## 文件
 
-- [美術聖經 ART_BIBLE](docs/ART_BIBLE.md)：世界觀、風格、毛髮與臉部規則、配色、燈光、禁止事項
-- [角色設定 CREATURES](docs/CREATURES.md)：六隻角色的造型、配色 HEX、個性
-- [素材規格 ASSET_SPEC](docs/ASSET_SPEC.md)：檔名、尺寸、格式、一致性規則、Flutter 用法
-- [品質檢查 QC](docs/QC.md)：逐隻角色的 QC 結果
-- [資料與更新 DATA_AND_UPDATES](docs/DATA_AND_UPDATES.md)：資料保存、Migration、通知、備份、簽章與驗收
+| 文件 | 內容 |
+|---|---|
+| [GAME_DESIGN](docs/GAME_DESIGN.md) | 遊戲設計總覽 |
+| [V1_4_ECONOMY](docs/V1_4_ECONOMY.md) | 1.4 的經濟規則與畫面 |
+| [CREATURES](docs/CREATURES.md) | 角色設定 |
+| [ART_BIBLE](docs/ART_BIBLE.md)・[ASSET_SPEC](docs/ASSET_SPEC.md)・[QC](docs/QC.md) | 美術規則、素材規格、品質檢查結果 |
+| [DATA_AND_UPDATES](docs/DATA_AND_UPDATES.md) | 資料保存、遷移、通知、備份、簽章 |
+| [PRIVACY_POLICY_DRAFT](docs/PRIVACY_POLICY_DRAFT.md) | 隱私權政策草稿 |
+| [RELEASE_CHECKLIST](docs/RELEASE_CHECKLIST.md)・[GIT_TAGS](docs/GIT_TAGS.md) | 發布清單、回退點 |
+| [art/audio](art/audio/README.md)・[art/models](art/models/README.md) | 聲音的製作與匯入、角色原始檔 |
 
-## App（`app/`）
+## 授權
 
-Flutter 3.50。資料使用 SQLite（sqflite）和 SharedPreferences 保存，通知使用 flutter_local_notifications 搭配 timezone。
-
-- **首頁（空島）**
-  - 六隻毛球住在浮空島上，點一下會開心跳起來，長按可以看介紹。
-  - 提示泡泡會顯示今天還有幾封星光信。
-- **星光委託所 Starry Notice**：通用生活提醒，例如藥物、喝水、飲食、運動、睡眠、保養、學習、工作、重要事項，也可以建立自訂分類。
-  - **今日**：依時間排序的漂浮信紙，可以快速完成、稍後提醒或略過。陪伴角色會溫柔地回應，從不責備。
-  - **全部委託**：依分類篩選，可以編輯、暫停或刪除。
-  - **紀錄**：今日完成與未完成、最近 7 天與每月的完成率圖表，以及可依名稱、藥名、分類搜尋的歷史紀錄。
-  - **寫一封新委託**：只要填名稱和時間就能建立。進階設定包括：
-    - 單次、每天、每週、指定星期、每月某日、自訂間隔
-    - 一天多個時間、開始日與結束日（或永久重複）
-    - 通知方式與音效、延後的分鐘數
-    - 陪伴角色、小圖示、描述與備註
-    - 藥物資訊（藥名、劑量、單位、服用方式、剩餘數量）
-- **系統通知**
-  - App 在背景或已關閉時都會通知，有「完成」和「稍後提醒」按鈕。
-  - 重新開機或更新 App 後，排程會自動恢復。
-- **設定與收藏**
-  - 星光、毛球友好度、成就。成就只會增加，沒有連續簽到壓力。
-  - 暱稱與預設值、通知與精確鬧鐘權限、匯出與匯入備份。
-- **毛球圖鑑／角色頁**：轉身、8 種表情、4 種姿勢、3 段動畫，以及故事和配色。
-
-資料保存、資料庫 Migration、通知排程、備份與更新規範請見 [DATA_AND_UPDATES.md](docs/DATA_AND_UPDATES.md)。
-
-建置指令（release 需要正式簽章金鑰，請見同一份文件第 5 節）：
-```bash
-cd app
-flutter test
-flutter build apk --release      # 輸出 build/app/outputs/flutter-apk/app-release.apk
-```
-
-## 美術管線（`art/pipeline/`）
-
-所有角色和世界都是用程式產生的 3D 模型：
-- 形體：metaball 黏土
-- 毛髮：hair curves，分成底毛、成簇毛和飛毛三層
-- 臉部：投影上去的眼睛、嘴巴、腮紅
-- 渲染：Cycles
-
-素材重新產生的方式見 [ASSET_SPEC.md](docs/ASSET_SPEC.md#重新產生素材)。
+私人專案，角色與美術的權利屬於專案擁有者。音檔依各自來源的授權使用，不隨原始碼散布。
