@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../core/audio_service.dart';
@@ -149,7 +148,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   ]),
                 ]),
                 const SectionTitle('通知'),
-                _card([
+                if (!Services.notif.canRing)
+                  _card([
+                    const Text(
+                      '網頁版不能在關閉時響鈴。打開 LUMI 就看得到今天的委託；需要準時響的提醒（尤其是藥物），請搭配手機內建的鬧鐘或提醒事項。',
+                      key: Key('web-no-ring'),
+                      style: TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5),
+                    ),
+                  ])
+                else
+                  _card([
                   _permRow(
                     '通知權限',
                     _notifOn == true ? '已開啟' : '尚未開啟，委託到時間時將無法跳出通知',
@@ -197,11 +205,14 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 ..._qualitySection(),
                 const SectionTitle('資料與備份'),
                 _card([
-                  const Text(
-                    '所有提醒、紀錄與收藏都存在手機裡（SQLite），更新 App 不會清除。'
-                    'App 每天會自動留一份備份；你也可以匯出成檔案，換手機時再匯入。'
-                    '另外已啟用 Android 雲端備份，用同一個 Google 帳號設定新手機時也會一起還原。',
-                    style: TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5),
+                  Text(
+                    snapshotsPossible
+                        ? '所有提醒、紀錄與收藏都存在手機裡（SQLite），更新 App 不會清除。'
+                            'App 每天會自動留一份備份；你也可以匯出成檔案，換手機時再匯入。'
+                            '另外已啟用 Android 雲端備份，用同一個 Google 帳號設定新手機時也會一起還原。'
+                        : '網頁版的資料存在這個瀏覽器裡，清除網站資料或移除主畫面圖示就會不見。'
+                            '請每週匯出一次備份存到「檔案」；換手機或改裝 App 時可以匯入。',
+                    style: const TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5),
                   ),
                   const SizedBox(height: 10),
                   Row(children: [
@@ -227,7 +238,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     ),
                   ]),
                   const SizedBox(height: 8),
-                  Text('自動備份 ${listSnapshots(Services.backupDir).length} 份・最近一次 ${store.prefs.lastAutoBackup ?? '尚未'}',
+                  if (snapshotsPossible)
+                    Text('自動備份 ${listSnapshots(Services.backupDir).length} 份・最近一次 ${store.prefs.lastAutoBackup ?? '尚未'}',
                       style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
                   if (_busy.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -481,7 +493,7 @@ class SafeModeScreen extends StatelessWidget {
                   },
                   child: const Text('先匯出一份備份'),
                 ),
-              if (Platform.isAndroid)
+              if (defaultTargetPlatform == TargetPlatform.android)
                 const Text('若問題持續，請保留 App 不要解除安裝，並更新到最新版。',
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
             ]),

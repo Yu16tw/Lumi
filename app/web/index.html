@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="LUMI 雲上的魔法學院：溫柔的生活提醒，和一座浮在雲海上的小島。">
+  <meta name="theme-color" content="#EDE2FA">
+  <meta name="robots" content="noindex">
+
+  <!-- iPhone: opens like an app after "Add to Home Screen" -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="LUMI">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>LUMI 雲上的魔法學院</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: linear-gradient(#EDE2FA, #FFF1DC); overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    #hello { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #6E5C78; font: 700 16px -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; text-align: center; transition: opacity .5s; }
+    #hello img { width: 128px; height: 128px; border-radius: 30px; box-shadow: 0 10px 30px #5b456033; }
+    #hello small { font-weight: 500; opacity: .8; max-width: 260px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div id="hello"><img src="icons/Icon-192.png" alt=""><div>雲海正在散開…</div><small id="note">第一次打開需要下載，大約一分鐘</small></div>
+  <script>
+    // gone as soon as the first picture of the app is there
+    window.addEventListener('flutter-first-frame', function () {
+      var h = document.getElementById('hello');
+      h.style.opacity = 0;
+      setTimeout(function () { h.remove(); }, 600);
+    });
+    window.addEventListener('error', function () {
+      var n = document.getElementById('note');
+      if (n) n.textContent = '這個瀏覽器打不開 LUMI。iPhone 請用 iOS 16.4 以上的 Safari。';
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

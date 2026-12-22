@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -79,6 +80,16 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
     nav.push(fadeRoute(StarryNoticeScreen(focus: t.target, action: res == 'open' ? null : res)));
   }
 
+  bool _touched = !kIsWeb;
+
+  /// Browsers allow sound only after the first touch.
+  void _firstTouch(PointerDownEvent _) {
+    if (_touched) return;
+    _touched = true;
+    final a = Services.audio;
+    if (a != null) unawaited(a.setActive(false).then((_) => a.setActive(true)));
+  }
+
   /// A button of the home screen widget.
   void _fromWidget(String target) {
     final nav = navKey.currentState;
@@ -96,7 +107,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
       title: 'LUMI 雲上的魔法學院',
       navigatorKey: navKey,
       debugShowCheckedModeBanner: false,
-      builder: (_, child) => Comfort(store: b?.store, child: child!),
+      builder: (_, child) => Listener(onPointerDown: _firstTouch, child: Comfort(store: b?.store, child: child!)),
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: Lumi.deepLavender, surface: Lumi.cream),

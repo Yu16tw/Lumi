@@ -1,0 +1,42 @@
+{
+  "id": "./",
+  "name": "LUMI 雲上的魔法學院",
+  "short_name": "LUMI",
+  "lang": "zh-Hant",
+  "description": "溫柔的生活提醒，和一座浮在雲海上的小島。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EDE2FA",
+  "theme_color": "#EDE2FA",
+  "categories": [
+    "lifestyle",
+    "games"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icons/Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/Icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
