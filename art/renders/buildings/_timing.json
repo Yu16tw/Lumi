@@ -654,5 +654,13 @@
   "build_s": 0.2,
   "frame_s": 21.8,
   "total_s": 261.6
+ },
+ "luna_moon_cradle": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.6,
+  "frame_s": 104.0,
+  "total_s": 832.4
  }
 }

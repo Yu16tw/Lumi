@@ -1570,5 +1570,26 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "luna_moon_cradle": {
+  "id": "luna_moon_cradle",
+  "frames": 12,
+  "res": 768,
+  "step_median": 0.005088897421956062,
+  "step_max": 0.006051802542060614,
+  "wrap": 0.0061261351220309734,
+  "loop_seamless": true,
+  "transparent_frac": 0.7946743435329862,
+  "corners_clear": true,
+  "edge_pixels": 13588,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9960784316062927,
+  "emit_cover_frac": 0.5577855703946878,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.0019430054817348719,
+  "emit_wrap_ok": true,
+  "emissive_ok": true,
+  "pass": true
  }
 }
