@@ -512,6 +512,62 @@ class EconomyRepo {
     return l.bundle;
   });
 
+  // ---- mini-games
+  Future<({int plays, int best, int today})> minigameRecord(Minigame g) async {
+    final r = await db.query('minigame_records', where: 'game = ?', whereArgs: [g.name]);
+    if (r.isEmpty) return (plays: 0, best: 0, today: 0);
+    return (plays: r.first['plays'] as int, best: r.first['best'] as int, today: r.first['day'] == _day ? r.first['day_plays'] as int : 0);
+  }
+
+  String get _day {
+    final n = clock();
+    return '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+  }
+
+  /// Books a finished round. Ending early is a finished round as well.
+  Future<({RoundReward reward, bool record})> finishMinigame(Minigame g, int score, int special) => db.transaction((t) async {
+    final rows = await t.query('minigame_records', where: 'game = ?', whereArgs: [g.name]);
+    final old = rows.isEmpty ? null : rows.first;
+    final before = old != null && old['day'] == _day ? old['day_plays'] as int : 0;
+    final best = old?['best'] as int? ?? 0;
+    final reward = rewardFor(g, score, special, before);
+    await t.insert('minigame_records', {
+      'game': g.name,
+      'plays': (old?['plays'] as int? ?? 0) + 1,
+      'best': math.max(best, score),
+      'day': _day,
+      'day_plays': before + 1,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _add(t, reward.bundle);
+    if (reward.petals > 0) await _addGoods(t, kPetal, reward.petals);
+    await _syncXp(t, reward.big ? 4 : 1);
+    return (reward: reward, record: score > best && best > 0);
+  });
+
+  /// Five moon petals for a few shards.
+  Future<Bundle> tradePetals() => db.transaction((t) async {
+    final have = Sqflite.firstIntValue(await t.rawQuery('SELECT amount FROM goods WHERE recipe_id = ?', [kPetal])) ?? 0;
+    if (have < kPetalTrade) throw NotEnough('月光花瓣', kPetalTrade - have);
+    await t.execute('UPDATE goods SET amount = amount - ? WHERE recipe_id = ?', [kPetalTrade, kPetal]);
+    await _add(t, petalTrade);
+    return petalTrade;
+  });
+
+  // ---- welcome
+  Future<bool> get welcomeWaiting async => await _get(db, 'welcome_gift') == 0;
+
+  /// The welcome gift of the academy, once per island, also when the guide is
+  /// played again.
+  Future<Bundle> claimWelcome() => db.transaction((t) async {
+    if (await _get(t, 'welcome_gift') != 0) return Bundle.empty;
+    await _set(t, 'welcome_gift', 1);
+    await _add(t, welcomeGift);
+    return welcomeGift;
+  });
+
+  /// Harvest inside a bigger transaction (switching the whole layout).
+  Future<Bundle> harvestAllIn(DatabaseExecutor t) => _collect(t, null);
+
   /// When the next surprise is due; null when the waiting room is full.
   Future<({int at, Beat beat})?> nextSurprise({Rhythm rhythm = Rhythm.standard}) async => nextArrival(
     {for (final b in Beat.values) b: await _get(db, 'beat_${b.name}', _now)},

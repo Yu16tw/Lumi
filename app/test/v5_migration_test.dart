@@ -56,7 +56,7 @@ void main() {
     await db.close();
 
     final t0 = DateTime.now().millisecondsSinceEpoch;
-    final r = await openLumiDb(factory: env.factory, path: env.dbPath, backupDir: env.backupDir);
+    final r = await openLumiDb(factory: env.factory, path: env.dbPath, backupDir: env.backupDir, target: 5);
     expect(r.ok, isTrue, reason: '${r.error}');
     db = r.db!;
     expect(await db.getVersion(), 5);
@@ -115,7 +115,7 @@ void main() {
     final broken = [
       ...lumiMigrations.where((m) => m.version < 5),
       Migration(5, 'x', 'half way', (t) async {
-        await lumiMigrations.last.up(t);                     // the real step ...
+        await lumiMigrations.firstWhere((m) => m.version == 5).up(t);                     // the real step ...
         await t.delete('notes');                             // ... then something goes wrong
         throw StateError('disk full');
       }),

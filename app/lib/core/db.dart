@@ -6,7 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Current database schema version. Bump it only together with a new entry in
 /// [lumiMigrations]; never edit or remove an old migration.
-const kDbVersion = 5;
+const kDbVersion = 6;
 const kDbFile = 'lumi.db';
 
 typedef MigrationStep = Future<void> Function(DatabaseExecutor db);
@@ -27,6 +27,7 @@ final lumiMigrations = <Migration>[
   const Migration(3, '1.2.0', '陪伴角色、星光收藏與成就', _v3),
   const Migration(4, '1.3.0', '星光手札、雲海空島（區域、建築收藏、擺放）、毛球空島狀態', _v4),
   const Migration(5, '1.4.0', '中度經營：四種資源、建築等級、工坊、訂單、駐點、驚喜掉落、漂浮信箱、學院等級', _v5),
+  Migration(6, '1.4.0', '空島藍圖（三組擺設快照）與小遊戲紀錄', _v6),
 ];
 
 const builtinCategories = <List<Object>>[
@@ -322,6 +323,22 @@ Future<void> backfillV5(DatabaseExecutor db) async {
     await db.execute('INSERT OR IGNORE INTO economy_state(key, value) VALUES(?, ?)', [e.key, e.value]);
   }
   // Starlight earned by real-life care already counts towards the academy level.
+}
+
+/// Three named snapshots of the island (slot 0 keeps the layout from before the
+/// last switch) and the mini-game records. Adds two tables, touches nothing else.
+Future<void> _v6(DatabaseExecutor db) async {
+  await db.execute('''CREATE TABLE island_blueprints(
+    slot INTEGER PRIMARY KEY CHECK (slot BETWEEN 0 AND 3),
+    name TEXT NOT NULL,
+    layout_json TEXT NOT NULL,
+    saved_at INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE minigame_records(
+    game TEXT PRIMARY KEY,
+    plays INTEGER NOT NULL DEFAULT 0,
+    best INTEGER NOT NULL DEFAULT 0,
+    day TEXT NOT NULL DEFAULT '',
+    day_plays INTEGER NOT NULL DEFAULT 0)''');
 }
 
 const kIslandWelcomeGifts = ['cream_cloud_house', 'starry_fountain'];
