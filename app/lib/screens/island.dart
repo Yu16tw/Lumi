@@ -865,6 +865,18 @@ class _IslandScreenState extends State<IslandScreen> {
             key: const Key('place-problem'),
             style: TextStyle(
                 color: ok ? Lumi.inkSoft : const Color(0xFFD9708F), fontWeight: ok ? FontWeight.w500 : FontWeight.w800)),
+        if (_resonanceHint(game, d) case final String hint) ...[
+          const SizedBox(height: 4),
+          Row(children: [
+            const Icon(Icons.flare_rounded, size: 16, color: Color(0xFF6CB394)),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(hint,
+                  key: const Key('resonance-hint'),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF3F9A78))),
+            ),
+          ]),
+        ],
         const SizedBox(height: 8),
         Row(children: [
           _action('翻轉', Icons.flip_rounded, () {
@@ -887,6 +899,18 @@ class _IslandScreenState extends State<IslandScreen> {
         ]),
       ]),
     );
+  }
+
+  /// Tells what the spot under the ghost is worth, before anything is placed.
+  String? _resonanceHint(IslandGame game, BuildingDef d) {
+    final l = _life;
+    if (l == null) return null;
+    final r = l.preview(d, game.ghostX, game.ghostY, moving: game.movingPlacement);
+    return switch (categoryRole[d.category]) {
+      Role.aura => r.served == 0 ? '放在會產出的建築旁邊 $kAuraRange 格內，它們會產得更多' : '這裡能讓 ${r.served} 座建築產得更多',
+      Role.fun => null,
+      _ => r.bonus > 0 ? '這裡的景觀共鳴 +${(r.bonus * 100).round()}%' : '旁邊擺步道、燈飾或水景，產量會更好',
+    };
   }
 
   Widget _placementPanel(IslandGame game) {
@@ -977,6 +1001,8 @@ class _IslandScreenState extends State<IslandScreen> {
   Widget _shelfCard(IslandGame game, BuildingDef d) {
     final owned = _shelf == _Shelf.owned;
     final avail = _available(d.id);
+    final band = bandOf(d.id, d.w);
+    final closed = !owned && !bandOpen(band, game.grid.unlocked);
     return GestureDetector(
       key: Key('shelf-${d.id}'),
       onTap: () {
@@ -988,6 +1014,9 @@ class _IslandScreenState extends State<IslandScreen> {
           game.ghostFlip = false;
           game.setGhost(d);
           setState(() {});
+        } else if (closed) {
+          cue(Cue.invalid);
+          _toast(band == PriceBand.legend ? '開拓任一處四角秘境，就能買到${d.nameZh}' : '開拓任一塊外環雲海，就能買到${d.nameZh}');
         } else {
           _buy(d);
         }
@@ -1006,11 +1035,20 @@ class _IslandScreenState extends State<IslandScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Lumi.ink)),
-          Text(owned ? '可擺 $avail・${d.w}×${d.h}' : '${d.cost} 星光',
-              style: TextStyle(
-                  fontSize: 11,
-                  color: !owned && d.cost > _starlight ? const Color(0xFFD9708F) : Lumi.inkSoft,
-                  fontWeight: FontWeight.w600)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+                owned
+                    ? '可擺 $avail・${d.w}×${d.h}'
+                    : closed
+                        ? (band == PriceBand.legend ? '開拓秘境後出現' : '開拓外環後出現')
+                        : '${d.cost} 星光',
+                key: closed ? Key('closed-${d.id}') : null,
+                style: TextStyle(
+                    fontSize: 11,
+                    color: !owned && !closed && d.cost > _starlight ? const Color(0xFFD9708F) : Lumi.inkSoft,
+                    fontWeight: FontWeight.w600)),
+          ),
         ]),
       ),
     );

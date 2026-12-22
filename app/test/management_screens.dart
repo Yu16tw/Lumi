@@ -100,6 +100,9 @@ class World {
     await tester.pump(const Duration(seconds: 3));
     await tester.runAsync(() async {
       Services.audio = null;
+      // leaving the island saves the camera; a transaction queues behind it
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await Services.store.db.transaction((t) async {});
       await Services.store.db.close();
       await env.dispose();
     });
@@ -120,12 +123,29 @@ void managementScreens() {
     }
   }
 
+  /// Waits for the database and the screen, however busy the machine is.
+  Future<void> until(WidgetTester tester, bool Function() ok, String what) async {
+    for (var i = 0; i < 200 && !ok(); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(ok(), isTrue, reason: what);
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  bool shows(Finder f) => f.evaluate().isNotEmpty;
+  String? textOf(WidgetTester tester, String key) {
+    final f = find.byKey(Key(key));
+    return shows(f) ? tester.widget<Text>(f).data : null;
+  }
+
   testWidgets('island bar, harvest circle and building drawer', (tester) async {
     phone(tester);
     final w = World();
     await w.open(tester, xp: xpForLevel(5));
     await tester.pumpWidget(MaterialApp(home: IslandScreen(catalogJson: catalogJson)));
-    await settle(tester, 5);
+    await until(tester, () => shows(find.byKey(const Key('harvest-all'))) && shows(find.textContaining('學院 Lv.')), 'the island opens');
+    await settle(tester);
 
     expect(find.byKey(const Key('academy-level')), findsOneWidget);
     expect(find.text('學院 Lv.5'), findsOneWidget);
@@ -138,7 +158,7 @@ void managementScreens() {
     final before = stock(Res.cloud);
     expect(w.life.ready.keys, containsAll([w.house, w.garden]));
     await tester.tap(find.byKey(const Key('harvest-all')));
-    await settle(tester, 3);
+    await until(tester, () => w.sounds.played.contains(Cue.harvest.sound), 'the circle collects');
     await tester.runAsync(w.life.refresh);
     expect(stock(Res.cloud), greaterThan(before));
     expect(w.life.ready, isEmpty);
@@ -157,8 +177,7 @@ void managementScreens() {
     expect(tester.widget<Text>(find.byKey(const Key('upgrade-cost'))).data, '30/$cost');
     await tester.ensureVisible(find.byKey(const Key('upgrade')));
     await tester.tap(find.byKey(const Key('upgrade')));
-    await settle(tester, 3);
-    expect(tester.widget<Text>(find.byKey(const Key('building-level'))).data, 'Lv.2');
+    await until(tester, () => textOf(tester, 'building-level') == 'Lv.2', 'the upgrade shows');
     expect(w.sounds.played, contains(Cue.upgrade.sound));
 
     // Nimo looks after the cloud homes; 15:00 is inside its active hours
@@ -167,7 +186,7 @@ void managementScreens() {
     await tester.ensureVisible(find.byKey(const Key('assign-nimo')));
     await settle(tester, 1);
     await tester.tap(find.byKey(const Key('assign-nimo')));
-    await settle(tester, 3);
+    await until(tester, () => shows(find.text('去散步')), 'Nimo is at work');
     await tester.runAsync(w.life.refresh);
     expect(w.life.crew.has('nimo'), isTrue);
 
@@ -190,7 +209,8 @@ void managementScreens() {
     final w = World();
     await w.open(tester);
     await tester.pumpWidget(MaterialApp(home: IslandScreen(catalogJson: catalogJson)));
-    await settle(tester, 5);
+    await until(tester, () => shows(find.byKey(const Key('harvest-all'))) && shows(find.textContaining('學院 Lv.')), 'the island opens');
+    await settle(tester);
     ScaffoldMessenger.of(tester.element(find.byKey(const Key('harvest-all')))).clearSnackBars();
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const Key('harvest-all')));
@@ -226,7 +246,7 @@ void managementScreens() {
     await tester.scrollUntilVisible(find.byKey(const Key('craft-cloud_candy')), 200, scrollable: list);
     expect(tester.widget<Text>(find.byKey(const Key('craftable-cloud_candy'))).data, contains('可合成 20 份'));
     await tester.tap(find.byKey(const Key('craft-cloud_candy')));
-    await settle(tester, 3);
+    await until(tester, () => w.life.snap.jobs.isNotEmpty, 'the job starts');
     expect(w.life.snap.jobs, hasLength(1));
     // the whole list, locked recipes included
     await tester.scrollUntilVisible(find.byKey(const Key('recipe-glass_lantern')), 200, scrollable: list);
@@ -237,7 +257,7 @@ void managementScreens() {
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     await tester.tap(find.byKey(const Key('finish-jobs')));
-    await settle(tester, 3);
+    await until(tester, () => w.life.snap.jobs.isEmpty, 'the piece is collected');
     expect(w.life.snap.goods['cloud_candy'], 1);
     expect(w.sounds.played, containsAll([Cue.craft.sound, Cue.craftDone.sound]));
 
@@ -252,7 +272,7 @@ void managementScreens() {
     await tester.ensureVisible(find.byKey(Key('deliver-${o.id}')));
     await settle(tester, 1);
     await tester.tap(find.byKey(Key('deliver-${o.id}')));
-    await settle(tester, 3);
+    await until(tester, () => w.life.snap.orders.every((x) => x.id != o.id), 'the order is delivered');
     expect(w.life.snap.stock[Res.starlight], stars + 90);
     expect(w.life.snap.goods['cloud_candy'], 0);
     await tester.scrollUntilVisible(find.byKey(const Key('station-lumia')), 300, scrollable: board);
@@ -284,7 +304,7 @@ void managementScreens() {
 
     final stars = w.life.snap.stock[Res.starlight];
     await tester.tap(find.text(story.title));
-    await settle(tester, 3);
+    await until(tester, () => shows(find.byKey(const Key('letter-dialog'))), 'the letter opens');
     expect(find.text(story.text), findsOneWidget);
     await tester.tap(find.byKey(const Key('letter-close')));
     await settle(tester);
@@ -296,14 +316,14 @@ void managementScreens() {
     final g = w.life.snap.gifts.first;
     final before = w.life.snap.gifts.length;
     await tester.tap(find.byKey(Key('gift-${g.id}')));
-    await settle(tester, 3);
+    await until(tester, () => w.life.snap.gifts.length < before, 'the present is unwrapped');
     expect(w.life.snap.gifts.length, before - 1);
 
     await tester.tap(find.textContaining('收藏'));
     await settle(tester);
     expect(find.text('收藏 1/50'), findsOneWidget);
     await tester.tap(find.byKey(const Key('kept-1')));
-    await settle(tester, 3);
+    await until(tester, () => shows(find.byKey(const Key('letter-dialog'))), 'the kept letter opens');
     expect(find.text(story.text), findsOneWidget, reason: 'opened letters can be read again');
     expect(w.life.snap.stock[Res.starlight], greaterThan(stars + 12), reason: 'only the present was paid out since');
     final after = w.life.snap.stock[Res.starlight];
@@ -332,7 +352,7 @@ void managementScreens() {
     for (final n in [1, 13, 26, 38, 50]) {
       await tester.scrollUntilVisible(find.byKey(Key('kept-$n')), 200, scrollable: grid);
       await tester.tap(find.byKey(Key('kept-$n')));
-      await settle(tester, 2);
+      await until(tester, () => shows(find.byKey(const Key('letter-dialog'))), 'letter $n opens');
       expect(find.text(lore.letters[n - 1].text), findsOneWidget);
       await tester.tap(find.byKey(const Key('letter-close')));
       await settle(tester, 1);

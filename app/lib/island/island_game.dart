@@ -35,6 +35,9 @@ const kCullBuffer = 2;
 const kCreatureScale = 0.34;
 const kWalkSpeed = 2.4; // cells per second
 
+/// Level at which a building gets its floating halo.
+const kMaxLevelGlow = 5;
+
 AnimClip? _clip(String id) => clips.where((c) => c.id == id).firstOrNull;
 
 Offset gridToWorld(double u, double v) => Offset((u - v) * kTileW / 2, (u + v) * kTileH / 2);
@@ -865,9 +868,13 @@ class IslandGame extends FlameGame {
   void _drawAuraRange(Canvas canvas) {
     final p = grid.placements[selectedPlacement];
     if (p == null) return;
-    final d = catalog[p.defId]!;
+    _drawRange(canvas, p.x, p.y, catalog[p.defId]!);
+    _footprint(canvas, p.x, p.y, catalog[p.defId]!, const Color(0xFFFFE9A8));
+  }
+
+  void _drawRange(Canvas canvas, int x, int y, BuildingDef d) {
     final a = 0.16 + 0.05 * math.sin(time * 2.2);
-    final x0 = p.x - auraRange, y0 = p.y - auraRange, x1 = p.x + d.w + auraRange, y1 = p.y + d.h + auraRange;
+    final x0 = x - auraRange, y0 = y - auraRange, x1 = x + d.w + auraRange, y1 = y + d.h + auraRange;
     Offset g(num x, num y) => gridToWorld(x.clamp(0, kGrid).toDouble(), y.clamp(0, kGrid).toDouble());
     final area = Path()..addPolygon([g(x0, y0), g(x1, y0), g(x1, y1), g(x0, y1)], true);
     canvas.drawPath(area, Paint()..color = const Color(0xFFFFF1C4).withValues(alpha: a));
@@ -877,7 +884,6 @@ class IslandGame extends FlameGame {
           ..color = const Color(0xFFFFE9A8).withValues(alpha: 0.75)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2 / zoom);
-    _footprint(canvas, p.x, p.y, d, const Color(0xFFFFE9A8));
   }
 
   void _drawFinds(Canvas canvas, ({int x0, int x1, int y0, int y1}) v) {
@@ -892,6 +898,54 @@ class IslandGame extends FlameGame {
       canvas.drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.55), col.withValues(alpha: 0)]));
       paintRes(canvas, f.res, c, f.rare ? 26 : 21);
     }
+  }
+
+  /// Lv.4 and 5: a soft ring of light on the ground.
+  void _drawLevelRing(Canvas canvas, Placement p) {
+    final d = catalog[p.defId]!;
+    final c = gridToWorld(p.x + d.w / 2, p.y + d.h / 2);
+    final k = 0.5 + 0.5 * math.sin(time * 1.6 + p.id);
+    for (final (grow, a) in [(1.02, 0.34), (1.16, 0.16 + 0.12 * k)]) {
+      canvas.drawOval(
+          Rect.fromCenter(center: c, width: d.w * kTileW * grow, height: d.h * kTileH * grow),
+          Paint()
+            ..color = const Color(0xFFFFE9A8).withValues(alpha: a)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3);
+    }
+  }
+
+  /// Twinkles that grow with the level; Lv.5 also gets a floating halo.
+  void _drawLevelSparkle(Canvas canvas, Placement p) {
+    final d = catalog[p.defId]!;
+    final c = gridToWorld(p.x + d.w / 2, p.y + d.h / 2);
+    final n = ((p.level + 1) * (saver ? 0.5 : 1) * math.max(0.4, particleDensity)).round();
+    for (var i = 0; i < n; i++) {
+      final a = time * 0.5 + p.id + i * 2 * math.pi / n;
+      final k = math.pow(math.max(0.0, math.sin(time * 2.1 + i * 1.9 + p.id)), 2).toDouble();
+      if (k < 0.05) continue;
+      final at = c + Offset(math.cos(a) * d.w * kTileW * 0.42, -26.0 * d.w * (0.35 + 0.55 * ((i * 0.37) % 1)) + math.sin(a) * d.h * kTileH * 0.30);
+      _twinkle(canvas, at, (3.0 + 1.1 * p.level) * k, const Color(0xFFFFF3C4).withValues(alpha: 0.95 * k));
+    }
+    if (p.level >= kMaxLevelGlow) {
+      final h = _aboveBuilding(p) + Offset(0, 22 + 2 * math.sin(time * 1.8 + p.id));
+      canvas.drawOval(
+          Rect.fromCenter(center: h, width: 26.0 * d.w + 12, height: 9.0 * d.w + 4),
+          Paint()
+            ..color = const Color(0xFFFFE08A).withValues(alpha: 0.75)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.6);
+    }
+  }
+
+  void _twinkle(Canvas canvas, Offset at, double s, Color color) {
+    final q = s * 0.22;
+    final star = Path()
+      ..addPolygon([
+        at + Offset(0, -s), at + Offset(q, -q), at + Offset(s, 0), at + Offset(q, q), //
+        at + Offset(0, s), at + Offset(-q, q), at + Offset(-s, 0), at + Offset(-q, -q),
+      ], true);
+    canvas.drawPath(star, Paint()..color = color);
   }
 
   /// Bubble over every building that has something to pick up.
@@ -1066,7 +1120,9 @@ class IslandGame extends FlameGame {
     for (final it in items) {
       final o = it.$3;
       if (o is Placement) {
+        if (o.level >= 4) _drawLevelRing(canvas, o);
         _drawBuilding(canvas, o, l, animate: visibleBuildings <= 40 || _nearCentre(o));
+        if (o.level > 1 && !lowDetail) _drawLevelSparkle(canvas, o);
       } else if (o is CreatureActor) {
         _drawCreature(canvas, o, l);
       }
@@ -1101,6 +1157,8 @@ class IslandGame extends FlameGame {
     if (_slow) idx -= idx % 2;
     final key = textureKey(d.framePath(idx), _down);
     var img = textures.get(key);
+    // frame 0 stays warm while the building is on screen: it stands in whenever a frame is late
+    if (idx != 0) textures.get(textureKey(d.framePath(0), _down), request: false);
     // prefetch the next frame so playback never waits on a decode
     if (animate) textures.request(textureKey(d.framePath((idx + (_slow ? 2 : 1)) % meta.frames), _down));
     img ??= _fallbackFrame(d, meta);
@@ -1256,6 +1314,7 @@ class IslandGame extends FlameGame {
     final d = ghostDef;
     if (d == null) return;
     final ok = ghostProblem == PlaceProblem.none;
+    _drawRange(canvas, ghostX, ghostY, d);
     // mint footprint when it fits, pink warning frame when it doesn't
     _footprint(canvas, ghostX, ghostY, d, ok ? const Color(0xFFA6E3C2) : const Color(0xFFF59AB5));
     final ghost = Placement(id: -1, defId: d.id, x: ghostX, y: ghostY, flipped: ghostFlip);
