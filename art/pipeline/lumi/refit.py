@@ -107,6 +107,7 @@ class Refit:
         self.places, self.reliefs = [], []
         self.dd = {"eyes": d["eyes"]} if "eyes" in d.files else {}
         self.know = cv2.imdecode(d["know"], 0).astype(np.float32) / 255 if "know" in d.files else None
+        self.know0 = self.know
         if self.know is not None and MODE == "hero" and "hide" in d.files:
             # the coat right behind an ornament takes the painted-out picture, not the nearest strand in 3D (grey wing on a cream belly)
             h_ = cv2.imdecode(d["hide"], 0).astype(np.float32) / 255
@@ -274,8 +275,9 @@ class Refit:
         c = self.paint(U, V, raw)
         if raw:
             w = w * ss(0.35, 0.75, self.sample(self.a, U, V))[:, None]
-        if self.know is not None and not raw:                     # neighbours and ornaments in front: that colour is not this coat's
-            w = w * self.sample(self.know, U, V)[:, None]
+        kn = self.know0 if o.get("strict") else self.know
+        if kn is not None and not raw:                            # neighbours and ornaments in front: that colour is not this coat's
+            w = w * self.sample(kn, U, V)[:, None]
         M = self.mirror(o)
         Pm, Rm, Nm = (P @ M[:3, :3].T + M[:3, 3]), (R0 @ M[:3, :3].T + M[:3, 3]), N @ M[:3, :3].T
         Um, Vm, _ = self.uvw(Pm)
@@ -284,12 +286,13 @@ class Refit:
         if raw:
             wm = wm * ss(0.35, 0.75, self.sample(self.a, Um, Vm))[:, None]
         if self.know is not None and not raw:
-            wm = wm * self.sample(self.know, Um, Vm)[:, None]
+            wm = wm * self.sample(kn, Um, Vm)[:, None]
         if o.get("strict"):                                       # limb of one colour: ignore pixels that belong to something else
             L_ = np.array([0.2126, 0.7152, 0.0722])
             ref = math.log(float((proc @ L_).mean()) + 0.01)
-            med = math.log(float(np.median((c @ L_)[w[:, 0] > 0.6])) + 0.01) if (w > 0.6).sum() > 50 else ref
-            ok_ = lambda q: ss(1.0, 0.6, np.abs(np.log(q @ L_ + 0.01) - med))[:, None]
+            med = min(ref + 0.4, math.log(float(np.percentile((c @ L_)[w[:, 0] > 0.6], 35)) + 0.01)) if (w > 0.6).sum() > 50 else ref
+            sat = lambda q: (q.max(1) - q.min(1)) / (q.max(1) + 0.02)
+            ok_ = lambda q: (ss(0.75, 0.40, np.log(q @ L_ + 0.01) - med) * ss(0.80, 0.55, sat(q)))[:, None]
             w, wm = w * ok_(c), wm * ok_(cm)
         if self.mode != "hero":                                   # take the one-sided sunlight out: both sides get the same broad tone
             c, cm = self.even(P, R0, Rm, M, c, w, cm, wm, k)
