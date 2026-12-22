@@ -112,6 +112,7 @@ flutter:
     - assets/world/buildings/crystal_lectern/
     - assets/world/buildings/crystal_path/
     - assets/world/buildings/dew_basin/
+    - assets/world/buildings/fluff_sewing_hut/
     - assets/world/buildings/garden_gate/
     - assets/world/buildings/glowmote_jar/
     - assets/world/buildings/hammock_tree/
@@ -130,6 +131,7 @@ flutter:
     - assets/world/buildings/moon_lamp/
     - assets/world/buildings/moonbeam_loft/
     - assets/world/buildings/moss_steps/
+    - assets/world/buildings/mushie_toadstool_ring/
     - assets/world/buildings/mushroom_lamp/
     - assets/world/buildings/music_pavilion/
     - assets/world/buildings/nap_pod/
