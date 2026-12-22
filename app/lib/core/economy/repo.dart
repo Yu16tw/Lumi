@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import '../island.dart';
+import 'drops.dart';
 import 'rules.dart';
 import 'surprises.dart';
 
@@ -51,7 +52,10 @@ class FoundItem {
   final int id, amount, x, y;
   final Res res;
   final bool rare;
-  const FoundItem(this.id, this.res, this.amount, this.x, this.y, this.rare);
+
+  /// Who let it fall; null for what drifts in by itself.
+  final String? friend;
+  const FoundItem(this.id, this.res, this.amount, this.x, this.y, this.rare, [this.friend]);
   factory FoundItem.fromRow(Map<String, Object?> r) => FoundItem(
     r['id'] as int,
     Res.values.byName(r['res'] as String),
@@ -59,6 +63,7 @@ class FoundItem {
     r['grid_x'] as int,
     r['grid_y'] as int,
     r['rare'] == 1,
+    r['creature_id'] as String?,
   );
 }
 
@@ -210,7 +215,9 @@ class EconomyRepo {
       await _buildings(t),
       (await t.query('workshop_jobs', orderBy: 'ready_at, id')).map(Job.fromRow).toList(),
       (await t.query('academy_orders', where: 'delivered_at IS NULL', orderBy: "kind = 'urgent' DESC, id")).map(Order.fromRow).toList(),
-      (await t.query('island_finds', orderBy: 'id')).map(FoundItem.fromRow).toList(),
+      [
+        for (final table in const ['island_finds', 'friend_drops']) ...(await t.query(table, orderBy: 'id')).map(FoundItem.fromRow),
+      ],
       (await t.query('island_gifts', orderBy: 'id')).map(GiftItem.fromRow).toList(),
       (await t.query('letters', orderBy: 'arrived_at DESC, id DESC')).map(LetterItem.fromRow).toList(),
       await _get(t, 'board_due'),
@@ -479,6 +486,78 @@ class EconomyRepo {
           if (grid.standable(x, y)) math.Point(x, y),
     ];
   }
+
+  // ---- what the friends let fall
+  /// [at]: where the friends stand right now, as far as the island knows.
+  Future<int> friendDrops({Map<String, math.Point<int>> at = const {}}) => db.transaction((t) async {
+    final now = _now, seed = await _get(t, 'seed', 7);
+    final lying = <String, int>{};
+    final taken = <math.Point<int>>{};
+    for (final r in await t.query('friend_drops', columns: ['creature_id', 'grid_x', 'grid_y'])) {
+      lying.update(r['creature_id'] as String, (n) => n + 1, ifAbsent: () => 1);
+      taken.add(math.Point(r['grid_x'] as int, r['grid_y'] as int));
+    }
+    List<math.Point<int>>? cells;
+    Map<String, math.Point<int>>? known;
+    var total = lying.values.fold(0, (a, b) => a + b), fell = 0;
+    for (final id in friendSpecs.keys) {
+      final key = 'drop_$id', due = await _get(t, key);
+      final rng = math.Random((seed * 31 + due ~/ 1000) ^ id.hashCode ^ (due == 0 ? now ~/ 1000 : 0));
+      final plan = planDrops(due: due, now: now, lying: lying[id] ?? 0, room: kDropsTotal - total, rng: rng);
+      if (plan.nextAt != due) await _set(t, key, plan.nextAt);
+      for (var i = 0; i < plan.fall; i++) {
+        cells ??= await _openCells(t);
+        if (cells.isEmpty) return fell;
+        known ??= {
+          for (final r in await t.query('creature_states')) r['creature_id'] as String: math.Point(r['grid_x'] as int, r['grid_y'] as int),
+        };
+        final home = at[id] ?? known[id] ?? cells[rng.nextInt(cells.length)];
+        final c = _beside(home, cells, taken, rng);
+        final d = rollDrop(id, rng);
+        await t.insert('friend_drops', {'creature_id': id, 'res': d.res.name, 'amount': d.amount, 'grid_x': c.x, 'grid_y': c.y, 'dropped_at': now});
+        taken.add(c);
+        fell++;
+        total++;
+      }
+    }
+    return fell;
+  });
+
+  /// One of the nearest free cells, not under the feet and not on another drop.
+  static math.Point<int> _beside(math.Point<int> home, List<math.Point<int>> cells, Set<math.Point<int>> taken, math.Random rng) {
+    num far(math.Point<int> c) => (c.x - home.x) * (c.x - home.x) + (c.y - home.y) * (c.y - home.y);
+    final near = [for (final c in cells) if (c != home && !taken.contains(c)) c]..sort((a, b) => far(a).compareTo(far(b)));
+    if (near.isEmpty) return home;
+    return near[rng.nextInt(math.min(5, near.length))];
+  }
+
+  Future<Bundle> pickUpDrop(int dropId) => db.transaction((t) async {
+    final r = await t.query('friend_drops', where: 'id = ?', whereArgs: [dropId]);
+    if (r.isEmpty) return Bundle.empty;
+    final f = FoundItem.fromRow(r.first);
+    await t.delete('friend_drops', where: 'id = ?', whereArgs: [dropId]);
+    final b = Bundle({f.res: f.amount});
+    await _add(t, b);
+    return b;
+  });
+
+  // ---- direct exchange
+  /// Turns finished things into starlight at once. All or nothing.
+  Future<int> exchange(Map<String, int> pieces) => db.transaction((t) async {
+    var stars = 0;
+    for (final e in pieces.entries) {
+      final r = recipeById[e.key];
+      if (r == null || e.value <= 0) continue;
+      final have = Sqflite.firstIntValue(await t.rawQuery('SELECT amount FROM goods WHERE recipe_id = ?', [e.key])) ?? 0;
+      if (have < e.value) throw NotEnough(r.nameZh, e.value - have);
+      await t.execute('UPDATE goods SET amount = amount - ? WHERE recipe_id = ?', [e.value, e.key]);
+      stars += r.price * e.value;
+    }
+    if (stars == 0) return 0;
+    await _add(t, Bundle({Res.starlight: stars}));
+    await _syncXp(t, math.max(1, (effortOf(pieces) * 0.25).round()));
+    return stars;
+  });
 
   /// Picks up one find, or all of them when Chichiro gathers the stardust.
   Future<Bundle> pickUp(int findId) => db.transaction((t) async {

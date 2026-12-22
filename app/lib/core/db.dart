@@ -6,7 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Current database schema version. Bump it only together with a new entry in
 /// [lumiMigrations]; never edit or remove an old migration.
-const kDbVersion = 6;
+const kDbVersion = 7;
 const kDbFile = 'lumi.db';
 
 typedef MigrationStep = Future<void> Function(DatabaseExecutor db);
@@ -28,6 +28,7 @@ final lumiMigrations = <Migration>[
   const Migration(4, '1.3.0', '星光手札、雲海空島（區域、建築收藏、擺放）、毛球空島狀態', _v4),
   const Migration(5, '1.4.0', '中度經營：四種資源、建築等級、工坊、訂單、駐點、驚喜掉落、漂浮信箱、學院等級', _v5),
   Migration(6, '1.4.0', '空島藍圖（三組擺設快照）與小遊戲紀錄', _v6),
+  Migration(7, '1.4.0', '毛球每幾分鐘掉落的星光與素材', _v7),
 ];
 
 const builtinCategories = <List<Object>>[
@@ -341,6 +342,16 @@ Future<void> _v6(DatabaseExecutor db) async {
     day_plays INTEGER NOT NULL DEFAULT 0)''');
 }
 
+/// What the friends let fall and nobody has picked up yet. One new table.
+Future<void> _v7(DatabaseExecutor db) => db.execute('''CREATE TABLE friend_drops(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    creature_id TEXT NOT NULL,
+    res TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    grid_x INTEGER NOT NULL,
+    grid_y INTEGER NOT NULL,
+    dropped_at INTEGER NOT NULL)''');
+
 const kIslandWelcomeGifts = ['cream_cloud_house', 'starry_fountain'];
 
 Future<void> runMigrations(DatabaseExecutor db, int from, int to, List<Migration> migrations) async {
@@ -377,6 +388,9 @@ class DbOpenResult {
   bool get ok => db != null;
 }
 
+/// Puts a copy of the database aside before an upgrade; returns where.
+typedef CopyAside = Future<String> Function(String path, String backupDir, String tag);
+
 /// Opens (and if needed upgrades) the LUMI database without ever deleting it.
 ///
 /// * Before an upgrade the database file is copied to [backupDir].
@@ -389,22 +403,26 @@ Future<DbOpenResult> openLumiDb({
   required String backupDir,
   int target = kDbVersion,
   List<Migration>? migrations,
+  CopyAside copyAside = backupDbFile,
+
+  /// Browsers allow only one connection per database, shared by everyone.
+  bool shared = false,
 }) async {
   final migs = migrations ?? lumiMigrations;
   var from = 0;
   String? backup;
   try {
     if (await factory.databaseExists(path)) {
-      final peek = await factory.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+      final peek = await factory.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: shared));
       from = await peek.getVersion();
       await peek.close();
-      if (from > 0 && from < target) backup = await backupDbFile(path, backupDir, 'v$from-before-v$target');
+      if (from > 0 && from < target) backup = await copyAside(path, backupDir, 'v$from-before-v$target');
     }
     final db = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: target,
-        singleInstance: false,
+        singleInstance: shared,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, v) => runMigrations(db, 0, v, migs),
         onUpgrade: (db, o, n) => runMigrations(db, o, n, migs),
@@ -416,7 +434,7 @@ Future<DbOpenResult> openLumiDb({
     Database? ro;
     try {
       if (await factory.databaseExists(path)) {
-        ro = await factory.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+        ro = await factory.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: shared));
       }
     } catch (_) {}
     return DbOpenResult(error: e, fromVersion: from, backupPath: backup, readOnly: ro);

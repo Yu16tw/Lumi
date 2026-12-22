@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
@@ -133,7 +134,9 @@ class _IslandScreenState extends State<IslandScreen> {
         _game = game;
         _inv = {...snap.inventory};
         _starlight = snap.starlight;
-        _life = IslandLife(EconomyRepo(store.db, catalog, clock: store.clock), store.prefs)..addListener(_onLife);
+        _life = IslandLife(EconomyRepo(store.db, catalog, clock: store.clock), store.prefs)
+          ..whereabouts = (() => {for (final a in game.actors) a.id: math.Point(a.x.floor(), a.y.floor())})
+          ..addListener(_onLife);
       });
       await _arrive(greet: true);
       final welcome = await _life!.repo.welcomeWaiting;
@@ -173,7 +176,7 @@ class _IslandScreenState extends State<IslandScreen> {
   void _syncGame() {
     final l = _life!, g = _game!;
     g
-      ..finds = l.snap.finds
+      ..showFinds(l.snap.finds)
       ..harvests = l.ready
       ..auraRange = kAuraRange + (l.crew.has('vera') ? 1 : 0);
   }
@@ -244,7 +247,14 @@ class _IslandScreenState extends State<IslandScreen> {
   }
 
   Future<void> _pickFind(FoundItem f) async {
-    final all = _life!.crew.has('chichiro') ? _life!.snap.finds : [f];
+    if (f.friend != null) {
+      final b = await _trade((r) => r.pickUpDrop(f.id));
+      if (b == null || b.isEmpty) return;
+      cue(Cue.catchStar);
+      _game?.popAtCell(f.x, f.y, '${resNames[f.res]} +${f.amount}', f.res);
+      return;
+    }
+    final all = _life!.crew.has('chichiro') ? _life!.snap.finds.where((x) => x.friend == null).toList() : [f];
     final b = await _trade((r) => r.pickUp(f.id));
     if (b == null || b.isEmpty) return;
     cue(Cue.find);

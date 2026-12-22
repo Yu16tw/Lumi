@@ -177,7 +177,7 @@ void main() {
           final o = draftOrder(rng, 1 + i % 30, kind: k);
           expect(o.wants, isNotEmpty);
           expect(o.wants.keys.every((r) => recipeById[r]!.level <= 1 + i % 30), isTrue);
-          final f = o.starlight / orderValue(o.wants);
+          final f = o.starlight / directValue(o.wants);
           k == OrderKind.normal ? normal += f : urgent += f;
         }
         expect(nextBoardDelayMs(rng), inInclusiveRange(60 * min, 120 * min));
@@ -494,16 +494,18 @@ void main() {
         await put(catalog.defs.firstWhere((d) => d.category == c && d.w == 2).id, x, c == 'academy' ? 20 : 14);
       }
       final start = (await eco.load()).stock[Res.starlight];
+      var direct = 0;
       for (var visit = 0; visit < 7 * 5; visit++) {
         later(Duration(hours: visit % 5 == 4 ? 8 : 4));
         await eco.arrive();
+        await eco.friendDrops();
         await eco.finishJobs();
         for (final b in (await eco.load()).buildings) {
           await eco.collect(b.placementId);
         }
         var s = await eco.load();
         for (final f in s.finds) {
-          await eco.pickUp(f.id);
+          f.friend == null ? await eco.pickUp(f.id) : await eco.pickUpDrop(f.id);
         }
         for (final g in s.gifts) {
           await eco.openGift(g.id);
@@ -515,14 +517,24 @@ void main() {
           await eco.deliver(o.id).catchError((_) => 0);
         }
         s = await eco.load();
-        final wanted = [for (final o in s.orders) ...o.wants.keys];
+        // what no order asks for is exchanged directly
+        final asked = {for (final o in s.orders) ...o.wants.keys};
+        final spare = {for (final e in s.goods.entries) if (!asked.contains(e.key) && recipeById.containsKey(e.key) && e.value > 0) e.key: e.value};
+        if (spare.isNotEmpty) direct += await eco.exchange(spare);
+        final wanted = [for (final o in s.orders) ...o.wants.keys, for (final r in recipesAt(s.level).reversed) r.id];
         for (final r in wanted) {
           await eco.craft(r).catchError((_) {});
         }
       }
       final s = await eco.load();
       final perDay = (s.stock[Res.starlight] - start) / 7;
-      expect(perDay, inInclusiveRange(250, 2500), reason: 'per day: $perDay');
+      // generous, but the hundred buildings and all clouds still last for weeks
+      final everything = catalog.defs.fold(0, (a, d) => a + d.cost) + zoneCosts.values.fold(0, (a, b) => a + b);
+      final days = everything / perDay;
+      // ignore: avoid_print
+      print('per day $perDay, of that direct ${direct / 7}; everything costs $everything = $days days; level ${s.level}');
+      expect(days, inInclusiveRange(9, 45), reason: 'per day: $perDay');
+      expect(direct, greaterThan(0));
       expect(s.level, inInclusiveRange(4, 16), reason: 'level ${s.level}');
     });
   });

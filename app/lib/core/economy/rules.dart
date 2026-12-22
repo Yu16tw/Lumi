@@ -103,7 +103,7 @@ final friendSpecs = <String, FriendSpec>{
     FriendSpec('lumia', '露米婭', Post.orders, '訂單板多 1 張，特別急件報酬提升', _hours(8, 19)),
     FriendSpec('puffy', '帕菲', Post.garden, '星露產量提升，植物更快熟成', _hours(5, 17)),
     FriendSpec('fiona', '菲歐娜', Post.lighting, '景觀共鳴更強，驚喜大獎機率提升', _hours(17, 19), normal: 0.19),
-    FriendSpec('noah', '諾亞星', Post.academy, '被動星光提升，升級需要的碎片減少', _hours(17, 0)),
+    FriendSpec('noah', '諾亞', Post.academy, '被動星光提升，升級需要的碎片減少', _hours(17, 0)),
     FriendSpec('milulu', '米露露', Post.whimsical, '趣味事件與小禮物機率提升', _hours(8, 17)),
     FriendSpec('yulian', '尤莉安', Post.observatory, '魔法碎片產量提升', _hours(17, 2)),
     FriendSpec('nimo', '妮夢', Post.cloudHomes, '雲絮產量提升，離線累積延長到 8 小時', _hours(8, 17)),
@@ -335,27 +335,35 @@ double readiness(Producer p, Iterable<Producer> all, int now, {Crew crew = Crew.
 class Recipe {
   final String id, nameZh;
   final int dew, cloud, shard, minutes, level;
-  const Recipe(this.id, this.nameZh, this.dew, this.cloud, this.shard, this.minutes, {this.level = 1});
+
+  /// Starlight for one piece when it is exchanged directly. Orders pay more.
+  final int price;
+  const Recipe(this.id, this.nameZh, this.dew, this.cloud, this.shard, this.minutes, this.price, {this.level = 1});
+
+  /// Learned later, worth much more.
+  bool get advanced => level > 1;
+  String get picture => 'assets/items/$id.webp';
 
   Bundle get cost => Bundle({if (dew > 0) Res.dew: dew, if (cloud > 0) Res.cloud: cloud, if (shard > 0) Res.shard: shard});
 
-  /// Starlight worth of one piece: materials plus a little for the waiting.
-  int get value => (dew * 2 + cloud * 2 + shard * 8 + minutes * 0.3).round();
+  /// Effort in one piece: materials plus a little for the waiting. Experience
+  /// follows this and not the price, so a good price never rushes the levels.
+  int get effort => (dew * 2 + cloud * 2 + shard * 8 + minutes * 0.3).round();
 
   int craftMs({Crew crew = Crew.nobody, int hour = 12}) => (minutes * 60000 * (1 - crew.bonus('doris', hour))).round();
 }
 
 const recipes = <Recipe>[
-  Recipe('cloud_candy', '雲朵糖', 1, 2, 0, 10),
-  Recipe('dew_bouquet', '晨露花束', 4, 1, 0, 20),
-  Recipe('moon_tea', '月光茶', 3, 0, 1, 20),
-  Recipe('wish_cake', '星願糕', 2, 2, 1, 30),
-  Recipe('mist_perfume', '霧氣香氛', 2, 3, 1, 30),
-  Recipe('aurora_jelly', '極光果凍', 5, 2, 1, 40, level: 6),
-  Recipe('starmap_cookie', '星圖餅乾', 3, 4, 2, 45, level: 10),
-  Recipe('dream_pillow', '夢境枕', 2, 9, 2, 60, level: 14),
-  Recipe('rainbow_nectar', '彩虹蜜露', 10, 3, 2, 60, level: 18),
-  Recipe('glass_lantern', '琉璃小夜燈', 4, 4, 5, 75, level: 23),
+  Recipe('cloud_candy', '雲朵糖', 1, 2, 0, 10, 25),
+  Recipe('dew_bouquet', '晨露花束', 4, 1, 0, 20, 45),
+  Recipe('moon_tea', '月光茶', 3, 0, 1, 20, 60),
+  Recipe('wish_cake', '星願糕', 2, 2, 1, 30, 80),
+  Recipe('mist_perfume', '霧氣香氛', 2, 3, 1, 30, 95),
+  Recipe('aurora_jelly', '極光果凍', 5, 2, 1, 40, 130, level: 6),
+  Recipe('starmap_cookie', '星圖餅乾', 3, 4, 2, 45, 175, level: 10),
+  Recipe('dream_pillow', '夢境枕', 2, 9, 2, 60, 230, level: 14),
+  Recipe('rainbow_nectar', '彩虹蜜露', 10, 3, 2, 60, 285, level: 18),
+  Recipe('glass_lantern', '琉璃小夜燈', 4, 4, 5, 75, 350, level: 23),
 ];
 
 final recipeById = {for (final r in recipes) r.id: r};
@@ -404,8 +412,13 @@ class OrderDraft {
   const OrderDraft(this.kind, this.customer, this.wants, this.starlight, this.xp);
 }
 
-/// Starlight for a list of goods. Doris' bonus is applied on delivery.
-int orderValue(Map<String, int> wants) => wants.entries.fold(0, (a, e) => a + recipeById[e.key]!.value * e.value);
+/// Starlight for a list of goods when exchanged directly.
+int directValue(Map<String, int> goods) => goods.entries.fold(0, (a, e) => a + (recipeById[e.key]?.price ?? 0) * e.value);
+int effortOf(Map<String, int> goods) => goods.entries.fold(0, (a, e) => a + (recipeById[e.key]?.effort ?? 0) * e.value);
+
+/// An order always pays clearly more than the direct exchange. Doris' bonus is
+/// applied on delivery.
+const kOrderFactorMin = 1.4, kOrderFactorMax = 1.8;
 
 OrderDraft draftOrder(math.Random rng, int academyLevel, {OrderKind kind = OrderKind.normal, Crew crew = Crew.nobody, int hour = 12}) {
   final pool = recipesAt(academyLevel);
@@ -416,11 +429,10 @@ OrderDraft draftOrder(math.Random rng, int academyLevel, {OrderKind kind = Order
     final r = pool[math.max(rng.nextInt(pool.length), rng.nextInt(pool.length))];
     wants.putIfAbsent(r.id, () => 1 + rng.nextInt(r.minutes >= 45 ? 2 : 3));
   }
-  final factor = 1.6 + rng.nextDouble() * 0.5;
-  var stars = orderValue(wants) * factor;
-  if (kind == OrderKind.urgent) stars *= (1.5 + rng.nextDouble() * 0.5) * (1 + crew.bonus('lumia', hour));
+  var factor = kOrderFactorMin + rng.nextDouble() * (kOrderFactorMax - kOrderFactorMin);
+  if (kind == OrderKind.urgent) factor *= (1.5 + rng.nextDouble() * 0.5) * (1 + crew.bonus('lumia', hour));
   final customer = friendSpecs.keys.elementAt(rng.nextInt(friendSpecs.length));
-  return OrderDraft(kind, customer, wants, math.max(10, stars.round()), math.max(5, (stars * 0.5).round()));
+  return OrderDraft(kind, customer, wants, (directValue(wants) * factor).ceil(), math.max(5, (effortOf(wants) * factor * 0.56).round()));
 }
 
 /// New board every one to two hours.

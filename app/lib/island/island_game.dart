@@ -161,7 +161,7 @@ class IslandGame extends FlameGame {
     this.toast,
     this.loadMeta,
     TextureCache<ui.Image>? textures,
-  }) : textures = textures ?? imageTextureCache() {
+  }) : textures = textures ?? (kIsWeb ? imageTextureCache(budgetBytes: 96 << 20) : imageTextureCache()) {
     // Everything the Flutter overlay reads is ready before the first frame;
     // onLoad only adds the async parts (shaders, sprite metadata).
     grid = IslandGrid(catalog: catalog, unlocked: snapshot.unlocked, placements: snapshot.placements);
@@ -420,6 +420,10 @@ class IslandGame extends FlameGame {
   @override
   void update(double dt) {
     super.update(dt);
+    if (_fallAge.isNotEmpty) {
+      _fallAge.updateAll((_, a) => a + dt);
+      _fallAge.removeWhere((_, a) => a > 0.8);
+    }
     time += dt;
     for (final k in _dissolving.keys.toList()) {
       _dissolving[k] = _dissolving[k]! + dt / 1.8;
@@ -770,6 +774,26 @@ class IslandGame extends FlameGame {
     if (p != null) _popAt(_aboveBuilding(p), text, res);
   }
 
+  final Map<int, double> _fallAge = {};
+  Set<int>? _dropsSeen;
+
+  /// Finds and what the friends let fall. New drops fall down in front of the
+  /// player; those that were already there when the island opened just lie.
+  void showFinds(List<FoundItem> all) {
+    final ids = {for (final f in all) if (f.friend != null) f.id};
+    final seen = _dropsSeen;
+    if (seen != null) {
+      for (final f in all) {
+        if (f.friend == null || seen.contains(f.id)) continue;
+        _fallAge[f.id] = 0;
+        _burst(gridToWorld(f.x + 0.5, f.y + 0.5) - const Offset(0, 14), resColors[f.res]!, 6);
+      }
+    }
+    _dropsSeen = ids;
+    _fallAge.removeWhere((id, _) => !ids.contains(id));
+    finds = all;
+  }
+
   void popAtCell(int x, int y, String text, Res res) => _popAt(gridToWorld(x + 0.5, y + 0.5) - const Offset(0, 20), text, res);
 
   void _popAt(Offset world, String text, Res res) {
@@ -994,12 +1018,23 @@ class IslandGame extends FlameGame {
     for (final f in finds) {
       if (f.x < v.x0 || f.x > v.x1 || f.y < v.y0 || f.y > v.y1) continue;
       final ground = gridToWorld(f.x + 0.5, f.y + 0.5);
-      final up = 14 + 4 * math.sin(_t * 2.4 + f.id);
+      // let go by a friend: it drops out of the air and bounces once
+      final age = f.friend == null ? null : _fallAge[f.id];
+      final air = age == null || calm ? 0.0 : (age < 0.45 ? 90 * (1 - math.pow(age / 0.45, 2)) : 16 * math.sin((age - 0.45) / 0.35 * math.pi).abs() * (1 - (age - 0.45) / 0.35));
+      final up = 14 + 4 * math.sin(_t * 2.4 + f.id) + air;
       final c = ground - Offset(0, up);
       final col = resColors[f.res]!;
       canvas.drawOval(Rect.fromCenter(center: ground, width: 22, height: 9), Paint()..color = col.withValues(alpha: 0.28));
       final glow = 17 + 3 * math.sin(_t * 3 + f.id * 1.7) + (f.rare ? 6 : 0);
       canvas.drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.55), col.withValues(alpha: 0)]));
+      if (f.friend != null) {
+        // three slow motes that circle upwards, easy to notice from afar
+        for (var i = 0; i < 3; i++) {
+          final k = calm ? i / 3 : (_t * 0.45 + i / 3 + f.id * 0.13) % 1;
+          final a = k * 5 + i * 2.1 + f.id;
+          canvas.drawCircle(c + Offset(math.cos(a) * 15, 8 - 34 * k), 2.6 * (1 - k) + 0.6, Paint()..color = Color.lerp(col, const Color(0xFFFFFFFF), 0.5)!.withValues(alpha: 0.9 * math.sin(math.pi * k)));
+        }
+      }
       paintRes(canvas, f.res, c, f.rare ? 26 : 21);
     }
   }
