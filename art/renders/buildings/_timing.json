@@ -758,5 +758,13 @@
   "build_s": 0.5,
   "frame_s": 71.1,
   "total_s": 854.1
+ },
+ "bubble_machine": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 25.3,
+  "total_s": 304.0
  }
 }

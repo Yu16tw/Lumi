@@ -1819,5 +1819,20 @@
   "edge_fringe_frac": 0.0,
   "edges_clean": true,
   "pass": true
+ },
+ "bubble_machine": {
+  "id": "bubble_machine",
+  "frames": 12,
+  "res": 512,
+  "step_median": 0.0034712571650743484,
+  "step_max": 0.004492749460041523,
+  "wrap": 0.0028267495799809694,
+  "loop_seamless": true,
+  "transparent_frac": 0.7595634460449219,
+  "corners_clear": true,
+  "edge_pixels": 6527,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }

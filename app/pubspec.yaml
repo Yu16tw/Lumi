@@ -95,6 +95,7 @@ flutter:
     - assets/world/buildings/berry_bush/
     - assets/world/buildings/blossom_tree/
     - assets/world/buildings/brook_bridge/
+    - assets/world/buildings/bubble_machine/
     - assets/world/buildings/bubble_spring/
     - assets/world/buildings/cafe_cart/
     - assets/world/buildings/candle_cluster/
@@ -124,6 +125,7 @@ flutter:
     - assets/world/buildings/hanging_planter/
     - assets/world/buildings/hearth_firepit/
     - assets/world/buildings/herb_planter/
+    - assets/world/buildings/hot_air_balloon/
     - assets/world/buildings/hot_spring/
     - assets/world/buildings/library_rotunda/
     - assets/world/buildings/lily_pond/
@@ -151,6 +153,7 @@ flutter:
     - assets/world/buildings/puff_slide_hill/
     - assets/world/buildings/puff_strawberry_cushion/
     - assets/world/buildings/rain_cloud_planter/
+    - assets/world/buildings/rainbow_slide/
     - assets/world/buildings/reading_nook/
     - assets/world/buildings/rose_arch/
     - assets/world/buildings/scroll_archive/
