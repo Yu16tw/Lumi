@@ -310,5 +310,45 @@
   "build_s": 0.4,
   "frame_s": 47.5,
   "total_s": 760.4
+ },
+ "planetarium_dome": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 0.7,
+  "frame_s": 95.8,
+  "total_s": 1150.1
+ },
+ "meteor_catcher": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 38.2,
+  "total_s": 458.2
+ },
+ "cloud_bench": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 15.5,
+  "total_s": 186.1
+ },
+ "tea_gazebo": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.7,
+  "frame_s": 58.5,
+  "total_s": 702.6
+ },
+ "hammock_tree": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 24.3,
+  "total_s": 291.9
  }
 }
