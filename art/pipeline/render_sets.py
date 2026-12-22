@@ -11,7 +11,6 @@ scale and the same ground line, so views, poses and animation frames line up
 1:1 when swapped in the game.
 """
 import argparse
-import importlib
 import json
 import math
 import os
@@ -26,7 +25,7 @@ import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 from lumi import materials as M  # noqa: E402
-from lumi import scene  # noqa: E402
+from lumi import creatures, scene  # noqa: E402
 
 POSES = ["idle", "happy", "sleep", "interact"]
 VIEWS = {"front": 0, "three_quarter": -35, "side": -90, "back": 180}
@@ -144,13 +143,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("creature")
     ap.add_argument("jobs", nargs="?", default="turn,poses,expr,anim")
-    ap.add_argument("--out", default=os.path.join(HERE, "..", "renders"))
+    ap.add_argument("--out", default=os.path.join(HERE, "..", "renders", "legacy6"))
     ap.add_argument("--quick", action="store_true", help="low-res preview of every job")
     ap.add_argument("--only", default="", help="comma separated subset of items")
     args = ap.parse_args()
 
     name = args.creature
-    mod = importlib.import_module(f"lumi.creatures.{name}")
+    mod = creatures.load(name)
     out = os.path.abspath(os.path.join(args.out, name))
     q = 0.4 if args.quick else 1.0
     R = lambda n: max(96, int(n * q))

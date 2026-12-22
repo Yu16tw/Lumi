@@ -13,11 +13,11 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from .. import face as F
-from .. import fur, geo
-from .. import materials as M
-from .. import palette as P
-from . import base as B
+from ... import face as F
+from ... import fur, geo
+from ... import materials as M
+from ... import palette as P
+from .. import base as B
 
 COL = dict(
     white=("#E9E4E0", "#FFFFFF"), pink_skin="#EDB2AE", face="#F2C2BC", face_edge="#EBA9A6",

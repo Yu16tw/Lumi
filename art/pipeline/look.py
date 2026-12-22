@@ -4,14 +4,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector
 import render_sets as RS
-from lumi import scene, ultra as U
+from lumi import creatures, scene, ultra as U
 ap = argparse.ArgumentParser()
 ap.add_argument("c"); ap.add_argument("--yaw", type=float, default=20); ap.add_argument("--pitch", type=float, default=0)
 ap.add_argument("--res", type=int, default=480); ap.add_argument("--spp", type=int, default=40)
 ap.add_argument("--hs", type=float, default=1.0); ap.add_argument("--size", type=float, default=2.2)
 ap.add_argument("--pose", default="idle"); ap.add_argument("--expr"); ap.add_argument("--out", required=True)
 a = ap.parse_args()
-mod = importlib.import_module(f"lumi.creatures.{a.c}")
+mod = creatures.load(a.c)
 RS.setup(a.res, a.spp); t = time.time()
 bd = mod.build(pose=a.pose, expr=a.expr, hair_scale=a.hs); print("build", time.time() - t)
 U.lights(bd.center, **mod.LIGHT)

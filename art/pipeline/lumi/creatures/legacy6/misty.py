@@ -13,11 +13,11 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-from .. import face as F
-from .. import fur, geo
-from .. import materials as M
-from .. import palette as P
-from . import base as B
+from ... import face as F
+from ... import fur, geo
+from ... import materials as M
+from ... import palette as P
+from .. import base as B
 
 COL = dict(
     top=("#8A66D4", "#B79CEE"), upper=("#9A86DC", "#C9BDF4"), mid=("#7287D8", "#A5B6EE"),

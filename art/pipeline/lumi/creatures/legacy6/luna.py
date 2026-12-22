@@ -12,11 +12,11 @@ import math
 import numpy as np
 from mathutils import Matrix, Vector
 
-from .. import face as F
-from .. import fur, geo
-from .. import palette as P
-from .. import ultra as U
-from . import base as B
+from ... import face as F
+from ... import fur, geo
+from ... import palette as P
+from ... import ultra as U
+from .. import base as B
 
 COL = dict(
     in_root="#9A52D8", in_tip="#EDBFF8",        # hood next to the face

@@ -8,7 +8,6 @@ Writes PNGs to art/renders/world and, for "home", a JSON file with the screen
 positions of the creature spawn spots so the app can place its sprites.
 """
 import argparse
-import importlib
 import json
 import math
 import os
@@ -23,7 +22,7 @@ from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 from lumi import materials as M  # noqa: E402
-from lumi import scene, world  # noqa: E402
+from lumi import creatures, scene, world  # noqa: E402
 
 CREATURE_SCALE = 0.62
 FACING = {"puff": 8, "misty": -10, "luna": 14, "stella": -18, "mushie": 22, "fluff": -14}
@@ -46,7 +45,7 @@ def setup(w, h, spp):
 def add_creatures(hs=0.6):
     spots = world.spawn_points()
     for name, (x, y) in spots.items():
-        mod = importlib.import_module(f"lumi.creatures.{name}")
+        mod = creatures.load(name)
         t = time.time()
         kw = {"props": True} if name == "mushie" else {}
         bd = mod.build(pose="idle", hair_scale=hs, **kw)

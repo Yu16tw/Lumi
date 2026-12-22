@@ -9,11 +9,11 @@ facing forward (sitting pose).
 import numpy as np
 from mathutils import Vector
 
-from .. import face as F
-from .. import fur, geo
-from .. import materials as M
-from .. import palette as P
-from . import base as B
+from ... import face as F
+from ... import fur, geo
+from ... import materials as M
+from ... import palette as P
+from .. import base as B
 
 COL = dict(
     fur_low=("#E294AE", "#F8D2DE"), fur_mid=("#ECAABF", "#FEE8EF"), fur_top=("#F1BACB", "#FFF6F9"),

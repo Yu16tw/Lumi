@@ -11,11 +11,11 @@ import math
 import numpy as np
 from mathutils import Matrix, Vector
 
-from .. import face as F
-from .. import fur, geo
-from .. import materials as M
-from .. import palette as P
-from . import base as B
+from ... import face as F
+from ... import fur, geo
+from ... import materials as M
+from ... import palette as P
+from .. import base as B
 
 COL = dict(
     white=("#E6EAF5", "#FFFFFF"), crown=("#5DB6E2", "#C4EDFA"), crown_deep="#3E9FD6",
