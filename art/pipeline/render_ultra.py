@@ -305,104 +305,124 @@ def main():
     pitch0 = mod.SHOT["pitch"] if friend else SHOT_PITCH
     msize, mcenter = fr.get("move_size", size * 1.12), Vector(fr.get("move_center", list(center)))
     log = []
+    STUDIO = ("Key", "Fill", "RimL", "RimR", "Top")
 
-    def stage(yaw, pitch, r=res, osize=size, target=center, light_yaw=0.0):
+    def turn_studio(deg):
+        """Turn the studio lights only: the friend's own lamps (pearl, candle) stay where they are."""
+        T = Matrix.Rotation(math.radians(deg), 4, "Z")
+        for o in bpy.data.objects:
+            if o.type == "LIGHT" and o.parent is None and o.name.split(".")[0] in STUDIO:
+                o.matrix_world = T @ o.matrix_world
+
+    def studio(light_yaw=0.0):
+        """Lights, camera and the night output of a freshly built scene."""
         U.lights(center, **R.light(mod))
         B_update()                       # matrix_world must exist before the rig is turned
         if light_yaw:
-            RM.turn_lights(light_yaw)
+            turn_studio(light_yaw)
         cam = scene.camera(loc=(0, -10, 1), target=tuple(center), lens=70)
-        scene.set_camera(cam, tuple(target), 12, yaw, pitch, ortho_scale=osize)
         return cam, (RB.emit_output(bpy.context.scene) if emit else None)
 
-    def go(items, build, prepare):
-        """items: [(filename, fn-before-render)] sharing one built scene."""
-        todo = [(f, fn) for f, fn in items if (not only or any(o in f for o in only))
-                and not os.path.exists(os.path.join(out, f))]
-        if not todo:
+    def aim(cam, yaw, pitch, osize=size, target=center, r=res):
+        RS.res(r, spp)
+        scene.set_camera(cam, tuple(target), 12, yaw, pitch, ortho_scale=osize)
+        B_update()
+
+    def wanted(f):
+        return (not only or any(o in f for o in only)) and not os.path.exists(os.path.join(out, f))
+
+    def run(build, parts, light_yaw=0.0):
+        """One built friend for several sets of pictures.
+        parts: (prepare(bd, cam) -> object for the frames, [(file, fn(object, cam))])"""
+        parts = [(prep, [(f, fn) for f, fn in items if wanted(f)]) for prep, items in parts]
+        parts = [(prep, items) for prep, items in parts if items]
+        if not parts:
             return
         os.makedirs(out, exist_ok=True)
-        ctx = build()
-        cam, eo = prepare()
-        for f, fn in todo:
-            fn(ctx, cam)
-            s = shot(os.path.join(out, f), eo)
-            log.append(s)
-            print(f"  {name} {f} {s:.1f}s", flush=True)
+        t = time.time()
+        bd = build()
+        cam, eo = studio(light_yaw)
+        print(f"  {name} built in {time.time() - t:.0f}s for {sum(len(i) for _, i in parts)} pictures", flush=True)
+        for prep, items in parts:
+            ctx = prep(bd, cam)
+            for f, fn in items:
+                fn(ctx, cam)
+                s = shot(os.path.join(out, f), eo)
+                log.append(s)
+                print(f"  {name} {f} {s:.1f}s", flush=True)
 
-    def builder(pose, expr=None, r=res, **kw):
-        mode = kw.pop("mode", "hero")
-
+    def builder(pose, expr=None, mode="hero"):
         def b():
             R.MODE = mode                                  # light and ornaments of the picture, or even light for the other sides
-            configure(r, spp, emit).render.use_persistent_data = not kw.pop("anim", False)      # moving hair: keep only one copy in memory
-            if a.quick:
-                kw["hair_scale"] = 0.15
-            return mod.build(pose=pose, expr=expr, **kw)
+            configure(res, spp, emit).render.use_persistent_data = False      # moving hair: keep only one copy in memory
+            return mod.build(pose=pose, expr=expr, **({"hair_scale": 0.15} if a.quick else {}))
         return b
 
-    if "turn" in jobs:
-        lit = [0.0]
+    def still(fn=lambda cam: None):
+        return lambda bd, cam: (fn(cam), bd)[1]
+    nop = lambda ctx, cam: None
+    tz, cs = getattr(mod, "CLOSEUP", None) or RS.CLOSEUP[name]
+    close = still(lambda cam: aim(cam, yaw0 if friend else -8, pitch0 if friend else 4, osize=cs, target=Vector((0, 0, tz))))
+    front = still(lambda cam: aim(cam, yaw0, pitch0))
+    mode = RM.MODE[name]
+    meta = dict(creature=name, mode=mode, frames=N, fps=FPS["move"], res=res, directions=list(RM.DIRS), clips={})
+    for stem in [f"{mode}_{d}" for d in RM.DIRS] + ["interact"]:
+        meta["clips"][stem] = dict(frames=N, fps=FPS["interact" if stem == "interact" else "move"], loop=True)
 
-        def setv(yaw):
-            def f(bd, cam):                        # turntable: the studio turns with the camera
-                RM.turn_lights(yaw - lit[0])
-                lit[0] = yaw
-                scene.set_camera(cam, tuple(center), 12, yaw, SHOT_PITCH, ortho_scale=size)
-            return f
-        go([(f"turn_{v}.png", setv(y)) for v, y in RS.VIEWS.items() if not (friend and v == "three_quarter")], builder("idle", mode="round"),
-           lambda: stage(0, SHOT_PITCH))
-        if friend:                                       # the three-quarter view is the view of the owner's picture
-            go([("turn_three_quarter.png", lambda bd, cam: None)], builder("idle"), lambda: stage(yaw0, pitch0))
-        # the card is shown large, so it gets its own 1024 px three-quarter view
-        lit[0] = 0.0
-        cy = yaw0 if friend else -20
-        go([("card_src.png", (lambda bd, cam: None) if friend else setv(cy))], builder("idle", r=1024 if not a.quick else 256),
-           lambda: stage(cy, pitch0))
-    if "poses" in jobs:
-        for p in RS.POSES:
-            go([(f"pose_{p}.png", lambda bd, cam: None)], builder(p), lambda: stage(yaw0, pitch0))
-    if "expr" in jobs:
-        tz, cs = getattr(mod, "CLOSEUP", None) or RS.CLOSEUP[name]
-        dflt = mod.EXPR_DEFAULT["idle"]
-        for lab, e in [("default", dflt)] + [(e, e) for e in RS.EXPRESSIONS]:
-            go([(f"expr_{lab}.png", lambda bd, cam: None)], builder("idle", e),
-               lambda: stage(yaw0 if friend else -8, pitch0 if friend else 4, osize=cs, target=Vector((0, 0, tz))))
-    if "anim" in jobs:
-        def stage_clip():                             # also notes where the feet are in the picture
-            cam, eo = stage(yaw0, pitch0)
-            B_update()
+    def clip_part(clip):
+        def prep(bd, cam):                                # also notes where the feet are in the picture
+            aim(cam, yaw0, pitch0)
             json.dump(dict(res=res, size=size, anchor_px=RM.anchor_px(cam, res)), open(os.path.join(out, "stage.json"), "w"))
-            return cam, eo
-        for clip in ("idle", "happy", "sleep"):
-            def mk(i):
-                return lambda act, cam: act.pose(i)
-            go([(f"anim_{clip}_{i:02d}.png", mk(i)) for i in range(N)],
-               lambda c=clip: Actor(builder(c, anim=True)(), name, c), stage_clip)
-    if "move" in jobs:
-        mode = RM.MODE[name]
-        meta = dict(creature=name, mode=mode, frames=N, fps=FPS["move"], res=res, directions=list(RM.DIRS), clips={})
-        for clip, d in [("move", d) for d in RM.DIRS] + [("interact", "fl")]:
+            return Actor(bd, name, clip)
+        return prep, [(f"anim_{clip}_{i:02d}.png", (lambda act, cam, i=i: act.pose(i))) for i in range(N)]
+
+    def move_parts(clip):
+        who = {}
+
+        def part(d):
             stem = f"{mode}_{d}" if clip == "move" else "interact"
-            meta["clips"][stem] = dict(frames=N, fps=FPS[clip], loop=True)
 
-            def bld(c=clip, d=d):
-                bd = builder("interact" if c == "interact" else "walk" if "walk" in mod.POSES else "idle", anim=True, mode="round")()
-                act = Actor(bd, name, c, mode)
+            def prep(bd, cam):
+                act = who.setdefault("act", None) or who.update(act=Actor(bd, name, clip, mode)) or who["act"]
                 bd.root.rotation_euler = (0, 0, math.radians(RM.DIRS[d]))
-                return act
-
-            def prep():
-                cam, eo = stage(RM.CAM_YAW, RM.CAM_PITCH, osize=msize, target=mcenter + Vector((0, 0, 0.12 if msize != size * 1.12 else 0.12)), light_yaw=RM.CAM_YAW)
-                B_update()
-                meta["anchor_px"] = RM.anchor_px(cam, res)
-                meta["px_per_unit"] = round(res / msize, 3)
+                aim(cam, RM.CAM_YAW, RM.CAM_PITCH, osize=msize, target=mcenter + Vector((0, 0, 0.12)))
+                meta["anchor_px"], meta["px_per_unit"] = RM.anchor_px(cam, res), round(res / msize, 3)
                 json.dump(meta, open(os.path.join(out, "island.json"), "w"), indent=1)
-                return cam, eo
+                return act
+            return prep, [(f"island_{stem}_{i:02d}.png", (lambda act, cam, i=i: act.pose(i))) for i in range(N)]
+        return [part(d) for d in (RM.DIRS if clip == "move" else ["fl"])]
 
-            def mk2(i):
-                return lambda act, cam: act.pose(i)
-            go([(f"island_{stem}_{i:02d}.png", mk2(i)) for i in range(N)], bld, prep)
+    # ------------ the angle of the owner's picture: every pose is built once for its still and its loop
+    for pose in ("idle", "happy", "sleep", "interact"):
+        parts = []
+        if pose == "idle" and "turn" in jobs:                     # three-quarter view = the view of the picture; the card is shown large
+            parts.append((front if friend else still(lambda cam: aim(cam, RS.VIEWS["three_quarter"], SHOT_PITCH)), [("turn_three_quarter.png", nop)]))
+            parts.append((still(lambda cam: aim(cam, yaw0 if friend else -20, pitch0, r=256 if a.quick else 1024)), [("card_src.png", nop)]))
+        if pose == "idle" and "expr" in jobs:
+            parts.append((close, [("expr_default.png", nop)]))
+        if "poses" in jobs:
+            parts.append((front, [(f"pose_{pose}.png", nop)]))
+        if "anim" in jobs and pose != "interact":
+            parts.append(clip_part(pose))                         # last: the actor moves the friend
+        run(builder(pose), parts)
+    if "expr" in jobs:
+        for e in RS.EXPRESSIONS:
+            run(builder("idle", e), [(close, [(f"expr_{e}.png", nop)])])
+
+    # ------------ seen from other sides: even light
+    lit = [0.0]
+
+    def side(yaw):
+        def f(cam):                                # turntable: the studio turns with the camera
+            turn_studio(yaw - lit[0])
+            lit[0] = yaw
+            aim(cam, yaw, SHOT_PITCH)
+        return still(f)
+    if "turn" in jobs:
+        run(builder("idle", mode="round"), [(side(y), [(f"turn_{v}.png", nop)]) for v, y in RS.VIEWS.items() if v != "three_quarter"])
+    if "move" in jobs:
+        run(builder("walk" if "walk" in mod.POSES else "idle", mode="round"), move_parts("move"), RM.CAM_YAW)
+        run(builder("interact", mode="round"), move_parts("interact"), RM.CAM_YAW)
     if log:
         print(f"[{name}] {len(log)} renders, mean {np.mean(log):.1f}s", flush=True)
     print(f"[{name}] DONE", flush=True)

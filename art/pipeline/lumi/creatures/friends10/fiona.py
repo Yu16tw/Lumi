@@ -399,8 +399,8 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         hx = side * 0.360
         tx = [((hx + (i - 1) * 0.058, -0.195 + 0.012 * abs(i - 1), 0.058), 0.046) for i in range(3)]
         hl = K.limb(f"FioHind{side}", [(hx, 0.12, 0.15), (hx, -0.04, 0.108), (hx, -0.14, 0.102)], [0.140, 0.122, 0.114], white)
-        hh = K.coat(hl, f"FioHindFur{side}", furm, U.cols("#EADBD0", CRT), lambda p, n: np.c_[p[:, 0] * 0, -np.ones(len(p)), -0.3 * np.ones(len(p))], 0.040,
-                    under=26000, locks=0, lift=0.3, density=lambda p, n: fur.smoothstep(0.004, 0.03, p[:, 2]), hs=hs, seed=seed + 35 + side)
+        hh = K.coat(hl, f"FioHindFur{side}", furm, U.cols("#EADBD0", CRT), lambda p, n: np.c_[p[:, 0] * 0, -np.ones(len(p)), -0.6 * np.ones(len(p))], 0.085 if ft.fit else 0.040,
+                    under=70000 if ft.fit else 26000, locks=380 if ft.fit else 0, strands=44, spread=0.017, lift=0.3, density=None if ft.fit else lambda p, n: fur.smoothstep(0.004, 0.03, p[:, 2]), hs=hs, seed=seed + 35 + side)
         tb = []
         for tag2, (cx, cy, cz), wd in (("f", (x, -0.505, 0.062), 0.064), ("h", (hx, -0.222, 0.082), 0.074)):
             for i in range(3):

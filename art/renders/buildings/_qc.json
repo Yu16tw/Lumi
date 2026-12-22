@@ -1855,5 +1855,26 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "music_box": {
+  "id": "music_box",
+  "frames": 16,
+  "res": 512,
+  "step_median": 0.0033316968474537134,
+  "step_max": 0.004611551761627197,
+  "wrap": 0.003577654482796788,
+  "loop_seamless": true,
+  "transparent_frac": 0.7286376953125,
+  "corners_clear": true,
+  "edge_pixels": 9228,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9921568632125854,
+  "emit_cover_frac": 0.277091268161941,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.0030803848057985306,
+  "emit_wrap_ok": true,
+  "emissive_ok": true,
+  "pass": true
  }
 }
