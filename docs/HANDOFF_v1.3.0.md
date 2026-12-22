@@ -56,3 +56,12 @@
 
 ## 建築方向修正
 `cafe_cart`、`moon_lamp`、`star_lantern`、`string_light_arch` 的零件原本背對鏡頭（`-SIDE`），已修正並重算。鏡頭方向是 `+SIDE`。
+
+## 角色 look v2（極致升級）— 進行中
+
+- 使用者決定：造型**以最早給的六張參考圖為準、做到一模一樣**；規格中參考圖沒有的東西（露娜月亮飾品／星尾、蘑希蘑菇帽、星拉香草金）不加。參考圖只留在 git 外，絕不提交。
+- 關卡：示範角色 = 露娜，比對圖 `art/renders/_compare_before_after.png`。**使用者點頭後**才做其他五隻與正式渲染；正式渲染要等 100 棟建築完成並推送後。
+- 程式：`art/pipeline/lumi/ultra.py`（雙層眼球、絨布皮膚、尖毛束、飛絮、邊緣光、毛尖延遲）、`lumi/creatures/luna.py`（v2）、`render_ultra.py`（可續跑，512px／256 取樣，原始檔在 git 外 `$LUMI_RAW/creatures/<id>/`，鏡頭鎖在 `frame_v2.json`，首次正式渲染時產生）、`look.py`（快速試看）、`compare_look.py`（比對圖）。
+- App 內目前仍是舊版角色資產；露娜舊資產請勿用新的 `luna.py` 搭配舊 `render_sets.py` 重出。
+- 露娜與參考圖尚存的差異：五官再往上約 3%、額前毛束要更像星芒、下巴垂直長絨更明顯、身形再窄一點。
+- 待辦：其餘五隻依參考圖重建、`export_ultra.py`（去黑邊、WebP、avatar 256、card 768、設定表 ≥2560×1440）、App 讀 `emit_XX`、`.blend` 輸出、QC.md。
