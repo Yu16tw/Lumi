@@ -99,7 +99,7 @@ void main() {
       ..zoom = kFirstView.$3;
     for (final p in [DayPhase.day, DayPhase.dusk, DayPhase.night]) {
       g.forcedPhase = p;
-      await settle(g, 60);
+      await settle(g, 130);
       await keep(g, 'square_${p.name}');
     }
     expect(g.shaders.failed, isFalse);

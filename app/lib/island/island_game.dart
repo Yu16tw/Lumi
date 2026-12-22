@@ -61,6 +61,11 @@ class Lighting {
     DayPhase.night: Lighting(Color(0xFF1E1D3D), Color(0xFF4A3F78), 0.44, 0.47, 0.72, 0.78, 1.6, 1.0),
   };
 
+  static Lighting lerp(Lighting a, Lighting b, double t) {
+    double n(double x, double y) => x + (y - x) * t;
+    return Lighting(Color.lerp(a.sky1, b.sky1, t)!, Color.lerp(a.sky2, b.sky2, t)!, n(a.r, b.r), n(a.g, b.g), n(a.b, b.b), n(a.sat, b.sat), n(a.glow, b.glow), n(a.night, b.night));
+  }
+
   /// Friends stay easier to see in the dark than the scenery: brown and navy fur
   /// would turn into a muddy grey under the full night tint.
   Lighting get forFriends {
@@ -296,7 +301,31 @@ class IslandGame extends FlameGame {
   final List<_Pop> _pops = [];
 
   DayPhase get phase => forcedPhase ?? phaseForHour(DateTime.now().hour);
-  Lighting get light => Lighting.table[phase]!;
+
+  /// The time of day turns over [kDuskSeconds] instead of jumping. In a few
+  /// steps, because the picture of the ground is painted anew for each of them.
+  static const kDuskSeconds = 1.6, _duskSteps = 8;
+  DayPhase? _litAs;
+  Lighting? _litFrom;
+  double _turn = 1;
+
+  Lighting get light {
+    final to = Lighting.table[_litAs ?? phase]!, from = _litFrom;
+    return from == null || _turn >= 1 ? to : Lighting.lerp(from, to, (_turn * _duskSteps).floor() / _duskSteps);
+  }
+
+  void _turnTheSky(double dt) {
+    final now = phase;
+    if (_litAs == null) {
+      _litAs = now;
+    } else if (_litAs != now) {
+      _litFrom = light;
+      _litAs = now;
+      _turn = 0;
+    } else if (_turn < 1) {
+      _turn = math.min(1, _turn + dt / kDuskSeconds);
+    }
+  }
   bool get lowDetail => zoom < kLowDetailZoom;
   bool get _slow => saver || (lowDetail && farLowFps);
 
@@ -519,6 +548,7 @@ class IslandGame extends FlameGame {
       _fallAge.removeWhere((_, a) => a > 0.8);
     }
     time += dt;
+    _turnTheSky(dt);
     for (final k in _dissolving.keys.toList()) {
       _dissolving[k] = _dissolving[k]! + dt / 1.8;
       if (_dissolving[k]! >= 1) _dissolving.remove(k);

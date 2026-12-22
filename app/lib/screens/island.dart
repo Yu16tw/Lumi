@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -937,16 +938,26 @@ class _IslandScreenState extends State<IslandScreen> {
           ? _loadingOrError()
           : Stack(fit: StackFit.expand, children: [
               RepaintBoundary(key: _view, child: GameWidget(game: game)),
-              GestureDetector(
-                key: const Key('island-surface'),
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: _onScaleStart,
-                onScaleUpdate: _onScaleUpdate,
-                onScaleEnd: _onScaleEnd,
-                onTapUp: _onTap,
-                onLongPressStart: _onLongPressStart,
-                onLongPressMoveUpdate: _onLongPressMove,
-                onLongPressEnd: _onLongPressEnd,
+              // holding is only about picking up a friend: a finger that rests
+              // anywhere else must still be able to move and zoom the island
+              RawGestureDetector(
+                gestures: {
+                  _FriendHold: GestureRecognizerFactoryWithHandlers<_FriendHold>(
+                    () => _FriendHold((at) => !_build && !_photo && _game?.creatureAt(at) != null),
+                    (r) => r
+                      ..onLongPressStart = _onLongPressStart
+                      ..onLongPressMoveUpdate = _onLongPressMove
+                      ..onLongPressEnd = _onLongPressEnd,
+                  ),
+                },
+                child: GestureDetector(
+                  key: const Key('island-surface'),
+                  behavior: HitTestBehavior.opaque,
+                  onScaleStart: _onScaleStart,
+                  onScaleUpdate: _onScaleUpdate,
+                  onScaleEnd: _onScaleEnd,
+                  onTapUp: _onTap,
+                ),
               ),
               if (_photo)
                 IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera)
@@ -1475,4 +1486,13 @@ class _IslandScreenState extends State<IslandScreen> {
       ),
     );
   }
+}
+
+/// A long press that only takes part when the finger is on a friend.
+class _FriendHold extends LongPressGestureRecognizer {
+  _FriendHold(this.onFriend);
+  final bool Function(Offset local) onFriend;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) => onFriend(event.localPosition) && super.isPointerAllowed(event);
 }

@@ -49,7 +49,8 @@ fs.mkdirSync(out, { recursive: true });
     await touch('touchEnd', []);
   }
   async function pinch(from, to, steps = 4) {
-    const pair = (d) => [[cx - d / 2, cy], [cx + d / 2, cy]];
+    // one finger above the other: side by side they would land on the buttons at the edge
+    const pair = (d) => [[cx, cy - d / 2], [cx, cy + d / 2]];
     await touch('touchStart', pair(from));
     for (let i = 1; i <= steps; i++) {
       await touch('touchMove', pair(from + ((to - from) * i) / steps));
@@ -99,13 +100,15 @@ fs.mkdirSync(out, { recursive: true });
   await shot('island_clear');
   if (process.env.ONLY_SHOTS) { await b.close(); return; }
   const rows = [];
+  // the island map flies back to the little square
+  const home = async () => { await tap(70, 193); await wait(2500); };
   const stay = () => wait(8000);
   const around = async () => { await drag(220, 120, 900); await drag(-220, -120, 900); await drag(0, 260, 900); await drag(0, -260, 900); };
   const fling = async () => { for (let i = 0; i < 4; i++) { await drag(i % 2 ? 260 : -260, 80, 120, 6); await wait(500); } };
   for (const [view, zoomIt] of [
     ['normal', async () => {}],
-    ['whole', async () => { for (let i = 0; i < 4; i++) await pinch(300, 40); }],
-    ['close', async () => { for (let i = 0; i < 2; i++) await pinch(40, 300); await pinch(100, 260); }],
+    ['whole', async () => { for (let i = 0; i < 3; i++) await pinch(220, 40); }],
+    ['close', async () => { await home(); for (let i = 0; i < 3; i++) await pinch(50, 220); await home(); }],
   ]) {
     await zoomIt();
     await wait(6000); // pictures of the new view arrive
@@ -114,6 +117,7 @@ fs.mkdirSync(out, { recursive: true });
     rows.push(await measure(`${view}_fling`, fling));
   }
   rows.push(await measure('pinch_in_and_out', async () => { for (let i = 0; i < 2; i++) { await pinch(300, 60); await pinch(60, 300); } }));
+  await home();
   rows.push(await measure('long_stay_60s', () => wait(60000)));
   fs.writeFileSync(`${out}/${name}.json`, JSON.stringify({ device: name, viewport: [dev.width, dev.height], dpr: 2, rows, errors: errors.slice(0, 20) }, null, 2));
   console.log('errors:', errors.slice(0, 5));

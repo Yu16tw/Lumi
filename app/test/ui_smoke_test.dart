@@ -185,6 +185,18 @@ void main() {
     expect(game.zoom, lessThan(zoom), reason: 'pinch in');
     game.zoom = zoom;
 
+    // a finger that rests on the lawn for a moment can still move the island
+    final cam = game.cam;
+    final rest = await tester.startGesture(const Offset(180, 560), pointer: 9);
+    await tester.pump(const Duration(milliseconds: 800));
+    for (var i = 1; i <= 8; i++) {
+      await rest.moveBy(const Offset(10, 6));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await rest.up();
+    await settle(1);
+    expect(game.cam, isNot(cam), reason: 'drag after resting');
+
     }
     // build mode: the welcome gift is in the collection and can be placed
     await tester.tap(find.byKey(const Key('build-toggle')));

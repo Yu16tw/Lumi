@@ -115,8 +115,17 @@ void main() {
     expect(button.left, greaterThan(270));
     expect(button.top, lessThan(80));
     expect(tester.takeException(), isNull);
-    await tester.tap(k('book-hint-later'));
-    await tester.pump();
+    // two taps in the same instant open one book, not two
+    await tester.tap(k('open-handbook'));
+    await tester.tap(k('open-handbook'), warnIfMissed: false);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(HandbookScreen, skipOffstage: false), findsOneWidget);
+    Navigator.of(tester.element(find.byType(HandbookScreen))).pop();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(k('book-hint'), findsNothing);
     expect(Services.store.prefs.bookTourSeen, isTrue);
 
