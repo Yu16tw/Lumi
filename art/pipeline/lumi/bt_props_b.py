@@ -732,15 +732,15 @@ def cart(spec, bd, rng):
     K.box("Counter", (1.08, 0.58, 0.05), (0, 0.05, z0 + 0.62), S(trim, 0.55), bevel=0.02, rot=(0, 0, 45))
     for k in range(5):
         u = -0.4 + 0.2 * k
-        p = AX * u - SIDE * 0.25
+        p = AX * u + SIDE * 0.222
         K.box(f"Stripe{k}", (0.09, 0.01, 0.4), (p.x, p.y, z0 + 0.38), S(accent if k % 2 else "#FFFFFF", 0.6),
               bevel=0.004, rot=(0, 0, 45))
     for sgn in (-1, 1):
-        wp = AX * (0.35 * sgn) - SIDE * 0.27 + Vector((0, 0, z0 + 0.17))
+        wp = AX * (0.35 * sgn) + SIDE * 0.27 + Vector((0, 0, z0 + 0.17))
         wh = W.torus(f"Wheel{sgn}", 0.13, 0.025, wood_dark(), segs=40)
         wh.location = wp
         wh.rotation_euler = (math.radians(90), 0, math.radians(45))
-        hub = geo.uv_sphere(f"Hub{sgn}", r=0.03, seg=12, rings=6, loc=tuple(wp - SIDE * 0.01))
+        hub = geo.uv_sphere(f"Hub{sgn}", r=0.03, seg=12, rings=6, loc=tuple(wp + SIDE * 0.01))
         hub.data.materials.append(gold())
         for k in range(6):
             a = TAU * k / 6
@@ -748,7 +748,7 @@ def cart(spec, bd, rng):
             K.tube(f"Spoke{sgn}{k}", [tuple(wp), tuple(wp + d)], 0.008, wood_dark(), res=1)
     # cakes on display
     for k in range(4):
-        p = AX * (-0.33 + 0.22 * k) - SIDE * 0.08 + Vector((0, 0, z0 + 0.645))
+        p = AX * (-0.33 + 0.22 * k) + SIDE * 0.08 + Vector((0, 0, z0 + 0.645))
         W.rcyl(f"Plate{k}", 0.07, 0.012, 0.004, tuple(p), S("#FFFFFF", 0.4), segs=24)
         W.rcyl(f"Cake{k}", 0.05, 0.07, 0.015, tuple(p + Vector((0, 0, 0.012))), S(("#FFE4EC", "#F8E4A8", "#E4F4EA",
                                                                                     "#EEE6FA")[k], 0.7), segs=24)
@@ -756,7 +756,7 @@ def cart(spec, bd, rng):
         st = geo.uv_sphere(f"Berry{k}", r=0.015, seg=10, rings=6, loc=tuple(p + Vector((0, 0, 0.105))))
         st.data.materials.append(S("#E9506F", 0.35, coat=0.3))
     # striped parasol that turns slowly
-    pole_p = AX * 0.05 + SIDE * 0.12
+    pole_p = AX * 0.05 - SIDE * 0.14
     K.tube("ParasolPole", [(pole_p.x, pole_p.y, z0 + 0.6), (pole_p.x, pole_p.y, z0 + 1.32)], 0.014, gold(), res=2)
     pv = K.pivot("ParasolPiv", (pole_p.x, pole_p.y, z0 + 1.3))
     segs = 16
@@ -782,12 +782,16 @@ def cart(spec, bd, rng):
     bulbs = []
     for k in range(7):
         u = -0.45 + 0.15 * k
-        p = AX * u - SIDE * 0.3 + Vector((0, 0, z0 + 0.6 - 0.03 * math.sin(math.pi * k / 6)))
-        b = geo.uv_sphere(f"CBulb{k}", r=0.018, seg=10, rings=6, loc=tuple(p))
+        p = AX * u + SIDE * 0.28 + Vector((0, 0, z0 + 0.6 - 0.03 * math.sin(math.pi * k / 6)))
+        b = geo.uv_sphere(f"CBulb{k}", r=0.03, seg=14, rings=6, loc=tuple(p))
         b.data.materials.append(bm)
         bulbs.append(b)
     K.mark_emit(bulbs)
     bd.anims.append(K.breathe([bm], 4.0, amp=0.35, cycles=2))
+    lp = AX * 0.47 + SIDE * 0.06
+    lantern("CartLamp", (lp.x, lp.y, z0 + 0.645), bd, hex_=glow_hex, s=1.2)
+    gp = AX * -0.66 + SIDE * 0.42
+    lantern("GroundLamp", (gp.x, gp.y, z0 + 0.02), None, hex_=glow_hex, s=1.6)
     for i, (x, y) in enumerate(((0.75, 0.5), (-0.7, -0.6))):
         bush(f"Bush{i}", (x, y, z0 + 0.04), r=0.1, seed=345 + i)
 
@@ -826,10 +830,10 @@ def _lamp_post(z0, h, hex_="#8C86C9", curve=False):
     W.lathe("LampBase", [(0, 0), (0.12, 0), (0.12, 0.04), (0.07, 0.08), (0.04, 0.14), (0, 0.14)], 32,
             stone("#EEEAF8"), (0, 0, z0))
     if curve:
-        pts = [(0, 0, z0 + 0.1), (0, 0, z0 + h * 0.8), (0.02, -0.02, z0 + h), (0.12, -0.12, z0 + h + 0.04),
-               (0.2, -0.2, z0 + h - 0.02)]
+        pts = [(0, 0, z0 + 0.1), (0, 0, z0 + h * 0.8), (0.02, 0.02, z0 + h), (0.1, 0.1, z0 + h + 0.04),
+               (0.17, 0.17, z0 + h - 0.02)]
         K.smooth_tube("LampPost", pts, 0.022, pm)
-        return Vector((0.2, -0.2, z0 + h - 0.04)), pm
+        return Vector((0.17, 0.17, z0 + h - 0.04)), pm
     K.tube("LampPost", [(0, 0, z0 + 0.1), (0, 0, z0 + h)], 0.024, pm, res=3)
     for k, z in enumerate((0.3, h - 0.05)):
         t = W.torus(f"PostRing{k}", 0.03, 0.01, pm, segs=20)
@@ -1001,17 +1005,17 @@ def light_arch(spec, bd, rng):
     cols = ["#FFE3A0", "#FFD0E4", "#D9E8FF"]
     for k in range(13):
         a = math.pi * (k + 0.5) / 13
-        p = AX * (0.34 * math.cos(a)) + Vector((0, 0, z0 + 0.8 + 0.3 * math.sin(a))) - SIDE * 0.045
+        p = AX * (0.34 * math.cos(a)) + Vector((0, 0, z0 + 0.8 + 0.3 * math.sin(a))) + SIDE * 0.045
         m = G(cols[k % 3], 5.0, tag=f"Arch{k % 3}")
-        b = geo.uv_sphere(f"ABulb{k}", r=0.02, seg=10, rings=6, loc=tuple(p))
+        b = geo.uv_sphere(f"ABulb{k}", r=0.027, seg=14, rings=6, loc=tuple(p))
         b.data.materials.append(m)
         bulbs.append(b)
         items.append((b, m))
     for sgn in (-1, 1):
         for k in range(4):
-            p = AX * (0.34 * sgn) - SIDE * 0.045 + Vector((0, 0, z0 + 0.2 + 0.17 * k))
+            p = AX * (0.34 * sgn) + SIDE * 0.045 + Vector((0, 0, z0 + 0.2 + 0.17 * k))
             m = G(cols[(k + 1) % 3], 5.0, tag=f"Arch{(k + 1) % 3}")
-            b = geo.uv_sphere(f"PBulb{sgn}{k}", r=0.018, seg=10, rings=6, loc=tuple(p))
+            b = geo.uv_sphere(f"PBulb{sgn}{k}", r=0.024, seg=14, rings=6, loc=tuple(p))
             b.data.materials.append(m)
             bulbs.append(b)
     K.mark_emit(bulbs)
@@ -1019,7 +1023,7 @@ def light_arch(spec, bd, rng):
     for b, m in items:
         uniq.setdefault(m.name, (b, m))
     bd.anims.append(K.twinkle(list(uniq.values()), 5.0, amp=0.45))
-    K.tube("Wire", [tuple(Vector(p) - SIDE * 0.04 + Vector((0, 0, 0.015))) for p in pts], 0.004, MET("#B9A6C9", 0.5),
+    K.tube("Wire", [tuple(Vector(p) + SIDE * 0.04 + Vector((0, 0, 0.015))) for p in pts], 0.004, MET("#B9A6C9", 0.5),
            res=1)
     bush("Bush0", tuple(AX * 0.38 - SIDE * 0.2 + Vector((0, 0, z0 + 0.03))), r=0.08, seed=375)
     bush("Bush1", tuple(-AX * 0.38 - SIDE * 0.2 + Vector((0, 0, z0 + 0.03))), r=0.07, seed=376)
