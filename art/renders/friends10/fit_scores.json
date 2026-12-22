@@ -6,22 +6,22 @@
   "lab90": 10.0
  },
  "puffy": {
-  "kind": "fit",
-  "iou": 0.976,
+  "kind": "final",
+  "iou": 0.974,
   "lab": 8.3,
-  "lab90": 19.3
+  "lab90": 19.2
  },
  "fiona": {
   "kind": "final",
-  "iou": 0.942,
-  "lab": 8.7,
-  "lab90": 15.5
+  "iou": 0.946,
+  "lab": 6.3,
+  "lab90": 11.8
  },
  "noah": {
   "kind": "final",
   "iou": 0.945,
-  "lab": 4.7,
-  "lab90": 10.2
+  "lab": 5.0,
+  "lab90": 10.3
  },
  "milulu": {
   "kind": "final",
@@ -37,9 +37,9 @@
  },
  "nimo": {
   "kind": "final",
-  "iou": 0.969,
-  "lab": 3.1,
-  "lab90": 6.2
+  "iou": 0.968,
+  "lab": 3.4,
+  "lab90": 6.7
  },
  "vera": {
   "kind": "final",
@@ -49,9 +49,9 @@
  },
  "doris": {
   "kind": "final",
-  "iou": 0.956,
-  "lab": 6.6,
-  "lab90": 12.9
+  "iou": 0.969,
+  "lab": 8.3,
+  "lab90": 14.4
  },
  "chichiro": {
   "kind": "final",
