@@ -399,8 +399,9 @@ def main():
 
     def clip_part(clip):
         def prep(bd, cam):                                # also notes where the feet are in the picture
-            aim(cam, yaw0, pitch0)
-            json.dump(dict(res=res, size=size, anchor_px=RM.anchor_px(cam, res)), open(os.path.join(out, "stage.json"), "w"))
+            r = min(res, 512)                             # loops have 16 pictures each: never larger than needed
+            aim(cam, yaw0, pitch0, r=r)
+            json.dump(dict(res=r, size=size, anchor_px=RM.anchor_px(cam, r)), open(os.path.join(out, "stage.json"), "w"))
             return Actor(bd, name, clip)
         return prep, [(f"anim_{clip}_{i:02d}.png", (lambda act, cam, i=i: act.pose(i))) for i in range(N)]
 

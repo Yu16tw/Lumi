@@ -138,6 +138,10 @@ def export(c):
             im.putalpha(Image.fromarray(a.clip(0, 255).astype(np.uint8)))
         im = bleed(im)
         m = re.match(r"(emit_)?island_(.+)\.png", f)
+        if f.startswith("emit_"):                       # only the island shows friends at night; their light is soft, half the size is enough
+            if not m and not re.match(r"emit_anim_(idle|sleep)_", f):
+                continue
+            im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
         if m:
             webp(im, os.path.join(out, "island", (m.group(1) or "") + m.group(2) + ".webp"))
         else:
@@ -147,7 +151,9 @@ def export(c):
     front = Image.open(os.path.join(d, "expr_default.png")).convert("RGBA")
     webp(bleed(front.resize((256, 256), Image.LANCZOS)), os.path.join(out, "avatar.webp"))
     webp(card(src, *CAST[c][3:]), os.path.join(out, "card.webp"))
-    shutil.copy(os.path.join(d, "island.json"), os.path.join(out, "island", "island.json"))
+    j = json.load(open(os.path.join(d, "island.json")))
+    j["stage"] = json.load(open(os.path.join(d, "stage.json")))      # measures of the loops at rest
+    json.dump(j, open(os.path.join(out, "island", "island.json"), "w"), indent=1)
     size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(out) for f in fs)
     print(f"{c}: {n} images, {size / 1e6:.1f} MB, sheet {sheet(c, d)}")
 
