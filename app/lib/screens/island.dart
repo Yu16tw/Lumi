@@ -4,15 +4,24 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/cues.dart';
+import '../core/economy/live.dart';
+import '../core/economy/repo.dart';
+import '../core/economy/rules.dart';
 import '../core/island.dart';
+import '../core/lore.dart';
 import '../core/services.dart';
 import '../core/store.dart';
 import '../data.dart';
 import '../island/island_game.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
+import 'island_panels.dart';
+import 'mailbox.dart';
 import 'notice.dart';
+import 'workshop.dart';
 
 const kCatalogAsset = 'assets/world/buildings_catalog.json';
 
@@ -47,6 +56,9 @@ class _IslandScreenState extends State<IslandScreen> {
   BuildingCatalog? _catalog;
   Map<String, int> _inv = {};
   int _starlight = 0;
+  IslandLife? _life;
+  Lore? _lore;
+  Timer? _tick;
   String? _error;
   String? _selected; // selected creature id
   bool _build = false;
@@ -98,7 +110,15 @@ class _IslandScreenState extends State<IslandScreen> {
         _game = game;
         _inv = {...snap.inventory};
         _starlight = snap.starlight;
+        _life = IslandLife(EconomyRepo(store.db, catalog, clock: store.clock), store.prefs)..addListener(_onLife);
       });
+      await _arrive(greet: true);
+      _tick = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_arrive()));
+      try {
+        _lore = await Lore.load();
+      } catch (e) {
+        debugPrint('lore: $e');
+      }
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
@@ -108,11 +128,138 @@ class _IslandScreenState extends State<IslandScreen> {
     if (mounted) setState(() {});
   }
 
-  void _sfx(String id) => unawaited(Services.audio?.play(id));
+  // ------------------------------------------------------------ light management
+
+  void _onLife() {
+    if (!mounted) return;
+    _syncGame();
+    setState(() => _starlight = _life!.snap.stock[Res.starlight]);
+  }
+
+  void _syncGame() {
+    final l = _life!, g = _game!;
+    g
+      ..finds = l.snap.finds
+      ..harvests = l.ready
+      ..auraRange = kAuraRange + (l.crew.has('vera') ? 1 : 0);
+  }
+
+  Future<void> _arrive({bool greet = false}) async {
+    final l = _life;
+    if (l == null || !mounted) return;
+    try {
+      final r = await l.arrive();
+      if (!mounted) return;
+      final news = [
+        if (r.finds > 0) '${r.finds} 個發光的小東西',
+        if (r.gifts > 0) '${r.gifts} 份驚喜小禮',
+        if (r.letters > 0) '${r.letters} 封漂浮信件',
+      ];
+      if (news.isNotEmpty) _toast('雲海飄來了${news.join('、')}');
+      if (greet) await showLevelUp(context, l);
+    } catch (e) {
+      debugPrint('island: $e');
+    }
+  }
+
+  /// One trade with friendly words when it is not possible yet.
+  Future<T?> _trade<T>(Future<T> Function(EconomyRepo r) f) async {
+    try {
+      final v = await _life!.act(f);
+      if (mounted) await showLevelUp(context, _life!);
+      return v;
+    } on NotEnough catch (e) {
+      cue(Cue.invalid);
+      _toast('$e，慢慢收集就好', warn: true);
+    } on IslandError catch (e) {
+      cue(Cue.invalid);
+      _toast(e.message, warn: true);
+    }
+    return null;
+  }
+
+  Res _mainRes(Bundle b) => Res.values.lastWhere((r) => b[r] > 0, orElse: () => Res.starlight);
+  String _plus(Bundle b) => [
+        for (final r in Res.values)
+          if (b[r] > 0) '${resNames[r]} +${b[r]}',
+      ].join('　');
+
+  Future<void> _harvest(int id) async {
+    final b = await _trade((r) => r.collect(id));
+    if (b == null || b.isEmpty) return;
+    cue(Cue.harvest);
+    _game?.popAtPlacement(id, _plus(b), _mainRes(b));
+  }
+
+  Future<void> _harvestAll() async {
+    final l = _life!, g = _game!;
+    if (l.level < kHarvestCircleLevel) {
+      cue(Cue.invalid);
+      _toast('學院 Lv.$kHarvestCircleLevel 就會學會一鍵收成魔法陣，現在先點建築收成吧');
+      return;
+    }
+    final each = l.ready;
+    if (each.isEmpty) return _toast('大家都還在努力，等等再來收成');
+    final b = await _trade((r) => r.collectAll());
+    if (b == null || b.isEmpty) return;
+    cue(Cue.harvest);
+    for (final e in each.entries.take(12)) {
+      g.popAtPlacement(e.key, _plus(e.value), _mainRes(e.value));
+    }
+    _toast('收成魔法陣：${_plus(b)}');
+  }
+
+  Future<void> _pickFind(FoundItem f) async {
+    final all = _life!.crew.has('chichiro') ? _life!.snap.finds : [f];
+    final b = await _trade((r) => r.pickUp(f.id));
+    if (b == null || b.isEmpty) return;
+    cue(Cue.find);
+    for (final x in all) {
+      _game?.popAtCell(x.x, x.y, '${x.rare ? '稀有！' : ''}${resNames[x.res]} +${x.amount}', x.res);
+    }
+    if (all.length > 1) _toast('奇奇洛幫你把星塵都聚過來了：${_plus(b)}');
+  }
+
+  Future<void> _upgrade(int id) async {
+    final l = await _trade((r) => r.upgrade(id));
+    if (l == null) return;
+    cue(Cue.upgrade);
+    final g = _game!, old = g.grid.placements[id];
+    if (old != null) g.grid.placements[id] = old.withLevel(l);
+    g.popAtPlacement(id, 'Lv.$l ${levelSparkle[l - 1]}', Res.shard);
+  }
+
+  Future<void> _assign(String friend, bool working) async {
+    final done = await _trade((r) => r.setWorking(friend, working).then((_) => true));
+    if (done != true) return;
+    voiceCue(friend, 'happy');
+    final name = friendSpecs[friend]!.nameZh;
+    _toast(working ? '$name 開心地去幫忙了' : '$name 去散步了，想牠幫忙再叫牠就好');
+  }
+
+  Future<void> _openWorkshop({int tab = 0}) async {
+    cue(Cue.openSheet);
+    await Navigator.of(context).push(fadeRoute(WorkshopScreen(life: _life!, tab: tab)));
+    if (mounted) _syncGame();
+  }
+
+  Future<void> _openMailbox() async {
+    cue(Cue.openSheet);
+    await Navigator.of(context).push(fadeRoute(MailboxScreen(
+      life: _life!,
+      lore: _lore,
+      onOpenOrders: () => Navigator.of(context).pushReplacement(fadeRoute(WorkshopScreen(life: _life!, tab: 1))),
+    )));
+    if (mounted) _syncGame();
+  }
 
   @override
   void dispose() {
     unawaited(Services.audio?.stopScene());
+    _tick?.cancel();
+    _life
+      ?..removeListener(_onLife)
+      ..dispose();
     _cameraSave?.cancel();
     _game?.changes.removeListener(_onGameChange);
     final g = _game;
@@ -138,6 +285,15 @@ class _IslandScreenState extends State<IslandScreen> {
   Future<bool> _interact(String id, String kind) async {
     final r = _repo;
     if (r == null) return false;
+    switch (kind) {
+      case 'pet':
+        voiceCue(id, 'pet');
+      case 'snack':
+        cue(Cue.feedToss);
+        cue(Cue.feedEat);
+      case 'building':
+        voiceCue(id, 'happy');
+    }
     final bonded = await r.interact(id);
     if (bonded) {
       store.bonds[id] = (store.bonds[id] ?? 0) + 1;
@@ -147,8 +303,11 @@ class _IslandScreenState extends State<IslandScreen> {
   }
 
   Future<void> _refreshStarlight() async {
-    final s = await IslandRepo.starlightOf(store.db);
-    if (mounted) setState(() => _starlight = s);
+    await _life?.refresh();
+    if (_life == null) {
+      final s = await IslandRepo.starlightOf(store.db);
+      if (mounted) setState(() => _starlight = s);
+    }
   }
 
   void _toast(String text, {bool warn = false}) {
@@ -177,7 +336,7 @@ class _IslandScreenState extends State<IslandScreen> {
           Text('需要 $needed 星光，現在有 $_starlight，\n還差 ${needed - _starlight} 星光。',
               textAlign: TextAlign.center, style: const TextStyle(color: Lumi.inkSoft, height: 1.5)),
           const SizedBox(height: 6),
-          const Text('完成星光委託所的委託就能攢星光，不用急～',
+          const Text('收成、交訂單或完成星光委託所的委託都能攢星光，不用急～',
               textAlign: TextAlign.center, style: TextStyle(color: Lumi.inkSoft, fontSize: 13)),
         ]),
         actions: [
@@ -242,7 +401,7 @@ class _IslandScreenState extends State<IslandScreen> {
     try {
       final granted = await _repo!.unlockZone(zone);
       game.unlockZone(zone);
-      _sfx('sfx_zone_unlock');
+      cue(Cue.zone);
       if (granted != null) _inv[granted] = (_inv[granted] ?? 0) + 1;
       await _refreshStarlight();
       _toast(granted == null
@@ -279,7 +438,7 @@ class _IslandScreenState extends State<IslandScreen> {
     final d = g.ghostDef;
     if (d == null) return;
     if (g.ghostProblem != PlaceProblem.none) {
-      _sfx('sfx_build_invalid');
+      cue(Cue.invalid);
       _toast(placeProblemText[g.ghostProblem]!, warn: true);
       return;
     }
@@ -295,8 +454,9 @@ class _IslandScreenState extends State<IslandScreen> {
       }
       g.setGhost(null);
       g.selectedPlacement = null;
-      _sfx('sfx_build_place');
-      setState(() {});
+      cue(Cue.place);
+      await _life?.refresh();
+      if (mounted) setState(() {});
     } on IslandError catch (e) {
       _toast(e.message, warn: true);
     }
@@ -307,12 +467,14 @@ class _IslandScreenState extends State<IslandScreen> {
     _game!
       ..removePlacement(id)
       ..selectedPlacement = null;
-    _sfx('sfx_build_recall');
-    _toast('收回收藏了，隨時可以再擺');
-    setState(() {});
+    cue(Cue.recall);
+    await _life?.refresh();
+    _toast('收回收藏了，等級會留著，隨時可以再擺');
+    if (mounted) setState(() {});
   }
 
   void _setBuild(bool on) {
+    cue(Cue.toggle);
     final g = _game!;
     g.buildMode = on;
     g.setGhost(null);
@@ -376,10 +538,21 @@ class _IslandScreenState extends State<IslandScreen> {
       setState(() {});
       return;
     }
+    final f = g.findAt(p);
+    if (f != null) {
+      unawaited(_pickFind(f));
+      return;
+    }
     final a = g.creatureAt(p);
     if (a != null) {
       unawaited(g.pet(a));
+      g.selectedPlacement = null;
       setState(() => _selected = a.id);
+      return;
+    }
+    final pid = g.placementAt(p);
+    if (pid != null && !g.following) {
+      openBuilding(pid);
       return;
     }
     final z = g.lockedZoneAt(p);
@@ -392,6 +565,17 @@ class _IslandScreenState extends State<IslandScreen> {
       g.followTo(c.$1.floor(), c.$2.floor());
       return;
     }
+    g.selectedPlacement = null;
+    setState(() => _selected = null);
+  }
+
+  /// Opens the management drawer of a building (harvest, level, resonance, friend).
+  @visibleForTesting
+  void openBuilding(int id) {
+    cue(Cue.select);
+    _game!
+      ..selectedPlacement = id
+      ..showBuilding(id);
     setState(() => _selected = null);
   }
 
@@ -402,6 +586,7 @@ class _IslandScreenState extends State<IslandScreen> {
     if (a == null) return;
     if (store.prefs.haptics) HapticFeedback.selectionClick();
     _held = a;
+    voiceCue(a.id, 'pickup');
     g.pickUp(a, d.localPosition);
     setState(() => _selected = a.id);
   }
@@ -442,7 +627,9 @@ class _IslandScreenState extends State<IslandScreen> {
               SafeArea(
                 child: Column(children: [
                   _topBar(game),
-                  const Spacer(),
+                  Expanded(
+                    child: Align(alignment: Alignment.topRight, child: _build || _drawerOpen(game) ? null : _shortcuts()),
+                  ),
                   _bottom(game),
                 ]),
               ),
@@ -466,54 +653,105 @@ class _IslandScreenState extends State<IslandScreen> {
         ),
       );
 
+  bool _drawerOpen(IslandGame game) => game.selectedPlacement != null && game.grid.placements[game.selectedPlacement] != null;
+
+  Widget _shortcuts() {
+    final l = _life;
+    if (l == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 10, 12, 0),
+      child: SingleChildScrollView(
+        clipBehavior: Clip.none,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          IslandButton(
+              key: const Key('harvest-all'),
+              icon: Icons.auto_fix_high_rounded,
+              label: l.level < kHarvestCircleLevel ? 'Lv.$kHarvestCircleLevel' : '收成陣',
+              locked: l.level < kHarvestCircleLevel,
+              badge: l.ready.length,
+              color: const Color(0xFF6CC3A0),
+              onTap: _harvestAll),
+          IslandButton(
+              key: const Key('open-workshop'),
+              icon: Icons.science_rounded,
+              label: '工坊',
+              badge: l.finishedJobs,
+              color: const Color(0xFFE8A070),
+              onTap: _openWorkshop),
+          IslandButton(
+              key: const Key('open-orders'),
+              icon: Icons.assignment_rounded,
+              label: '訂單',
+              badge: l.deliverable,
+              color: const Color(0xFF7FA8DE),
+              onTap: () => _openWorkshop(tab: 1)),
+          IslandButton(
+              key: const Key('open-mailbox'),
+              icon: Icons.markunread_mailbox_rounded,
+              label: '信箱',
+              badge: l.snap.newLetters + l.snap.gifts.length,
+              color: const Color(0xFFE59BBE),
+              onTap: _openMailbox),
+        ]),
+      ),
+    );
+  }
+
+  void _levelHint() {
+    final l = _life!;
+    if (l.level >= kAcademyMax) return _toast('學院已經是 Lv.$kAcademyMax，整座空島都在發光');
+    var next = l.level + 1;
+    while (next < kAcademyMax && unlocksAt(next).isEmpty) {
+      next++;
+    }
+    final news = unlocksAt(next);
+    _toast('再 ${l.xpToNext} 經驗升到 Lv.${l.level + 1}${news.isEmpty ? '' : '；Lv.$next 會有${news.join('、')}'}');
+  }
+
   Widget _topBar(IslandGame game) {
     final unlocked = game.grid.unlocked.length;
+    final life = _life;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Row(children: [
-        RoundBack(onTap: () => Navigator.of(context).pop()),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('雲海空島',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Lumi.ink,
-                    shadows: [Shadow(color: Colors.white, blurRadius: 8)])),
-            Text('已開拓 $unlocked / 16 區',
-                style: const TextStyle(fontSize: 12, color: Lumi.inkSoft, fontWeight: FontWeight.w700)),
-          ]),
-        ),
-        _pill(Icons.auto_awesome_rounded, '$_starlight', const Color(0xFFF8E4A8), key: const Key('starlight')),
-        const SizedBox(width: 6),
-        PopupMenuButton<String>(
-          tooltip: '時段',
-          initialValue: _time,
-          onSelected: (v) {
-            store.prefs.setIslandTime(v);
-            game.forcedPhase = _phaseOf(v);
-            setState(() => _time = v);
-            unawaited(Services.audio?.scene(game.phase.name));
-          },
-          itemBuilder: (_) => [
-            for (final e in _phaseChoices.entries) PopupMenuItem(value: e.key, child: Text(e.value)),
-          ],
-          child: _pill(game.phase == DayPhase.night ? Icons.nightlight_round : Icons.wb_sunny_rounded,
-              _phaseChoices[_time]!, const Color(0xFFD8E7F5)),
-        ),
-        const SizedBox(width: 6),
-        Material(
-          color: _build ? Lumi.deepLavender : Colors.white.withValues(alpha: 0.85),
-          shape: const CircleBorder(),
-          child: InkWell(
-            key: const Key('build-toggle'),
-            customBorder: const CircleBorder(),
-            onTap: () => _setBuild(!_build),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Icon(_build ? Icons.check_rounded : Icons.home_work_rounded,
-                  color: _build ? Colors.white : Lumi.inkSoft),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          RoundBack(onTap: () => Navigator.of(context).pop()),
+          const SizedBox(width: 8),
+          Expanded(child: life == null ? const SizedBox(height: 44) : LevelCard(life: life, zones: unlocked, onTap: _levelHint)),
+          const SizedBox(width: 6),
+          PopupMenuButton<String>(
+            tooltip: '時段',
+            initialValue: _time,
+            onSelected: (v) {
+              store.prefs.setIslandTime(v);
+              game.forcedPhase = _phaseOf(v);
+              setState(() => _time = v);
+              unawaited(Services.audio?.scene(game.phase.name));
+            },
+            itemBuilder: (_) => [
+              for (final e in _phaseChoices.entries) PopupMenuItem(value: e.key, child: Text(e.value)),
+            ],
+            child: _pill(game.phase == DayPhase.night ? Icons.nightlight_round : Icons.wb_sunny_rounded,
+                _phaseChoices[_time]!, const Color(0xFFD8E7F5)),
+          ),
+          const SizedBox(width: 6),
+          Material(
+            color: _build ? Lumi.deepLavender : Colors.white.withValues(alpha: 0.85),
+            shape: const CircleBorder(),
+            child: InkWell(
+              key: const Key('build-toggle'),
+              customBorder: const CircleBorder(),
+              onTap: () => _setBuild(!_build),
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Icon(_build ? Icons.check_rounded : Icons.home_work_rounded,
+                    color: _build ? Colors.white : Lumi.inkSoft),
+              ),
             ),
           ),
-        ),
+        ]),
+        const SizedBox(height: 6),
+        ResourceBar(life?.snap.stock ?? Bundle({Res.starlight: _starlight})),
       ]),
     );
   }
@@ -541,6 +779,7 @@ class _IslandScreenState extends State<IslandScreen> {
       }
       return _shelfPanel(game);
     }
+    if (_drawerOpen(game)) return _placementPanel(game);
     final a = _selected == null ? null : game.actor(_selected!);
     if (a != null) return _creaturePanel(game, a);
     return Padding(
@@ -548,7 +787,7 @@ class _IslandScreenState extends State<IslandScreen> {
       child: HintBubble(
           text: game.following
               ? '點草地，${creatureById(game.companionId ?? 'puff').zh}會陪你散步過去；點毛球可以摸摸'
-              : '點毛球摸摸牠，長按可以抱起來放到建築上；點雲海可以開拓新區域'),
+              : '點建築可以收成和升級，點毛球摸摸牠，長按可以抱起來；點雲海開拓新區域'),
     );
   }
 
@@ -629,6 +868,7 @@ class _IslandScreenState extends State<IslandScreen> {
         const SizedBox(height: 8),
         Row(children: [
           _action('翻轉', Icons.flip_rounded, () {
+            cue(Cue.flip);
             game.ghostFlip = !game.ghostFlip;
             setState(() {});
           }),
@@ -652,30 +892,33 @@ class _IslandScreenState extends State<IslandScreen> {
   Widget _placementPanel(IslandGame game) {
     final p = game.grid.placements[game.selectedPlacement]!;
     final d = _catalog![p.defId]!;
+    final life = _life;
+    if (life == null) return const SizedBox.shrink();
     return _panel(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          _thumb(d, 44),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(d.nameZh, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
-          ),
-          IconButton(
-              onPressed: () {
-                game.selectedPlacement = null;
-                setState(() {});
-              },
-              icon: const Icon(Icons.close_rounded, color: Lumi.inkSoft)),
-        ]),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          _action('移動', Icons.open_with_rounded, () {
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.56),
+        child: BuildingDrawer(
+          key: const Key('building-drawer'),
+          life: life,
+          placement: p,
+          def: d,
+          onClose: () {
+            cue(Cue.closeSheet);
+            game.selectedPlacement = null;
+            setState(() {});
+          },
+          onHarvest: () => unawaited(_harvest(p.id)),
+          onUpgrade: () => unawaited(_upgrade(p.id)),
+          onAssign: _assign,
+          onMove: () {
+            if (!_build) _setBuild(true);
             game.ghostFlip = p.flipped;
             game.setGhost(d, x: p.x, y: p.y, moving: p.id);
             setState(() {});
-          }, key: const Key('move-placement')),
-          _action('收回收藏', Icons.inventory_2_rounded, () => _storePlacement(p.id), key: const Key('store-placement')),
-        ]),
-      ]),
+          },
+          onStore: () => unawaited(_storePlacement(p.id)),
+        ),
+      ),
     );
   }
 
@@ -758,7 +1001,7 @@ class _IslandScreenState extends State<IslandScreen> {
           border: Border.all(color: Lumi.lavender, width: 1.5),
         ),
         child: Column(children: [
-          Expanded(child: _thumb(d, 64)),
+          Expanded(child: BuildingThumb(d, 64)),
           Text(d.nameZh,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -772,26 +1015,4 @@ class _IslandScreenState extends State<IslandScreen> {
       ),
     );
   }
-
-  /// Frame 0 at thumbnail size; a soft silhouette if it is not there.
-  Widget _thumb(BuildingDef d, double size) => SizedBox(
-        width: size,
-        height: size,
-        child: Image.asset(
-          d.framePath(0),
-          cacheWidth: (size * 2).round(),
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => Center(
-            child: Container(
-              width: size * 0.6,
-              height: size * 0.7,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Lumi.lavender]),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(size * 0.3), bottom: const Radius.circular(8)),
-              ),
-            ),
-          ),
-        ),
-      );
 }

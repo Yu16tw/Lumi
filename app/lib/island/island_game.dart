@@ -9,9 +9,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
+import '../core/economy/repo.dart' show FoundItem;
+import '../core/economy/rules.dart' show Bundle, Res, kAuraRange;
 import '../core/island.dart';
 import '../core/texture_cache.dart';
 import '../data.dart';
+import '../widgets/res_ui.dart' show paintRes, resColors;
 
 /// 雲海空島 game. Nothing here is a Flutter widget: the 2,304 cells, the
 /// buildings and the creatures are painted straight onto one canvas, culled
@@ -135,6 +138,15 @@ class CreatureActor {
 
 typedef IslandToast = void Function(String message, {bool warn});
 
+class _Pop {
+  static const life = 1.7;
+  final Offset at;
+  final String text;
+  final Res res;
+  double age = 0;
+  _Pop(this.at, this.text, this.res);
+}
+
 class IslandGame extends FlameGame {
   IslandGame({
     required this.catalog,
@@ -198,6 +210,14 @@ class IslandGame extends FlameGame {
   PlaceProblem ghostProblem = PlaceProblem.none;
   int? selectedPlacement;
   final ValueNotifier<int> changes = ValueNotifier(0);
+
+  // light management: what the economy wants to show on the island
+  List<FoundItem> finds = const [];
+  Map<int, Bundle> harvests = const {};
+
+  /// Cells around the selected building that count for the resonance.
+  int auraRange = kAuraRange;
+  final List<_Pop> _pops = [];
 
   DayPhase get phase => forcedPhase ?? phaseForHour(DateTime.now().hour);
   Lighting get light => Lighting.table[phase]!;
@@ -271,7 +291,19 @@ class IslandGame extends FlameGame {
 
   (double, double) screenToGrid(Offset s) => worldToGrid(screenToWorld(s));
 
+  Offset? _camGoal;
+
+  /// Glides until a building stands in the upper part of the screen, so the
+  /// drawer below never hides it. Any drag of the player takes over.
+  void showBuilding(int id) {
+    final p = grid.placements[id];
+    if (p == null || size.y <= 0) return;
+    final d = catalog[p.defId]!;
+    _camGoal = gridToWorld(p.x + d.w / 2, p.y + d.h / 2) + Offset(0, size.y * 0.20 / zoom);
+  }
+
   void panBy(Offset screenDelta) {
+    _camGoal = null;
     cam -= screenDelta / zoom;
     final lim = gridToWorld(kGrid.toDouble(), kGrid.toDouble());
     cam = Offset(cam.dx.clamp(-kGrid * kTileW / 2, kGrid * kTileW / 2), cam.dy.clamp(-kTileH * 4, lim.dy + kTileH * 4));
@@ -328,6 +360,15 @@ class IslandGame extends FlameGame {
       p.update(dt);
     }
     _particles.removeWhere((p) => p.shouldRemove);
+    final goal = _camGoal;
+    if (goal != null) {
+      cam = Offset.lerp(cam, goal, 1 - math.exp(-7 * dt))!;
+      if ((cam - goal).distance < 0.5) _camGoal = null;
+    }
+    for (final p in _pops) {
+      p.age += dt;
+    }
+    _pops.removeWhere((p) => p.age > _Pop.life);
     textures.sweep();
   }
 
@@ -627,6 +668,38 @@ class IslandGame extends FlameGame {
     return grid.occupantAt(x, y);
   }
 
+  /// The glowing find under the finger, with a generous touch area.
+  FoundItem? findAt(Offset screen) {
+    FoundItem? best;
+    var bestD = math.max(26.0, 34 * zoom);
+    for (final f in finds) {
+      final d = (worldToScreen(gridToWorld(f.x + 0.5, f.y + 0.5) - const Offset(0, 14)) - screen).distance;
+      if (d < bestD) {
+        bestD = d;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  Offset _aboveBuilding(Placement p) {
+    final d = catalog[p.defId]!;
+    return gridToWorld(p.x + d.w / 2, p.y + d.h / 2) - Offset(0, 52 + 34.0 * d.w);
+  }
+
+  /// "+3 星露" floating up from a building or a find, with a burst of light.
+  void popAtPlacement(int id, String text, Res res) {
+    final p = grid.placements[id];
+    if (p != null) _popAt(_aboveBuilding(p), text, res);
+  }
+
+  void popAtCell(int x, int y, String text, Res res) => _popAt(gridToWorld(x + 0.5, y + 0.5) - const Offset(0, 20), text, res);
+
+  void _popAt(Offset world, String text, Res res) {
+    _pops.add(_Pop(world, text, res));
+    _burst(world, resColors[res]!, 10);
+  }
+
   String? lockedZoneAt(Offset screen) {
     final g = screenToGrid(screen);
     final x = g.$1.floor(), y = g.$2.floor();
@@ -769,7 +842,10 @@ class IslandGame extends FlameGame {
     canvas.translate(-cam.dx, -cam.dy);
     final vis = visibleCells();
     _drawGround(canvas, vis, l);
+    if (!buildMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);
+    _drawFinds(canvas, vis);
+    if (!buildMode) _drawReady(canvas, vis);
     _drawLockedZones(canvas);
     if (buildMode) _drawBuildOverlay(canvas, vis);
     for (final p in _particles) {
@@ -779,7 +855,81 @@ class IslandGame extends FlameGame {
     }
     canvas.restore();
     _drawBubbles(canvas);
+    _drawPops(canvas);
     super.render(canvas);
+  }
+
+  // ------------------------------------------------------------ light management
+
+  /// Soft light on the cells around the selected building.
+  void _drawAuraRange(Canvas canvas) {
+    final p = grid.placements[selectedPlacement];
+    if (p == null) return;
+    final d = catalog[p.defId]!;
+    final a = 0.16 + 0.05 * math.sin(time * 2.2);
+    final x0 = p.x - auraRange, y0 = p.y - auraRange, x1 = p.x + d.w + auraRange, y1 = p.y + d.h + auraRange;
+    Offset g(num x, num y) => gridToWorld(x.clamp(0, kGrid).toDouble(), y.clamp(0, kGrid).toDouble());
+    final area = Path()..addPolygon([g(x0, y0), g(x1, y0), g(x1, y1), g(x0, y1)], true);
+    canvas.drawPath(area, Paint()..color = const Color(0xFFFFF1C4).withValues(alpha: a));
+    canvas.drawPath(
+        area,
+        Paint()
+          ..color = const Color(0xFFFFE9A8).withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2 / zoom);
+    _footprint(canvas, p.x, p.y, d, const Color(0xFFFFE9A8));
+  }
+
+  void _drawFinds(Canvas canvas, ({int x0, int x1, int y0, int y1}) v) {
+    for (final f in finds) {
+      if (f.x < v.x0 || f.x > v.x1 || f.y < v.y0 || f.y > v.y1) continue;
+      final ground = gridToWorld(f.x + 0.5, f.y + 0.5);
+      final up = 14 + 4 * math.sin(time * 2.4 + f.id);
+      final c = ground - Offset(0, up);
+      final col = resColors[f.res]!;
+      canvas.drawOval(Rect.fromCenter(center: ground, width: 22, height: 9), Paint()..color = col.withValues(alpha: 0.28));
+      final glow = 17 + 3 * math.sin(time * 3 + f.id * 1.7) + (f.rare ? 6 : 0);
+      canvas.drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.55), col.withValues(alpha: 0)]));
+      paintRes(canvas, f.res, c, f.rare ? 26 : 21);
+    }
+  }
+
+  /// Bubble over every building that has something to pick up.
+  void _drawReady(Canvas canvas, ({int x0, int x1, int y0, int y1}) v) {
+    for (final e in harvests.entries) {
+      final p = grid.placements[e.key];
+      if (p == null || p.x > v.x1 + 1 || p.x + 3 < v.x0 || p.y > v.y1 + 1 || p.y + 3 < v.y0) continue;
+      final res = Res.values.lastWhere((r) => e.value[r] > 0);
+      final c = _aboveBuilding(p) - Offset(0, 3 * math.sin(time * 2 + p.id));
+      final s = 1 / math.max(zoom, 0.6);
+      canvas.drawCircle(c, 17 * s, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.92));
+      canvas.drawCircle(
+          c,
+          17 * s,
+          Paint()
+            ..color = resColors[res]!
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2 * s);
+      paintRes(canvas, res, c, 21 * s);
+    }
+  }
+
+  void _drawPops(Canvas canvas) {
+    for (final p in _pops) {
+      final t = p.age / _Pop.life;
+      final at = worldToScreen(p.at) - Offset(0, 46 * t);
+      final fade = t > 0.65 ? (1 - t) / 0.35 : 1.0;
+      final tp = TextPainter(
+        text: TextSpan(
+            text: p.text,
+            style: TextStyle(color: Lumi.ink.withValues(alpha: fade), fontSize: 14, fontWeight: FontWeight.w800)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final r = Rect.fromCenter(center: at, width: tp.width + 22, height: tp.height + 10);
+      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(14)),
+          Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.92 * fade));
+      tp.paint(canvas, r.topLeft + const Offset(11, 5));
+    }
   }
 
   Path _zonePath(int zx, int zy, {double grow = 0}) {
