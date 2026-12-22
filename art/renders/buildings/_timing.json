@@ -238,5 +238,29 @@
   "build_s": 0.6,
   "frame_s": 17.1,
   "total_s": 206.1
+ },
+ "hanging_planter": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 12.4,
+  "total_s": 148.8
+ },
+ "star_observatory": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 86.0,
+  "total_s": 1032.1
+ },
+ "telescope_deck": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 31.8,
+  "total_s": 381.4
  }
 }
