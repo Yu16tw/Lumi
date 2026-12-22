@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import sys
 import shutil
 
 import numpy as np
@@ -206,19 +207,9 @@ def app_data(ids):
         bust(c, 192).save(os.path.join(res, "drawable-nodpi", f"lumi_{c}.png"), optimize=True)
     for old, c in HEIR.items():                          # alarms set before the update still ask for the old name
         bust(c, 192).save(os.path.join(res, "drawable-nodpi", f"lumi_{old}.png"), optimize=True)
-    f = bust("fiona", 1024, 0.20)
-    y, x = np.mgrid[0:1024, 0:1024] / 1024
-    a, b = np.array(rgb("#E9DDFA"), float), np.array(rgb("#C9B4F0"), float)
-    bg = Image.fromarray((a * (1 - y[..., None]) + b * y[..., None]).astype(np.uint8)).convert("RGBA")
-    m = Image.new("L", (1024, 1024), 0)
-    ImageDraw.Draw(m).ellipse((8, 8, 1015, 1015), fill=255)
-    full = bg.copy()
-    full.alpha_composite(bust("fiona", 1024, 0.09), (0, 40))
-    full.putalpha(m)
-    for d, n in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
-        full.resize((n, n), Image.LANCZOS).save(os.path.join(res, f"mipmap-{d}", "ic_launcher.png"), optimize=True)
-        k = round(n * 108 / 48)
-        f.resize((k, k), Image.LANCZOS).save(os.path.join(res, f"mipmap-{d}", "ic_launcher_foreground.png"), optimize=True)
+    import app_icon
+    sys.argv = ["app_icon.py"]
+    app_icon.main()
     print("data.dart, notification faces and launcher icon updated")
 
 

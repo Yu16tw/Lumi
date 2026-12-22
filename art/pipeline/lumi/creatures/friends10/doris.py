@@ -313,6 +313,7 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
                     U.velvet("DorCollarCloth", "#B06B90", grain=0.5, scale=95, sss=0.1, sheen=0.7, rough=0.75))
     rg.joint("Cape", (0, 0.1, 0.9), [cp, collar] + J, "body", "x", 3.5)
     rg.relief("cape", "Cape", cp, collar, J, lift=0.03, bulge=0.05, skins=[cp], step=3.0)
+    rg.relief("lining", "Cape", lift=0.0, bulge=0.01, depth=-0.20)          # rosy inside of the cape behind the belly
 
     # ---------------------------------------------------------------- clasp + lantern
     fz = Vector((0, -0.600, 0.765))

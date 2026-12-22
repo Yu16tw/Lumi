@@ -731,9 +731,9 @@
   "res": 768,
   "spp": 192,
   "frames": 12,
-  "build_s": 0.6,
-  "frame_s": 122.8,
-  "total_s": 1473.8
+  "build_s": 0.7,
+  "frame_s": 139.6,
+  "total_s": 1676.3
  },
  "candyfloss_tree": {
   "res": 768,
