@@ -198,6 +198,14 @@ def B_update():
     bpy.context.view_layer.update()
 
 
+def inside(lay, alpha):
+    """Night layer only where the friend is: no pale rim around the outline."""
+    a = np.clip(alpha / 0.6, 0, 1)
+    lay = lay.copy()
+    lay[..., 3] *= a * a * (3 - 2 * a)
+    return lay
+
+
 def soft_spill(rgb):
     """Light that a lamp throws on fur arrives as single bright hairs when there are few
     samples. Lamps, gems and stars keep their edge; the faint light around them becomes
@@ -224,7 +232,8 @@ def shot(path, emit_out):
         from PIL import Image
         d = os.path.dirname(path)
         exr = [f for f in os.listdir(d) if f.startswith("_e_" + os.path.basename(path)[:-4]) and f.endswith(".exr")]
-        lay = RB.emit_layer(soft_spill(RB.read_exr_rgb(os.path.join(d, exr[0]))))
+        alpha = np.asarray(Image.open(tmp).convert("RGBA")).astype(np.float32)[..., 3] / 255
+        lay = inside(RB.emit_layer(soft_spill(RB.read_exr_rgb(os.path.join(d, exr[0])))), alpha)
         Image.fromarray((np.clip(lay, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(
             os.path.join(d, "emit_" + os.path.basename(path)))
         for f in exr:

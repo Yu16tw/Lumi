@@ -132,7 +132,11 @@ def export(c):
     for f in sorted(os.listdir(d)):
         if not f.endswith(".png") or f.endswith(".part.png") or f == "card_src.png":
             continue
-        im = bleed(Image.open(os.path.join(d, f)))
+        im = Image.open(os.path.join(d, f)).convert("RGBA")
+        if f.startswith("emit_"):                       # light stays on the friend, no rim around it
+            a = np.minimum(np.asarray(im.getchannel("A"), np.float32), np.asarray(Image.open(os.path.join(d, f[5:])).convert("RGBA"))[..., 3] * 1.6)
+            im.putalpha(Image.fromarray(a.clip(0, 255).astype(np.uint8)))
+        im = bleed(im)
         m = re.match(r"(emit_)?island_(.+)\.png", f)
         if m:
             webp(im, os.path.join(out, "island", (m.group(1) or "") + m.group(2) + ".webp"))
