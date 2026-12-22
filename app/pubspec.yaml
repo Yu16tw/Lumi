@@ -96,23 +96,27 @@ flutter:
     - assets/world/buildings/cloud_tent/
     - assets/world/buildings/cream_cloud_house/
     - assets/world/buildings/crystal_lectern/
+    - assets/world/buildings/hanging_planter/
     - assets/world/buildings/herb_planter/
     - assets/world/buildings/library_rotunda/
     - assets/world/buildings/magic_greenhouse/
     - assets/world/buildings/mint_puff_house/
     - assets/world/buildings/moonbeam_loft/
     - assets/world/buildings/music_pavilion/
+    - assets/world/buildings/orrery/
     - assets/world/buildings/potion_lab/
     - assets/world/buildings/rose_arch/
     - assets/world/buildings/scroll_archive/
     - assets/world/buildings/shell_house/
     - assets/world/buildings/spellbook_stack/
+    - assets/world/buildings/star_observatory/
     - assets/world/buildings/star_post_office/
     - assets/world/buildings/starlight_dorm/
     - assets/world/buildings/starry_fountain/
     - assets/world/buildings/strawberry_cloud_cottage/
     - assets/world/buildings/sunflower_patch/
     - assets/world/buildings/teapot_house/
+    - assets/world/buildings/telescope_deck/
     - assets/world/buildings/topiary_puff/
     - assets/world/buildings/treehouse_nest/
     - assets/world/buildings/tulip_bed/
