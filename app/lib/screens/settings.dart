@@ -10,6 +10,7 @@ import '../core/services.dart';
 import '../core/store.dart';
 import '../core/version.dart';
 import '../data.dart';
+import '../widgets/med_notice.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
@@ -192,6 +193,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 ]),
                 ..._soundSection(),
                 ..._islandSection(),
+                ..._comfortSection(),
                 ..._qualitySection(),
                 const SectionTitle('資料與備份'),
                 _card([
@@ -239,6 +241,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                       style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
                   Text('提醒 ${store.reminders.length} 封・分類 ${store.categories.length} 個',
                       style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+                  const Text('藥物提醒$kMedNotice。', style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
                 ]),
               ],
             ),
@@ -312,6 +315,30 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         const Text('空島時間', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
         const SizedBox(height: 6),
         _choices(const {'auto': '跟隨現實', 'dawn': '固定晨曦', 'day': '白天', 'dusk': '黃昏', 'night': '星空'}, p.islandTime, p.setIslandTime),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          key: const Key('replay-tour'),
+          icon: const Icon(Icons.replay_rounded, size: 18),
+          label: const Text('重播空島引導'),
+          onPressed: () => p.setTourStep(0).then((_) {
+            store.touch();
+            _toast('下次走進雲海空島，會從第一步再陪你逛一次');
+          }),
+        ),
+      ]),
+    ];
+  }
+
+  List<Widget> _comfortSection() {
+    final p = store.prefs;
+    return [
+      const SectionTitle('舒適與無障礙'),
+      _card([
+        _switch('減少動態', '飄浮的光點、循環動畫和鏡頭滑動會停下來，按了才動的動作照常', p.reducedMotion, p.setReducedMotion, key: const Key('reduced-motion')),
+        _switch('高對比柔和模式', '文字和圖示更深、更清楚，仍然是柔和的色調', p.highContrast, p.setHighContrast, key: const Key('high-contrast')),
+        _switch('震動回饋', '抱起朋友、擺放建築、升級時輕輕震一下', p.haptics, p.setHaptics, key: const Key('haptics')),
+        const SizedBox(height: 4),
+        const Text('文字大小跟著手機的「字型大小」設定。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
       ]),
     ];
   }
@@ -326,7 +353,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         const Text('省電平衡會用較小的圖和較慢的動畫，下次進入空島時生效。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
         _switch('遠景降幀', '縮小看整座島時，建築動畫放慢一半', p.farLowFps, p.setFarLowFps),
         _slider('粒子密度', p.particles, p.setParticles, key: const Key('particles')),
-        _switch('震動回饋', '抱起朋友、擺放建築時輕輕震一下', p.haptics, p.setHaptics),
       ]),
     ];
   }
@@ -371,14 +397,14 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       Row(children: [
         const Icon(Icons.auto_awesome_rounded, color: Color(0xFFE0B54A)),
         const SizedBox(width: 6),
-        Text('星光 ${store.stardust}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        const Spacer(),
+        Expanded(child: Text('星光 ${store.stardust}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+        const SizedBox(width: 8),
         Text('徽章 ${store.unlocked.length} / ${achievementList.length}',
             style: const TextStyle(color: Lumi.inkSoft)),
       ]),
       const SizedBox(height: 10),
       SizedBox(
-        height: 96,
+        height: 58 + textRoom(context, 12) + textRoom(context, 11),
         child: ListView(scrollDirection: Axis.horizontal, children: [
           for (final c in creatures)
             Padding(

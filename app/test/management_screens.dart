@@ -54,13 +54,14 @@ class World {
   late Clock clock;
   late EconomyRepo eco;
   late IslandLife life;
-  late int house, garden, lamp;
+  int house = 0, garden = 0, lamp = 0;
   final sounds = _Silent();
 
-  Future<void> open(WidgetTester tester, {int xp = 0, DateTime? at}) => tester.runAsync(() async {
+  /// [tour]: step of the island guide; finished unless a test is about it.
+  Future<void> open(WidgetTester tester, {int xp = 0, DateTime? at, int tour = 4, bool empty = false}) => tester.runAsync(() async {
     env = await TestEnv.create();
     clock = Clock(at ?? DateTime(2026, 12, 22, 10));
-    final prefs = await testPrefs({'nickname': '小米'});
+    final prefs = await testPrefs({'nickname': '小米', 'tour_step': tour});
     final store = makeStore(await env.open(kDbVersion), prefs, FakeBackend(), clock);
     await store.load();
     Services.store = store;
@@ -80,6 +81,10 @@ class World {
       return (await repo.place(id, x, y)).id;
     }
 
+    if (empty) {
+      life = IslandLife(eco, prefs);
+      return;
+    }
     final gardenDef = catalog.defs.firstWhere((d) => d.category == 'garden' && d.w == 2);
     house = await put('cream_cloud_house', 20, 20);
     garden = await put(gardenDef.id, 23, 20);

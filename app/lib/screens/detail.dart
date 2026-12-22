@@ -111,18 +111,14 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget _controls() {
     switch (_mode) {
       case Mode.turn:
-        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        return Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
           for (var i = 0; i < views.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: _Pill(
-                label: views.values.elementAt(i),
-                on: _view == i,
-                color: c.deep,
-                onTap: () => setState(() => _view = i),
-              ),
+            _Pill(
+              label: views.values.elementAt(i),
+              on: _view == i,
+              color: c.deep,
+              onTap: () => setState(() => _view = i),
             ),
-          const SizedBox(width: 6),
           _Pill(label: _spin == null ? '自動轉' : '停止', on: _spin != null, color: c.deep, onTap: _toggleSpin),
         ]);
       case Mode.expr:

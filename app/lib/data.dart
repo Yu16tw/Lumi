@@ -106,6 +106,9 @@ class Creature {
 
 const _exprStd = ['default', 'happy', 'surprised', 'shy', 'sad', 'sleepy', 'love', 'curious'];
 
+/// The friend with this id, or the first one if it no longer exists.
+Creature creatureById(String id) => creatures.firstWhere((c) => c.id == id, orElse: () => creatures.first);
+
 const creatures = <Creature>[
   Creature(
     id: 'puff',

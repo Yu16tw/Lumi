@@ -31,8 +31,6 @@ const iconChoices = <String, IconData>{
 
 IconData iconFor(String key) => iconChoices[key] ?? Icons.star_rounded;
 
-Creature creatureById(String id) => creatures.firstWhere((c) => c.id == id, orElse: () => creatures.first);
-
 const categoryColorChoices = [
   0xFFF6D3E1, 0xFFD3E5F6, 0xFFF6D6C6, 0xFFD5EBD9, 0xFFDCD0F4, 0xFFF8E7B4, 0xFFE2DCF2, 0xFFFBE3A6, //
 ];
@@ -195,9 +193,11 @@ class SoftChoice extends StatelessWidget {
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (leading != null) ...[leading!, const SizedBox(width: 6)],
-          Text(label,
-              style: TextStyle(
-                  fontWeight: FontWeight.w700, fontSize: 14, color: selected ? deepen(c, 0.7) : Lumi.inkSoft)),
+          Flexible(
+            child: Text(label,
+                style: TextStyle(
+                    fontWeight: FontWeight.w700, fontSize: 14, color: selected ? deepen(c, 0.7) : Lumi.inkSoft)),
+          ),
         ]),
       ),
     );

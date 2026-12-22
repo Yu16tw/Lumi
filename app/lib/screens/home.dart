@@ -39,6 +39,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late final AnimationController _float =
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat(reverse: true);
 
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (still == !_float.isAnimating) return;
+    still ? _float.stop() : _float.repeat(reverse: true);
+  }
+
   String _hint = '點一點毛球們，牠們會開心地跳起來！長按可以看介紹';
 
   @override

@@ -117,6 +117,16 @@ class AmbientMotes extends StatefulWidget {
 class _AmbientMotesState extends State<AmbientMotes> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
       AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // with "fewer moving things" the motes stay, but stand still
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (still == !_c.isAnimating) return;
+    still ? _c.stop() : _c.repeat();
+  }
+
   late final List<List<double>> _m = List.generate(widget.count, (i) {
     final r = math.Random(i * 7 + 3);
     return [r.nextDouble(), r.nextDouble(), 1.2 + r.nextDouble() * 2.6, r.nextDouble(), 0.3 + r.nextDouble()];
