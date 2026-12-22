@@ -47,7 +47,10 @@
 - 程式：`art/audio/spec.py`（62 檔規格＋生成提示詞）、`art/audio/build_audio.py`（裁切、循環、響度、.ogg、QC、manifest）。用 bpyenv 的 python 執行：`build_audio.py /home/user/lumi_raw/audio/src dist/audio`。
 - 音檔放 `dist/audio/`，**不進 git**：repo 是公開的，VidAssets 授權禁止單獨散布音檔。
 - Creative Claw 生成檔放 `/home/user/lumi_raw/audio/src/cc/<檔名>.mp3`，重跑程式即自動處理。
-- 待辦：使用者登入 Creative Claw 外掛；額度 100，43 個音效約 44 點，4 首 Mureka BGM 120 點。
+- 進度 59/62，全部 QC 通過。`bgm_dawn`、`bgm_dusk`、`bgm_night` 由使用者自行用免費授權音樂補齊，**不要扣點生成**。
+- Creative Claw 用掉 75 點，剩 25 點保留給使用者試聽後指定重抽。**使用者明確禁止付費或加值。**
+- `art/audio/prompts.py` 是實際送出的提示詞；`art/audio/recipes.py` 是混音配方。模型無法照順序彈多個音，所以只生成單音，再由配方排旋律；重抽時提示詞也只要求一個動作或單音（上限 450 字元，2.5 秒內 1 點）。
+- 試聽頁：`python3 /home/user/lumi_raw/audio/page.py` → `dist/LUMI-audio-preview.html`。
 - VidAssets 免費版 5 次下載已用完（2027-01-01 重置）；缺 `sfx_build_select`、`sfx_note_save_pin`，`amb_garden_windchime` 缺風鈴層。
 - App 的製作名單需標示：Music/SFX by VidAssets — https://vidassets.io
 

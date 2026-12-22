@@ -12,20 +12,23 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from scipy import signal
 
 from spec import CC, ROWS, SW
+from prompts import BGM, SFX
+from recipes import make
 
 SR = 44100
 SRC, OUT = sys.argv[1], sys.argv[2]
 
 
-def load(name, a=0.0, d=None, ch=2):
+def load(name, a=0.0, d=None, ch=2, af=None):
     path = name if os.path.isabs(name) else os.path.join(SRC, name)
     cmd = ["ffmpeg", "-v", "error", "-ss", str(a)] + (["-t", str(d)] if d else [])
-    raw = subprocess.run(cmd + ["-i", path, "-ac", str(ch), "-ar", str(SR), "-f", "f32le", "-"],
+    raw = subprocess.run(cmd + ["-i", path] + (["-af", af] if af else []) + ["-ac", str(ch), "-ar", str(SR), "-f", "f32le", "-"],
                          check=True, stdout=subprocess.PIPE).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, ch).astype(np.float64)
 
@@ -96,7 +99,7 @@ MADE = {  # stem -> (builder, sources, processing note)
                                           + rms(filt(load("wind.wav", 40, 64), 300, 6000))), "loop"),
     "amb_night_meadow": (lambda: loop(filt(load("twilight.wav", 36, 64), 180, 9000)), "loop"),
     "amb_cloud_mist": (lambda: loop(filt(load("wind.wav", 50, 60), 70, 650)), "loop"),
-    "sfx_note_open_page": (lambda: filt(page(), 150, 9000), D),
+    "sfx_note_open_page": (lambda: filt(page(), 150, 5000), D),
     "sfx_ui_open_sheet": (lambda: filt(stretch(page(), 1.35), 120, 4500), D),
     "sfx_ui_close_sheet": (lambda: filt(page()[::-1], 120, 4000), D),
     "sfx_notice_skip": (lambda: tail(filt(page(), 200, 3000), 0.2, 0.3), D),
@@ -106,7 +109,15 @@ MADE = {  # stem -> (builder, sources, processing note)
     "sfx_ui_tap": (lambda: tail(filt(load("sw_tap.wav", ch=1), None, 4000)), ""),
     "sfx_ui_toggle": (lambda: tail(filt(load("sw_toggle.wav", ch=1), None, 4200)), ""),
 }
-PARTIAL = {"amb_garden_windchime": "風鈴層尚未加入（待可用的玻璃風鈴素材）"}
+VA_LAYER = {"misty_happy", "misty_pickup", "misty_sleep", "sfx_zone_unlock"}
+PARTIAL = {}  # stem -> what is still missing
+CC_NOTE = "Creative Claw 單音/單一動作素材，後製排列音高與節奏 + "
+if os.path.isdir(os.path.join(SRC, "cc")):
+    garden, takes = make(load, filt)
+    # 48 bars at 93 BPM, from the bar line at 4.03 s; the one-beat crossfade lands on the same chord
+    MADE["bgm_day"] = (lambda: loop(load("cc/bgm_day.mp3", 4.03, 123.881 + 0.645), 0.645), "1-beat crossfade on the bar line (48 bars) + ")
+    MADE["amb_garden_windchime"] = (lambda: loop(garden()), "loop")
+    MADE |= {k: (f, CC_NOTE) for k, f in takes.items()}
 
 
 def ebur(path):
@@ -123,61 +134,78 @@ def write(x, path, q):
                    input=x.astype(np.float32).tobytes(), check=True)
 
 
-def main():
-    out = []
-    for path, kind, lo, hi, tool, note in ROWS:
-        stem = os.path.basename(path)[:-4]
-        loops = kind in ("bgm", "amb")
-        gen = sorted(glob.glob(os.path.join(SRC, "cc", stem + ".*")))
-        row = dict(file=path, category=path.split("/")[-2], duration_s=None, loop=loops, plugin=tool)
-        if tool == CC and gen:
-            x = trim(load(gen[0], ch=2 if loops else 1))
-            x = loop(x, 4.0) if loops else x[: int(hi * SR)]
-            proc = "loop" if loops else ""
-        elif stem in MADE:
-            fn, proc = MADE[stem]
-            x = fn()
-        else:
-            out.append(row | dict(status="missing", prompt_or_search=note))
-            continue
-        dst = os.path.join(OUT, path)
-        if loops:
-            target = -18.0 if kind == "bgm" else -24.0
-            x = x / np.abs(x).max() * 0.5
-            for _ in range(2):
-                write(x, dst, 6)
-                x = x * 10 ** ((target - ebur(dst)[0]) / 20)
+def bright(y):
+    """Share of the energy above 5 kHz, in dB: high values would sound hissy or shrill."""
+    p, f = np.abs(np.fft.rfft(y[:, 0])) ** 2, np.fft.rfftfreq(len(y), 1 / SR)
+    return 10 * np.log10(p[f > 5000].sum() / p.sum() + 1e-12)
+
+
+def build(spec):
+    path, kind, lo, hi, tool, note = spec
+    stem = os.path.basename(path)[:-4]
+    loops = kind in ("bgm", "amb")
+    gen = sorted(glob.glob(os.path.join(SRC, "cc", stem + ".*")))
+    row = dict(file=path, category=path.split("/")[-2], duration_s=None, loop=loops, plugin=tool)
+    if tool == CC and gen and stem not in MADE:
+        x = trim(load(gen[0], ch=2 if loops else 1))
+        x = loop(x, 4.0) if loops else x[: int(hi * SR)]
+        proc = "loop" if loops else ""
+    elif stem in MADE:
+        fn, proc = MADE[stem]
+        x = fn()
+    else:
+        return row | dict(status="missing", prompt_or_search=note)
+    dst = os.path.join(OUT, path)
+    if loops:
+        target = -18.0 if kind == "bgm" else -24.0
+        x = x / np.abs(x).max() * 0.5
+        for _ in range(2):
             write(x, dst, 6)
-        else:
-            x = fades(trim(x))
-            write(x / np.abs(x).max() * 10 ** (-7 / 20), dst, 6)
-        y = load(os.path.abspath(dst), ch=2 if loops else 1)
-        info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", dst],
-                                         stdout=subprocess.PIPE).stdout)["streams"][0]
-        lufs, tp = ebur(dst)
-        peak = 20 * np.log10(np.abs(y).max())
-        dur = len(y) / SR
-        ok = {"codec": info["codec_name"] == "vorbis", "rate": int(info["sample_rate"]) == SR,
-              "channels": info["channels"] == (2 if loops else 1), "duration": lo - 0.005 <= dur <= hi + 0.05,
-              "not_silent": float(np.sqrt((y ** 2).mean())) > 10 ** (-50 / 20), "no_clipping": tp < -1.0}
-        if loops:
-            ok["loudness"] = abs(lufs - target) <= 0.5
-            step = np.abs(np.diff(y, axis=0)).max(1)
-            row["seam_step"] = round(float(np.abs(y[0] - y[-1]).max()), 5)
-            ok["seam_step"] = row["seam_step"] <= np.percentile(step, 99.9)
-            n = SR // 2  # level just before and after the loop point
-            row["seam_db"] = round(float(20 * np.log10(np.sqrt((y[:n] ** 2).mean() / (y[-n:] ** 2).mean()))), 2)
-            ok["seam_level"] = abs(row["seam_db"]) < 3
-        else:
-            ok["peak"] = peak <= -6.0
-        lic = ("MIT（SoundWeaver 內建）" if tool == SW else "VidAssets 免費方案：可用於自己的專案，需標示「Music/SFX by VidAssets — https://vidassets.io」，不可單獨散布音檔"
-               if tool != CC else "Creative Claw 生成，依帳號方案條款")
-        out.append(row | dict(status="partial" if stem in PARTIAL else "ready", duration_s=round(dur, 3), sample_rate=SR,
-                              channels=info["channels"], lufs=lufs if loops else None, peak_db=round(float(peak), 2),
-                              source=note, post=proc.replace("loop", "4s crossfade loop + ") + "ffmpeg/numpy",
-                              license=lic, qc_pass=bool(all(ok.values())), qc_fail=[k for k, v in ok.items() if not v]))
-        if stem in PARTIAL:
-            out[-1]["note"] = PARTIAL[stem]
+            x = x * 10 ** ((target - ebur(dst)[0]) / 20)
+        write(x, dst, 6)
+    else:
+        x = fades(trim(x))
+        write(x / np.abs(x).max() * 10 ** (-7 / 20), dst, 6)
+    y = load(os.path.abspath(dst), ch=2 if loops else 1)
+    info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", dst],
+                                     stdout=subprocess.PIPE).stdout)["streams"][0]
+    lufs, tp = ebur(dst)
+    peak = 20 * np.log10(np.abs(y).max())
+    dur = len(y) / SR
+    ok = {"codec": info["codec_name"] == "vorbis", "rate": int(info["sample_rate"]) == SR,
+          "channels": info["channels"] == (2 if loops else 1), "duration": lo - 0.005 <= dur <= hi + 0.05,
+          "not_harsh": loops or bright(y) < -14,
+          "not_silent": float(np.sqrt((y ** 2).mean())) > 10 ** (-50 / 20), "no_clipping": tp < -1.0}
+    if loops:
+        ok["loudness"] = abs(lufs - target) <= 0.5
+        step = np.abs(np.diff(y, axis=0)).max(1)
+        row["seam_step"] = round(float(np.abs(y[0] - y[-1]).max()), 5)
+        ok["seam_step"] = row["seam_step"] <= np.percentile(step, 99.9)
+        n = SR // 2  # level just before and after the loop point
+        row["seam_db"] = round(float(20 * np.log10(np.sqrt((y[:n] ** 2).mean() / (y[-n:] ** 2).mean()))), 2)
+        ok["seam_level"] = abs(row["seam_db"]) < 3
+    else:
+        ok["peak"] = peak <= -6.0
+    lic = ("MIT（SoundWeaver 內建）" if tool == SW else "VidAssets 免費方案：可用於自己的專案，需標示「Music/SFX by VidAssets — https://vidassets.io」，不可單獨散布音檔"
+           if tool != CC else "Creative Claw 生成，依帳號方案條款")
+    if stem in VA_LAYER:
+        lic += "；內含 VidAssets 風聲圖層，需標示「Music/SFX by VidAssets — https://vidassets.io」"
+    if stem == "amb_garden_windchime":
+        lic += "；風鈴層為 Creative Claw 生成"
+    if tool == CC:
+        note = (SFX | BGM)[stem][1]
+    out = [row | dict(status="partial" if stem in PARTIAL else "ready", duration_s=round(dur, 3), sample_rate=SR,
+                          channels=info["channels"], lufs=lufs if loops else None, peak_db=round(float(peak), 2),
+                          source=note, post=proc.replace("loop", "4s crossfade loop + ") + "ffmpeg/numpy",
+                          license=lic, qc_pass=bool(all(ok.values())), qc_fail=[k for k, v in ok.items() if not v])]
+    if stem in PARTIAL:
+        out[-1]["note"] = PARTIAL[stem]
+    return out[0]
+
+
+def main():
+    with ThreadPoolExecutor(4) as pool:
+        out = list(pool.map(build, ROWS))
     os.makedirs(OUT, exist_ok=True)
     n = {s: sum(r["status"] == s for r in out) for s in ("ready", "partial", "missing")}
     json.dump(dict(app="LUMI", version="1.3.0", total=len(out), **n, files=out),
