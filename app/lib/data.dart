@@ -56,7 +56,7 @@ const expressionLabels = <String, String>{
 
 /// Friends whose complete picture set has been rendered and exported. Written by
 /// `art/pipeline/sync_assets.py`; the others use their portrait.
-const animatedFriends = <String>{'lumia'};
+const animatedFriends = <String>{'lumia', 'milulu'};
 
 class Creature {
   final String id;
