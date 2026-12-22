@@ -1654,10 +1654,17 @@ def carousel(spec, bd, rng):
         sc.data.materials.append(S("#F4B6C8" if k % 2 else "#FFF8F1", 0.6))
         parts.append(sc)
         if k % 2 == 0:
-            b = geo.uv_sphere(f"CarBulb{k}", r=0.025, seg=10, rings=6, loc=((R + 0.05) * math.cos(a),
-                                                                             (R + 0.05) * math.sin(a), z0 + 1.47))
+            # hangs below and outside the scallops, so the canopy never hides it
+            b = geo.uv_sphere(f"CarBulb{k}", r=0.045, seg=16, rings=8, loc=((R + 0.15) * math.cos(a),
+                                                                             (R + 0.15) * math.sin(a), z0 + 1.425))
             b.data.materials.append(bm)
             bulbs.append(b)
+    # a glowing ring around the core lights the platform from the middle
+    halo = geo.torus("CoreHalo", 0.29, 0.022, (0, 0, z0 + 0.6)) if hasattr(geo, "torus") else K.tube(
+        "CoreHalo", [(0.295 * math.cos(TAU * i / 48), 0.295 * math.sin(TAU * i / 48), z0 + 0.6) for i in range(49)], 0.022, bm, res=3)
+    if not halo.data.materials:
+        halo.data.materials.append(bm)
+    bulbs.append(halo)
     parts += bulbs
     finial = geo.uv_sphere("Finial", r=0.06, seg=16, rings=8, loc=(0, 0, z0 + 2.12))
     finial.data.materials.append(gold())
@@ -1668,6 +1675,8 @@ def carousel(spec, bd, rng):
     # six identical cloud seats; their bob depends on world angle so the loop
     # (top turns 1/6) stays seamless
     seats = []
+    sm = G("#FFE3A0", 2.6, tag="CarStar")
+    bd.anims.append(K.breathe([sm], 2.6, amp=0.25, cycles=1))
     for k in range(6):
         a = TAU * k / 6
         sp = K.pivot(f"SeatPiv{k}", (0.72 * math.cos(a), 0.72 * math.sin(a), z0))
@@ -1677,7 +1686,8 @@ def carousel(spec, bd, rng):
                                                                       z0 + 0.6), 0.1),
                                         ((x - 0.08 * math.cos(a + 1.6), y - 0.08 * math.sin(a + 1.6), z0 + 0.6), 0.1)],
                       V("#FFFFFF", 0.9), res=0.018, smooth=4)
-        st = K.star_mesh(f"SeatStar{k}", 0.05, S("#F8E4A8", 0.5), points=5, inner=0.5, depth=0.4)
+        st = K.star_mesh(f"SeatStar{k}", 0.065, sm, points=5, inner=0.5, depth=0.4)
+        K.mark_emit([st])
         st.location = (x, y, z0 + 0.74)
         st.rotation_euler = (math.radians(90), 0, a + math.pi / 2)
         K.parent([seat, st], sp)
