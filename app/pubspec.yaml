@@ -122,7 +122,6 @@ flutter:
     - assets/world/buildings/mini_lighthouse/
     - assets/world/buildings/mint_puff_house/
     - assets/world/buildings/moon_dial/
-    - assets/world/buildings/moon_lamp/
     - assets/world/buildings/moonbeam_loft/
     - assets/world/buildings/moss_steps/
     - assets/world/buildings/mushroom_lamp/
@@ -140,7 +139,6 @@ flutter:
     - assets/world/buildings/shell_house/
     - assets/world/buildings/spellbook_stack/
     - assets/world/buildings/star_hourglass/
-    - assets/world/buildings/star_lantern/
     - assets/world/buildings/star_observatory/
     - assets/world/buildings/star_post_office/
     - assets/world/buildings/star_tile/
@@ -148,7 +146,6 @@ flutter:
     - assets/world/buildings/starry_fountain/
     - assets/world/buildings/stepping_stones/
     - assets/world/buildings/strawberry_cloud_cottage/
-    - assets/world/buildings/string_light_arch/
     - assets/world/buildings/sunflower_patch/
     - assets/world/buildings/swing_seat/
     - assets/world/buildings/tea_gazebo/
