@@ -217,7 +217,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(tester.widget<Text>(k('value-zones')).data, '4 / 16');
+    expect(tester.widget<Text>(k('value-zones')).data, '4 / 26');
     expect(tester.widget<Text>(k('value-buildings')).data, '${m.buildings} / 100');
     expect(k('top-3'), findsOneWidget);
     for (final t in ['漏', '斷', '連續', '未完成', '失敗', '逾期', '過期', '扣']) {

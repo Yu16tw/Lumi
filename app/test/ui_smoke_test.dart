@@ -171,7 +171,7 @@ void main() {
     await tester.tap(find.byKey(const Key('brush-raise')));
     await settle(1);
     final game = (tester.state(find.byType(IslandScreen)) as dynamic).gameForTest as IslandGame;
-    const cell = (30, 30);
+    const cell = (30, 54); // open coastal zone of a new game, clear of the little square
     game.cam = gridToWorld(cell.$1, cell.$2);
     await tester.tapAt(game.worldToScreen(gridToWorld(cell.$1 + 0.5, cell.$2 + 0.5)));
     await settle(1);
