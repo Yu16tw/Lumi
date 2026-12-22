@@ -204,7 +204,7 @@ const creatures = <Creature>[
   Creature(
     id: 'noah',
     name: 'Noah',
-    zh: '諾亞星',
+    zh: '諾亞',
     title: '愛打瞌睡的小魔法師',
     element: '星月',
     story: '學院年紀最小的魔法師，帽子比頭還大。'
