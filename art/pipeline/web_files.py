@@ -11,12 +11,14 @@ import pathlib
 import shutil
 import sys
 
-SKIP = {"files.json", "sw.js", "404.html", ".nojekyll", ".last_build_id"}
+SKIP = {"flutter_service_worker.js", "files.json", "sw.js", "404.html", ".nojekyll", ".last_build_id"}
 
 
 def main():
     root, version = pathlib.Path(sys.argv[1]), sys.argv[2]
     sw = root / "sw.js"
+    (root / "flutter_service_worker.js").unlink(missing_ok=True)      # only sw.js may answer for this page
+    assert "flutter_service_worker" not in (root / "flutter_bootstrap.js").read_text().split("_flutter.loader.load(")[-1]
     s = sw.read_text()
     assert "__BUILD__" in s, "already finished"
     sw.write_text(s.replace("__BUILD__", version))
