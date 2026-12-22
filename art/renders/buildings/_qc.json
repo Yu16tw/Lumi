@@ -1390,5 +1390,20 @@
   "emit_wrap_ok": true,
   "emissive_ok": true,
   "pass": true
+ },
+ "waterfall_rock": {
+  "id": "waterfall_rock",
+  "frames": 16,
+  "res": 768,
+  "step_median": 0.0014461957616731524,
+  "step_max": 0.0014721037587150931,
+  "wrap": 0.001418079948052764,
+  "loop_seamless": true,
+  "transparent_frac": 0.7777981228298612,
+  "corners_clear": true,
+  "edge_pixels": 10107,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }

@@ -574,5 +574,13 @@
   "build_s": 0.4,
   "frame_s": 35.2,
   "total_s": 423.2
+ },
+ "waterfall_rock": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.6,
+  "frame_s": 44.3,
+  "total_s": 710.0
  }
 }
