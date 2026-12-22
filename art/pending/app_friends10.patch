@@ -43,7 +43,7 @@ index 67211ca..e727848 100644
    {
     "id": "fluff_sewing_hut",
 -   "name_zh": "芙芙裁縫屋",
-+   "name_zh": "諾亞星斗篷屋",
++   "name_zh": "諾亞斗篷屋",
     "category": "creature_theme",
     "category_zh": "毛球主題",
     "footprint_w": 2,
@@ -513,7 +513,7 @@ index d390264..e7bf669 100644
 +  Creature(
 +    id: 'noah',
 +    name: 'Noah',
-+    zh: '諾亞星',
++    zh: '諾亞',
 +    title: '愛打瞌睡的小魔法師',
 +    element: '星月',
 +    story: '學院年紀最小的魔法師，帽子比頭還大。'
@@ -1123,7 +1123,7 @@ index dbfcbfa..d8d5322 100644
 +        ("mushie_toadstool_ring", "帕菲蘑菇圈", 2, "toadstool_ring", "strawberry", "toadstools",
           ["spore_glow", "motes"], 12, "pink", "sit", False, "meadow", {}),
 -        ("fluff_sewing_hut", "芙芙裁縫屋", 2, "house", "strawberry", "yarn_spools",
-+        ("fluff_sewing_hut", "諾亞星斗篷屋", 2, "house", "strawberry", "yarn_spools",
++        ("fluff_sewing_hut", "諾亞斗篷屋", 2, "house", "strawberry", "yarn_spools",
           ["window_glow", "yarn_spin"], 12, "warm", "interact", False, "moss_flowers",
           {"body": "round", "roof": "hood", "accents": ["windows", "door", "yarn", "flower_boxes"]}),
 -        ("misty_dew_shrine", "米絲蒂晨露神龕", 2, "dew_shrine", "lavender", "giant_dewdrop",

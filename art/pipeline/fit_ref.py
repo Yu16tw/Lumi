@@ -418,6 +418,33 @@ def hidden(c, res):
     return cv2.dilate(cv2.remap(h, X.astype(np.float32), Y.astype(np.float32), cv2.INTER_LINEAR), np.ones((3, 3), np.uint8))
 
 
+def outline(c, res):
+    """Everything of the friend that the picture shows, in the camera of the model:
+    the cut-out plus the props that are kept apart from it (staff, basket, hat ...).
+    Second mask: where the picture can tell at all - inside its border, and not
+    where something else stands in front."""
+    d = np.load(os.path.join(FIT, c + ".npz"))
+    vw = json.load(open(os.path.join(TMP, c + "_view.json")))
+    im, _, sp = picture(c)                                              # outlines in pixels of the working picture
+    al = cv2.imdecode(d["alpha"], 0)
+    h, w = al.shape
+    for key, sh in sp.get("relief", {}).items():
+        if isinstance(sh, dict) and sh.get("own") and "rel_" + key in d.files:
+            r = cv2.imdecode(d["rel_" + key], 0)
+            x0, y0 = d["rel_" + key + "_at"]
+            al[y0:y0 + r.shape[0], x0:x0 + r.shape[1]] = np.maximum(al[y0:y0 + r.shape[0], x0:x0 + r.shape[1]], r)
+    L, T, R_, B_ = (round(v * sp.get("f", 1)) for v in sp.get("pad", (0, 0, 0, 0)))
+    seen = np.zeros((h, w), np.uint8)
+    seen[T + 1:h - B_ - 1, L + 1:w - R_ - 1] = 255
+    if sp.get("cut"):
+        seen[polys(sp["cut"], (h, w)) > 0] = 0
+    s, k, o = vw["size"] / res, float(d["scale"]), d["origin"]
+    y, x = np.mgrid[0:res, 0:res]
+    X, Y = (o[0] + (x + 0.5 - res / 2) * s / k).astype(np.float32), (o[1] + (y + 0.5 - res / 2) * s / k).astype(np.float32)
+    get = lambda q: cv2.remap(q.astype(np.float32) / 255, X, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+    return get(al), get(seen) > 0.5
+
+
 def load_render(p):
     m = cv2.cvtColor(cv2.imread(p, cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA) / 255.0
     return to_lin(m[..., :3]).astype(np.float32), m[..., 3].astype(np.float32)
@@ -427,7 +454,9 @@ def score(c, p, quiet=False):
     R, ra = load_render(p)
     I, ia = aligned(c, R.shape[0])
     both = (ra > 0.5) & (ia > 0.5)
-    iou = both.sum() / ((ra > 0.5) | (ia > 0.5)).sum()
+    whole, seen = outline(c, R.shape[0])
+    m, q = (ra > 0.5) & seen, (whole > 0.5) & seen
+    iou = (m & q).sum() / (m | q).sum()
     lab = [cv2.cvtColor(cv2.GaussianBlur(to_srgb(np.clip(q, 0, 1)).astype(np.float32), (0, 0), 2), cv2.COLOR_RGB2LAB) for q in (R, I)]
     de = np.linalg.norm(lab[0] - lab[1], axis=-1)
     print(f"{c}: outline overlap {iou:.3f}, colour distance mean {de[both].mean():.1f}, 90% {np.percentile(de[both], 90):.1f}")
