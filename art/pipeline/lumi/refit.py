@@ -107,6 +107,10 @@ class Refit:
         self.places, self.reliefs = [], []
         self.dd = {"eyes": d["eyes"]} if "eyes" in d.files else {}
         self.know = cv2.imdecode(d["know"], 0).astype(np.float32) / 255 if "know" in d.files else None
+        if self.know is not None and MODE == "hero" and "hide" in d.files:
+            # the coat right behind an ornament takes the painted-out picture, not the nearest strand in 3D (grey wing on a cream belly)
+            h_ = cv2.imdecode(d["hide"], 0).astype(np.float32) / 255
+            self.know = np.maximum(self.know, cv2.resize(h_, self.know.shape[::-1], interpolation=cv2.INTER_LINEAR))
         self.dd.update({k: d[k] for k in d.files if k.startswith("relc_")})
         self.lut = lut
         self.mode, self.face_pic = MODE, False
@@ -131,10 +135,19 @@ class Refit:
     def sample(self, img, U, V, order=1):
         x, y = self.pix(U, V)
         sx, sy = img.shape[1] / self.a.shape[1], img.shape[0] / self.a.shape[0]
-        g = np.stack([(y + 0.5) * sy - 0.5, (x + 0.5) * sx - 0.5])
-        if img.ndim == 2:
-            return map_coordinates(img, g, order=order, mode="nearest")
-        return np.stack([map_coordinates(img[..., i], g, order=order, mode="nearest") for i in range(img.shape[2])], -1)
+        gx, gy = (x + 0.5) * sx - 0.5, (y + 0.5) * sy - 0.5
+        if order != 1:
+            g = np.stack([gy, gx])
+            if img.ndim == 2:
+                return map_coordinates(img, g, order=order, mode="nearest")
+            return np.stack([map_coordinates(img[..., i], g, order=order, mode="nearest") for i in range(img.shape[2])], -1)
+        # millions of strand points: OpenCV looks them up in blocks of 1024 x n
+        n, w = gx.size, 1024
+        m = -(-n // w) * w
+        mx, my = (np.pad(q.ravel().astype(np.float32), (0, m - n)).reshape(-1, w) for q in (gx, gy))
+        im = img if img.dtype == np.float32 else img.astype(np.float32)
+        out = np.concatenate([cv2.remap(im, mx[k:k + 8192], my[k:k + 8192], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for k in range(0, len(mx), 8192)])
+        return out.reshape(-1, *img.shape[2:])[:n].reshape(*np.shape(gx), *img.shape[2:]).astype(np.float64)
 
     def paint(self, U, V, raw=False):
         return self.sample(self.raw if raw else self.pic if self.face_pic else self.img, U, V) * self.sample(self.gain, U, V)
@@ -296,7 +309,7 @@ class Refit:
             ok = np.random.default_rng(3).choice(ok, min(len(ok), 9000), replace=False)
             mean = ((c * w + cm * wm * (1 - w)) / np.maximum(tot, 1e-6)).reshape(len(R0), k, 3)[ok].mean(1)
             un = np.flatnonzero(wr < 0.98)
-            d, i = cKDTree(R0[ok]).query(R0[un], k=10)
+            d, i = cKDTree(R0[ok]).query(R0[un], k=10, workers=-1)
             q = 1 / (d + 0.02) ** 2
             fillc[un] = (mean[i] * q[..., None]).sum(1) / q.sum(1, keepdims=True)
             near[un, 0] = np.exp(-(d[:, 0] / 0.26) ** 2)
@@ -398,7 +411,7 @@ class Refit:
             else:
                 if bad.any():
                     jj, ii = np.nonzero(~bad)
-                    S_[bad] = S_[~bad][cKDTree(np.c_[jj, ii]).query(np.argwhere(bad))[1]]
+                    S_[bad] = S_[~bad][cKDTree(np.c_[jj, ii]).query(np.argwhere(bad), workers=-1)[1]]
                 S_ = gaussian_filter(maximum_filter(S_, 3), 2.2, mode="nearest")
                 z = map_coordinates(S_, [(V + 2.5) / self.cell - j0 - 0.5, (U + 2.5) / self.cell - i0 - 0.5], order=1, mode="nearest")
         else:
