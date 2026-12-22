@@ -127,6 +127,7 @@ flutter:
     - assets/world/buildings/meteor_catcher/
     - assets/world/buildings/mini_lighthouse/
     - assets/world/buildings/mint_puff_house/
+    - assets/world/buildings/misty_dew_shrine/
     - assets/world/buildings/moon_dial/
     - assets/world/buildings/moon_lamp/
     - assets/world/buildings/moonbeam_loft/
@@ -141,6 +142,7 @@ flutter:
     - assets/world/buildings/picnic_blanket/
     - assets/world/buildings/planetarium_dome/
     - assets/world/buildings/potion_lab/
+    - assets/world/buildings/puff_slide_hill/
     - assets/world/buildings/puff_strawberry_cushion/
     - assets/world/buildings/rain_cloud_planter/
     - assets/world/buildings/reading_nook/
@@ -156,6 +158,7 @@ flutter:
     - assets/world/buildings/starlight_dorm/
     - assets/world/buildings/starry_fountain/
     - assets/world/buildings/stella_bell_perch/
+    - assets/world/buildings/stella_star_tower/
     - assets/world/buildings/stepping_stones/
     - assets/world/buildings/strawberry_cloud_cottage/
     - assets/world/buildings/string_light_arch/
