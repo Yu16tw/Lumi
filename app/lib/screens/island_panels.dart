@@ -164,6 +164,9 @@ class BuildingDrawer extends StatelessWidget {
   final BuildingDef def;
   final VoidCallback onClose, onMove, onStore, onHarvest, onUpgrade;
   final Future<void> Function(String friend, bool working) onAssign;
+
+  /// One-minute game that belongs to this kind of building, if any.
+  final VoidCallback? onPlay;
   const BuildingDrawer({
     super.key,
     required this.life,
@@ -175,6 +178,7 @@ class BuildingDrawer extends StatelessWidget {
     required this.onHarvest,
     required this.onUpgrade,
     required this.onAssign,
+    this.onPlay,
   });
 
   static String _num(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
@@ -216,6 +220,7 @@ class BuildingDrawer extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _yield(p),
             const SizedBox(height: 8),
+            if (onPlay != null) ...[_game(), const SizedBox(height: 8)],
             _upgrade(p),
             const SizedBox(height: 8),
             _aura(p),
@@ -297,6 +302,19 @@ class BuildingDrawer extends StatelessWidget {
           else
             Text('再 ${waitText(((1 - t) * r.cycleMs).round())}', style: _soft),
         ]),
+      ]),
+    );
+  }
+
+  Widget _game() {
+    final star = def.category == 'observatory';
+    return _box(
+      color: star ? const Color(0xFFECE7FA) : const Color(0xFFE6F4EA),
+      child: Row(children: [
+        Icon(star ? Icons.auto_awesome_rounded : Icons.local_florist_rounded, color: star ? const Color(0xFF9C84D6) : const Color(0xFF6CB394)),
+        const SizedBox(width: 8),
+        Expanded(child: Text(star ? '玩一分鐘「接流星・連星座」' : '玩一分鐘「晨露澆水趣」', style: _head)),
+        TextButton(key: const Key('building-play'), onPressed: onPlay, child: const Text('去玩', style: TextStyle(fontWeight: FontWeight.w900))),
       ]),
     );
   }
@@ -420,5 +438,61 @@ class GiftCard extends StatelessWidget {
             child: const Text('收下', style: TextStyle(fontWeight: FontWeight.w800)),
           ),
         ]),
+      );
+}
+
+class MoreEntry {
+  final String id, title, sub;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const MoreEntry(this.id, this.title, this.sub, this.icon, this.color, this.onTap);
+}
+
+/// Everything on the island that is not needed every minute. Pops with the
+/// action of the chosen entry.
+class MoreSheet extends StatelessWidget {
+  final List<MoreEntry> entries;
+  const MoreSheet({super.key, required this.entries});
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFE3DAEE), borderRadius: BorderRadius.circular(3))),
+              const SizedBox(height: 14),
+              for (final e in entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      key: Key(e.id),
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => Navigator.pop(context, e.onTap),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                        child: Row(children: [
+                          CircleAvatar(radius: 21, backgroundColor: e.color.withValues(alpha: 0.18), child: Icon(e.icon, color: e.color)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(e.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: Lumi.ink)),
+                              Text(e.sub, style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+                            ]),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
       );
 }

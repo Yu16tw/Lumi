@@ -193,8 +193,12 @@ class IslandGame extends FlameGame {
 
   /// Picture settings: saver mode halves the animation rate and texture size
   /// everywhere, [farLowFps] only when zoomed out; particles are a density 0-1.
-  bool saver = false, farLowFps = true;
+  /// [calm] is the comfort setting "fewer moving things".
+  bool saver = false, farLowFps = true, calm = false;
   double particleDensity = 1;
+
+  /// Clock of everything that only sways or shimmers.
+  double get _t => calm ? 0 : time;
   final List<CreatureActor> actors = [];
   final Map<String, SpriteMeta?> _buildingMeta = {};
   final Set<String> _metaLoading = {};
@@ -305,6 +309,76 @@ class IslandGame extends FlameGame {
     _camGoal = gridToWorld(p.x + d.w / 2, p.y + d.h / 2) + Offset(0, size.y * 0.20 / zoom);
   }
 
+  /// Glides to a place on the island (map, guide).
+  void flyTo(double gx, double gy) => _camGoal = gridToWorld(gx, gy);
+
+  // ---- postcard camera
+  /// Only the island itself: no bubbles, labels, finds or ranges.
+  bool photoMode = false;
+  CreatureActor? _posing;
+  (double, double)? _posingFrom;
+
+  /// One friend steps into the middle of the picture and waves; null sends it
+  /// back to where it was. Nothing of this is stored.
+  void posing(String? id) {
+    final was = _posing, from = _posingFrom;
+    if (was != null && from != null) {
+      was
+        ..x = from.$1
+        ..y = from.$2
+        ..mode = CreatureMode.idle
+        ..interactT = 0;
+    }
+    _posing = _posingFrom = null;
+    final a = id == null ? null : actor(id);
+    if (a == null) return;
+    // a little above the middle of the screen, where the view finder is
+    final (gx, gy) = screenToGrid(Offset(size.x / 2, size.y * 0.42));
+    final x = gx.floor().clamp(0, kGrid - 1), y = gy.floor().clamp(0, kGrid - 1);
+    final spot = grid.standable(x, y) ? math.Point(x, y) : grid.nearestFree(x, y, reserved: _reserved(a));
+    _posing = a;
+    _posingFrom = (a.x, a.y);
+    a
+      ..path = []
+      ..sittingOn = null
+      ..bubble = null
+      ..mode = CreatureMode.interact
+      ..interactT = double.infinity
+      ..dir = 'fl'
+      ..hop = 0.8;
+    if (spot != null) {
+      a
+        ..x = spot.x + 0.5
+        ..y = spot.y + 0.5;
+    }
+  }
+
+  /// The whole layout has changed (blueprint): new buildings, and friends that
+  /// would stand inside one hop to the nearest free spot.
+  void rebuild(List<Placement> all) {
+    grid = IslandGrid(catalog: catalog, unlocked: grid.unlocked, placements: all);
+    selectedPlacement = null;
+    setGhost(null);
+    for (final p in all) {
+      _placePop[p.id] = 0;
+    }
+    for (final a in actors) {
+      a
+        ..path = []
+        ..sittingOn = null;
+      final c = a.cell;
+      if (grid.standable(c.x, c.y)) continue;
+      final spot = grid.nearestFree(c.x, c.y, reserved: _reserved(a));
+      if (spot == null) continue;
+      a
+        ..x = spot.x + 0.5
+        ..y = spot.y + 0.5
+        ..hop = 1;
+      onCreatureMoved(a.id, spot.x, spot.y);
+    }
+    changes.value++;
+  }
+
   void panBy(Offset screenDelta) {
     _camGoal = null;
     cam -= screenDelta / zoom;
@@ -365,7 +439,7 @@ class IslandGame extends FlameGame {
     _particles.removeWhere((p) => p.shouldRemove);
     final goal = _camGoal;
     if (goal != null) {
-      cam = Offset.lerp(cam, goal, 1 - math.exp(-7 * dt))!;
+      cam = calm ? goal : Offset.lerp(cam, goal, 1 - math.exp(-5.5 * dt))!;
       if ((cam - goal).distance < 0.5) _camGoal = null;
     }
     for (final p in _pops) {
@@ -875,10 +949,10 @@ class IslandGame extends FlameGame {
     canvas.translate(-cam.dx, -cam.dy);
     final vis = visibleCells();
     _drawGround(canvas, vis, l);
-    if (!buildMode) _drawAuraRange(canvas);
+    if (!buildMode && !photoMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);
-    _drawFinds(canvas, vis);
-    if (!buildMode) _drawReady(canvas, vis);
+    if (!photoMode) _drawFinds(canvas, vis);
+    if (!buildMode && !photoMode) _drawReady(canvas, vis);
     _drawLockedZones(canvas);
     if (buildMode) _drawBuildOverlay(canvas, vis);
     for (final p in _particles) {
@@ -887,8 +961,8 @@ class IslandGame extends FlameGame {
       canvas.restore();
     }
     canvas.restore();
-    _drawBubbles(canvas);
-    _drawPops(canvas);
+    if (!photoMode) _drawBubbles(canvas);
+    if (!photoMode) _drawPops(canvas);
     super.render(canvas);
   }
 
@@ -903,7 +977,7 @@ class IslandGame extends FlameGame {
   }
 
   void _drawRange(Canvas canvas, int x, int y, BuildingDef d) {
-    final a = 0.16 + 0.05 * math.sin(time * 2.2);
+    final a = 0.16 + 0.05 * math.sin(_t * 2.2);
     final x0 = x - auraRange, y0 = y - auraRange, x1 = x + d.w + auraRange, y1 = y + d.h + auraRange;
     Offset g(num x, num y) => gridToWorld(x.clamp(0, kGrid).toDouble(), y.clamp(0, kGrid).toDouble());
     final area = Path()..addPolygon([g(x0, y0), g(x1, y0), g(x1, y1), g(x0, y1)], true);
@@ -920,11 +994,11 @@ class IslandGame extends FlameGame {
     for (final f in finds) {
       if (f.x < v.x0 || f.x > v.x1 || f.y < v.y0 || f.y > v.y1) continue;
       final ground = gridToWorld(f.x + 0.5, f.y + 0.5);
-      final up = 14 + 4 * math.sin(time * 2.4 + f.id);
+      final up = 14 + 4 * math.sin(_t * 2.4 + f.id);
       final c = ground - Offset(0, up);
       final col = resColors[f.res]!;
       canvas.drawOval(Rect.fromCenter(center: ground, width: 22, height: 9), Paint()..color = col.withValues(alpha: 0.28));
-      final glow = 17 + 3 * math.sin(time * 3 + f.id * 1.7) + (f.rare ? 6 : 0);
+      final glow = 17 + 3 * math.sin(_t * 3 + f.id * 1.7) + (f.rare ? 6 : 0);
       canvas.drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.55), col.withValues(alpha: 0)]));
       paintRes(canvas, f.res, c, f.rare ? 26 : 21);
     }
@@ -934,7 +1008,7 @@ class IslandGame extends FlameGame {
   void _drawLevelRing(Canvas canvas, Placement p) {
     final d = catalog[p.defId]!;
     final c = gridToWorld(p.x + d.w / 2, p.y + d.h / 2);
-    final k = 0.5 + 0.5 * math.sin(time * 1.6 + p.id);
+    final k = 0.5 + 0.5 * math.sin(_t * 1.6 + p.id);
     for (final (grow, a) in [(1.02, 0.34), (1.16, 0.16 + 0.12 * k)]) {
       canvas.drawOval(
           Rect.fromCenter(center: c, width: d.w * kTileW * grow, height: d.h * kTileH * grow),
@@ -952,13 +1026,13 @@ class IslandGame extends FlameGame {
     final n = ((p.level + 1) * (saver ? 0.5 : 1) * math.max(0.4, particleDensity)).round();
     for (var i = 0; i < n; i++) {
       final a = time * 0.5 + p.id + i * 2 * math.pi / n;
-      final k = math.pow(math.max(0.0, math.sin(time * 2.1 + i * 1.9 + p.id)), 2).toDouble();
+      final k = math.pow(math.max(0.0, math.sin(_t * 2.1 + i * 1.9 + p.id)), 2).toDouble();
       if (k < 0.05) continue;
       final at = c + Offset(math.cos(a) * d.w * kTileW * 0.42, -26.0 * d.w * (0.35 + 0.55 * ((i * 0.37) % 1)) + math.sin(a) * d.h * kTileH * 0.30);
       _twinkle(canvas, at, (3.0 + 1.1 * p.level) * k, const Color(0xFFFFF3C4).withValues(alpha: 0.95 * k));
     }
     if (p.level >= kMaxLevelGlow) {
-      final h = _aboveBuilding(p) + Offset(0, 22 + 2 * math.sin(time * 1.8 + p.id));
+      final h = _aboveBuilding(p) + Offset(0, 22 + 2 * math.sin(_t * 1.8 + p.id));
       canvas.drawOval(
           Rect.fromCenter(center: h, width: 26.0 * d.w + 12, height: 9.0 * d.w + 4),
           Paint()
@@ -984,7 +1058,7 @@ class IslandGame extends FlameGame {
       final p = grid.placements[e.key];
       if (p == null || p.x > v.x1 + 1 || p.x + 3 < v.x0 || p.y > v.y1 + 1 || p.y + 3 < v.y0) continue;
       final res = Res.values.lastWhere((r) => e.value[r] > 0);
-      final c = _aboveBuilding(p) - Offset(0, 3 * math.sin(time * 2 + p.id));
+      final c = _aboveBuilding(p) - Offset(0, 3 * math.sin(_t * 2 + p.id));
       final s = 1 / math.max(zoom, 0.6);
       canvas.drawCircle(c, 17 * s, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.92));
       canvas.drawCircle(
@@ -1078,7 +1152,7 @@ class IslandGame extends FlameGame {
       sh
         ..setFloat(0, screenRect.width)
         ..setFloat(1, screenRect.height)
-        ..setFloat(2, time)
+        ..setFloat(2, _t)
         ..setFloat(3, origin.dx)
         ..setFloat(4, origin.dy)
         ..setFloat(5, clip == null ? zoom : 1.0)
@@ -1109,7 +1183,7 @@ class IslandGame extends FlameGame {
       final z = zoneXY(id);
       final path = _zonePath(z.zx, z.zy, grow: 0.6);
       _drawCloudSea(canvas, path.getBounds(), path, 1, dissolve: dis ?? 0);
-      if (dis != null) continue;
+      if (dis != null || photoMode) continue;
       final c = gridToWorld(z.zx * kZoneCells + 6.0, z.zy * kZoneCells + 6.0);
       final can = canUnlockZone(id, grid.unlocked);
       final label = can ? '${zoneNames[id]}\n${zoneCosts[id]} 星光' : '${zoneNames[id]}\n先解鎖旁邊的區域';
@@ -1183,6 +1257,7 @@ class IslandGame extends FlameGame {
     }
     // 12 fps, or 6 fps (every other frame) when zoomed out
     final fps = _slow ? meta.fps / 2 : meta.fps.toDouble();
+    animate = animate && !calm;
     var idx = animate ? (time * fps).floor() % meta.frames : 0;
     if (_slow) idx -= idx % 2;
     final key = textureKey(d.framePath(idx), _down);
@@ -1241,7 +1316,7 @@ class IslandGame extends FlameGame {
       final sh = shaders.water!.fragmentShader()
         ..setFloat(0, w)
         ..setFloat(1, h)
-        ..setFloat(2, time)
+        ..setFloat(2, _t)
         ..setFloat(3, 0.55)
         ..setImageSampler(0, img);
       canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()
@@ -1260,7 +1335,7 @@ class IslandGame extends FlameGame {
   void _silhouette(Canvas canvas, BuildingDef d, Offset c, Lighting l, double alpha) {
     final pal = _palette[d.palette] ?? const Color(0xFFEDE6F6);
     final w = d.w * kTileW * 0.62, h = d.w * kTileH * 1.9;
-    final pulse = 0.85 + 0.15 * math.sin(time * 2 + d.id.length);
+    final pulse = 0.85 + 0.15 * math.sin(_t * 2 + d.id.length);
     final r = RRect.fromRectAndCorners(Rect.fromLTWH(c.dx - w / 2, c.dy - h, w, h),
         topLeft: Radius.circular(w * 0.45), topRight: Radius.circular(w * 0.45),
         bottomLeft: const Radius.circular(10), bottomRight: const Radius.circular(10));
