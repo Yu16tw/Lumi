@@ -82,6 +82,8 @@
           if (sw.controller) offer(reg.waiting);
           watch(reg.installing);
           reg.addEventListener('updatefound', function () { watch(reg.installing); });
+          // browsers look for a new version when they feel like it; ask at every start
+          reg.update().catch(function () {});
           // a home-screen app is often only resumed, never restarted
           var last = Date.now();
           document.addEventListener('visibilitychange', function () {
