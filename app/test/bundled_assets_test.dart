@@ -60,6 +60,16 @@ void main() {
     }
   });
 
+  test('names of friends no longer used appear nowhere in the app', () {
+    final gone = RegExp('諾亞星|噗芙|星拉|露娜|蘑希|芙芙|米絲蒂');
+    for (final root in ['lib', 'assets/data', 'assets/world/buildings_catalog.json', 'assets/world/home.json', 'web', 'android/app/src/main/res/values', 'pubspec.yaml']) {
+      final files = FileSystemEntity.isDirectorySync(root) ? Directory(root).listSync(recursive: true).whereType<File>() : [File(root)];
+      for (final f in files.where((f) => RegExp(r'\.(dart|json|html|js|xml|yaml|frag)$').hasMatch(f.path))) {
+        expect(gone.stringMatch(f.readAsStringSync()), isNull, reason: f.path);
+      }
+    }
+  });
+
   test('a friend with one picture hops and breathes, it never glides', () {
     var top = 0.0, low = 99.0;
     for (var t = 0.0; t < 2; t += 0.02) {

@@ -220,7 +220,7 @@ T = {
          ["cradle_rock", "star_twinkle"], 12, "moon", "sleep", False, "meadow", {}),
         ("mushie_toadstool_ring", "帕菲蘑菇圈", 2, "toadstool_ring", "strawberry", "toadstools",
          ["spore_glow", "motes"], 12, "pink", "sit", False, "meadow", {}),
-        ("fluff_sewing_hut", "諾亞星斗篷屋", 2, "house", "strawberry", "yarn_spools",
+        ("fluff_sewing_hut", "諾亞斗篷屋", 2, "house", "strawberry", "yarn_spools",
          ["window_glow", "yarn_spin"], 12, "warm", "interact", False, "moss_flowers",
          {"body": "round", "roof": "hood", "accents": ["windows", "door", "yarn", "flower_boxes"]}),
         ("misty_dew_shrine", "奇奇洛晨露神龕", 2, "dew_shrine", "lavender", "giant_dewdrop",

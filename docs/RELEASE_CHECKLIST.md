@@ -4,7 +4,7 @@
 
 ## 1. 打包前
 
-- [ ] `app/pubspec.yaml` 的 `version` 已調高，`+` 後面的數字（versionCode）一定要比上一版大。上一個正式版是 1.2.0+3，這一版是 1.4.0+5。打包後把號碼加進 `app/release/version_codes.txt`。
+- [ ] `app/pubspec.yaml` 的 `version` 已調高，`+` 後面的數字（versionCode）一定要比上一版大。上一個正式版是 1.2.0+3，1.4.0 預覽包用掉了 +5，**所以 1.4.0 正式版要用 `1.4.0+6`**。打包後把號碼加進 `app/release/version_codes.txt`。
 - [ ] `dart analyze lib test` 沒有 error。
 - [ ] `flutter test` 全部通過。
 - [ ] `python3 art/pipeline/sync_assets.py` 跑過，100 棟建築與角色的素材都在 `pubspec.yaml` 裡。
