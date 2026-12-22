@@ -212,6 +212,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
                      density=lambda p, n: fur.smoothstep(-0.80, -0.35, n[:, 1]) * np.clip((np.hypot(p[:, 0], p[:, 2] - 0.116) - 0.082) / 0.02, 0, 1) + (n[:, 1] > 0) * 1.0)
         M_ = Matrix.Translation(rg.H + Vector((s * 0.515, 0.02, 0.255))) @ Euler((math.radians(-4), math.radians(s * 52), math.radians(-s * 10))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * 8.0, to=M_)
+        rg.relief("earL" if s < 0 else "earR", f"Ear{s}", lift=0.004, bulge=0.03)
 
     # ---------------------------------------------------------------- body: egg shaped, cream belly
     def bcol(p, n, rng):
@@ -284,7 +285,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
     rg.joint("Pack", tuple(PM @ Vector((0, -0.15, 0.25))), pk, "body", "x", 4.0)
     rg.relief("strap", "Pack", lift=0.02, bulge=0.03)
     rg.relief("lily", "Pack", lift=-0.02, bulge=0.05, depth=-0.30)
-    rg.relief("pack", "Pack", pk, lift=0.02, bulge=0.12, depth=-0.32)
+    rg.relief("pack", "Pack", pk, lift=0.03, bulge=0.10)
     if props:
         bf_ = K.put(_butterfly(), Matrix.Translation(at0) @ Matrix.Rotation(math.radians(6), 4, "Z") @ Matrix.Rotation(math.radians(-6), 4, "X") @ Matrix.Scale(1.0, 4))
         rg.place(bf_, at=(133.5, 219, 73))

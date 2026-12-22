@@ -231,6 +231,8 @@ class Refit:
         z = np.full(n * n, -9.0)
         self.zh = np.full(n * n, -9.0)                             # with the coat, for things that lie on the fur
         pos, nrm = [], []
+        # ornaments that the picture itself replaces do not hide the coat: its colour there is the painted-out picture
+        orn = {g.name for _, _, gone, _ in self.reliefs for g in gone} | {g.name for gs, _ in self.places for g in gs} if self.mode == "hero" else set()
         for o in objs:
             if o.type not in ("MESH", "CURVES") or "Halo" in o.name or "Dust" in o.name:
                 continue
@@ -240,7 +242,7 @@ class Refit:
             U, V, D = self.uvw(P)
             i = np.clip(((U + 2.5) / self.cell).astype(int), 0, n - 1) + n * np.clip(((V + 2.5) / self.cell).astype(int), 0, n - 1)
             np.maximum.at(self.zh, i, D)
-            if o.type == "MESH" and len(P) > 400:
+            if o.type == "MESH" and len(P) > 400 and o.name not in orn:
                 np.maximum.at(z, i, D)
                 nn = np.empty(len(P) * 3)
                 o.data.vertices.foreach_get("normal", nn)
