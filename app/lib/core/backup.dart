@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'backup_code.dart';
 import 'db.dart';
 import 'models.dart';
 import 'prefs.dart';
@@ -60,9 +61,9 @@ Future<Set<String>> _columns(DatabaseExecutor db, String table) async =>
 /// Everything the user owns, as one JSON document.
 Future<Map<String, Object?>> exportData(Database db, Prefs prefs, {DateTime? now}) async {
   final have = await _tables(db);
-  return {
+  final data = <String, Object?>{
     'format': 'lumi-backup',
-    'format_version': 1,
+    'format_version': 2,
     'app_version': kAppVersion,
     'build': kBuildNumber,
     'db_schema': await db.getVersion(),
@@ -73,6 +74,7 @@ Future<Map<String, Object?>> exportData(Database db, Prefs prefs, {DateTime? now
         if (have.contains(t)) t: await db.query(t),
     },
   };
+  return data..['checksum'] = checksumOf(data);
 }
 
 String encodeBackup(Map<String, Object?> data) => const JsonEncoder.withIndent(' ').convert(data);
@@ -88,6 +90,11 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
   if (schema > kDbVersion) throw BackupError('這份備份來自較新版本的 LUMI，請先更新 App 再匯入');
   final tables = (data['tables'] as Map).cast<String, dynamic>();
   if (tables['categories'] is! List || tables['reminders'] is! List) throw BackupError('備份檔內容不完整');
+  // a table that is there but unreadable must not count as "empty"
+  for (final t in backupTables) {
+    final rows = tables[t];
+    if (tables.containsKey(t) && (rows is! List || rows.any((r) => r is! Map))) throw BackupError('備份檔內容不完整');
+  }
 
   // made before the island grew, and restored on a large one
   final largeHere = await db.getVersion() >= 9, smallIsland = schema < 9 && largeHere;

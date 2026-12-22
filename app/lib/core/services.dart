@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'audio_service.dart';
 import 'backup.dart';
+import 'backup_code.dart';
 import 'db.dart';
 import 'home_widget.dart';
 import 'host.dart';
@@ -335,8 +335,7 @@ String backupFileName(DateTime n) =>
 Future<String> exportJson() async => encodeBackup(await exportData(Services.store.db, Services.store.prefs));
 
 Future<void> importJson(String text) async {
-  final data = jsonDecode(text);
-  if (data is! Map<String, dynamic>) throw BackupError('這不是 LUMI 的備份檔');
+  final data = readBackup(text);
   final s = Services.store;
   await writeSnapshot(s.db, s.prefs, Services.backupDir, 'before-import-${DateTime.now().millisecondsSinceEpoch}');
   await importData(s.db, s.prefs, data);

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../core/perf.dart';
 import '../core/audio_service.dart';
 import '../core/backup.dart';
+import '../core/backup_code.dart';
+import '../widgets/backup_dialogs.dart';
 import '../core/host.dart' show kWebApp;
 import '../core/db.dart';
 import '../core/models.dart';
@@ -261,6 +263,29 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     ),
                   ]),
                   const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('backup-copy'),
+                        icon: const Icon(Icons.copy_rounded),
+                        label: const Text('備份碼'),
+                        onPressed: _busy.isNotEmpty ? null : _copyCode,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('backup-paste'),
+                        icon: const Icon(Icons.content_paste_rounded),
+                        label: const Text('貼上碼'),
+                        onPressed: _busy.isNotEmpty ? null : _pasteCode,
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  const Text('換裝置（Android 和 iPhone 網頁版都可以）：舊裝置按「備份碼」複製，到新裝置按「貼上碼」。',
+                      style: TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.5)),
+                  const SizedBox(height: 8),
                   if (snapshotsPossible)
                     Text('自動備份 ${listSnapshots(Services.backupDir).length} 份・最近一次 ${store.prefs.lastAutoBackup ?? '尚未'}',
                       style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
@@ -401,25 +426,37 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   Future<void> _import() async {
     final text = await BackupFiles.open();
     if (text == null || !mounted) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('匯入這份備份？'),
-        content: Text(snapshotsPossible
-            ? '目前的資料會先自動另存一份，接著換成備份檔裡的提醒、紀錄與收藏。'
-            : '現在的提醒、紀錄與收藏會換成備份檔裡的。如果還想保留現在的，請先按「取消」，匯出一份再回來。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('匯入')),
-        ],
-      ),
-    );
+    await _offer(text);
+  }
+
+  /// Shows what is inside and what is here now; only 匯入 changes anything.
+  Future<void> _offer(String text) async {
+    final BackupSummary theirs, mine;
+    try {
+      theirs = BackupSummary.of(readBackup(text));
+      mine = BackupSummary.of(readBackup(await exportJson()));
+    } on BackupError catch (e) {
+      _toast(e.message);
+      return;
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(context: context, builder: (_) => BackupPreviewDialog(theirs: theirs, mine: mine));
     if (ok != true) return;
     await _run('匯入備份', () async {
       await importJson(text);
       _nick.text = store.prefs.nickname;
       _toast('匯入完成，提醒已重新排定');
     });
+  }
+
+  Future<void> _copyCode() => _run('產生備份碼', () async {
+        final code = encodeCode(await exportJson());
+        if (mounted) await showDialog<void>(context: context, builder: (_) => BackupCodeDialog(code: code));
+      });
+
+  Future<void> _pasteCode() async {
+    final text = await showDialog<String>(context: context, builder: (_) => const BackupPasteDialog());
+    if (text != null && mounted) await _offer(text);
   }
 
   Widget _permRow(String title, String sub, bool ok, VoidCallback onFix) => Row(children: [
