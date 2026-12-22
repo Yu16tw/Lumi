@@ -166,6 +166,8 @@ class Actor:
         self.piv.rotation_euler = (self.r0.x + m["pitch"], self.r0.y + m["roll"], self.r0.z + m["yaw"])
         self.piv.scale = (self.s0.x * sxy, self.s0.y * sxy, self.s0.z * sz)
         self.bd.root.location.z = m["h"] + (0 if self.clip in ("happy", "move", "interact") else self.h0)
+        for o in getattr(self.bd, "still", []):               # things that stand on the ground do not jump along
+            o.location.z = -self.bd.root.location.z
         tip = self.fn(np.array([t]))[0]
         if self.own:                                     # personal idle: only the breath is shared
             self.piv.rotation_euler = (self.r0.x + 0.35 * m["pitch"], self.r0.y + 0.35 * m["roll"], self.r0.z)

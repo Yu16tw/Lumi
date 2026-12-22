@@ -541,11 +541,15 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
                 B.attach([o], pv)
             else:
                 bodystuff.append(o)
-    lamp = _lantern((-0.62, -0.50, 0.0)) if props and pose == "interact" else []        # a prop for play time, not part of the fox
+    # the bellflower lantern of the picture stands on the ground beside the fox; it stays home when she walks
+    lamp = _lantern((-0.62, -0.50, 0.0)) if props and pose != "walk" else []
     bd.extra += lamp
     if lamp:
-        lp = B.pivot("FioLampPivot", (0, 0, 0))
+        lp = B.pivot("FioLampPivot", (0, 0, 0), root)
         B.attach(lamp, lp)
+        bd.still = [lp]
+        ft.place([o for o in lamp if o.type != "LIGHT"], at=(424, 1340, 170))
+        ft.relief("lantern", lp, [o for o in lamp if o.type != "LIGHT"], lift=0.0, bulge=0.10, depth=0.66, glow=0.95, group=U.RIM_GROUP)
 
     # ------------------------------------------------ rig
     piv = B.pivot("FioPivot", (0, 0, 0.25), root)
@@ -568,6 +572,8 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     piv.rotation_euler = [math.radians(a) for a in pz["tilt"]]
     piv.scale = pz["sq"]
     root.location.z = pz["h"]
+    for o in getattr(bd, "still", []):
+        o.location.z = -pz["h"]
     soft.append((hp, "x", 3.0))
     bd.parts = {"body": piv, "head": hp}
     bd.soft, bd.feet = soft, feet
