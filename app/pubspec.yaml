@@ -112,9 +112,11 @@ flutter:
     - assets/world/buildings/crystal_lectern/
     - assets/world/buildings/crystal_path/
     - assets/world/buildings/dew_basin/
+    - assets/world/buildings/floating_teacups/
     - assets/world/buildings/fluff_sewing_hut/
     - assets/world/buildings/friendship_plaza/
     - assets/world/buildings/garden_gate/
+    - assets/world/buildings/giant_book_arch/
     - assets/world/buildings/glowmote_jar/
     - assets/world/buildings/hammock_tree/
     - assets/world/buildings/hanging_planter/

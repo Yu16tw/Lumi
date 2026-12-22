@@ -718,5 +718,13 @@
   "build_s": 1.5,
   "frame_s": 238.8,
   "total_s": 1195.6
+ },
+ "floating_teacups": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 1.0,
+  "frame_s": 46.4,
+  "total_s": 557.6
  }
 }
