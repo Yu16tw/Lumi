@@ -5,7 +5,7 @@
 
 | 內容 | 新的十隻 | 之前六隻 |
 |---|---|---|
-| 參考圖 | `art/refs/friends10/` | 不提供 |
+| 參考圖 | `art/references/creatures_v2/` | 不提供 |
 | 建模程式 | `art/pipeline/lumi/creatures/friends10/` | `art/pipeline/lumi/creatures/legacy6/` |
 | 渲染與預覽 | `art/renders/friends10/<id>/` | `art/renders/legacy6/<id>/` |
 | 設定表 | `art/sheets/friends10/` | `art/sheets/legacy6/` |

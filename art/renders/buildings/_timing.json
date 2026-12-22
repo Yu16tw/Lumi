@@ -742,5 +742,29 @@
   "build_s": 1.4,
   "frame_s": 48.0,
   "total_s": 577.6
+ },
+ "clockwork_windmill": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.8,
+  "frame_s": 105.1,
+  "total_s": 1682.4
+ },
+ "rainbow_slide": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 71.1,
+  "total_s": 854.1
+ },
+ "bubble_machine": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 25.3,
+  "total_s": 304.0
  }
 }

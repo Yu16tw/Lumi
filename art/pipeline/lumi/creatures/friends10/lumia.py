@@ -23,7 +23,7 @@ FACE = dict(
     cheek_x=0.34, cheek_y=-0.20, cheek_r=0.10, plate_a=0.46, plate_b=0.36, plate_cy=-0.08, plate_edge=0.30, plate_soft=1.0,
     iris="#B5561A", iris_light="#E98F34", ring="#54260C", pupil="#070405", skin="#EAD6B8", line_w=0.0040)
 POSES = {
-    "idle": dict(h=0.0, tilt=(0, 0, 0), head=(3, -3, 6), sq=(1, 1, 1)),
+    "idle": dict(h=0.0, tilt=(0, 0, 0), head=(4, 6, 0), sq=(1, 1, 1)),
     "happy": dict(h=0.28, tilt=(-4, 0, 0), head=(-6, 0, 0), sq=(0.99, 0.99, 1.02)),
     "sleep": dict(h=0.0, tilt=(3, 0, 0), head=(12, 8, 0), sq=(1.03, 1.03, 0.94)),
     "interact": dict(h=0.0, tilt=(-3, 0, 0), head=(-5, -14, -4), sq=(1, 1, 1)),
@@ -31,8 +31,8 @@ POSES = {
 EXPR_DEFAULT = {"idle": "lum_gaze", "happy": "joy", "sleep": "sleep", "interact": "love"}
 F.EXPRESSIONS.setdefault("lum_gaze", dict(eyes="open", mouth="smile", brows="none", blush=0.3))
 CLOSEUP = (1.32, 1.85)
-SHOT = dict(yaw=-30, pitch=4, size=2.34, crop=None)
-LIGHT = dict(key=440, fill=60, rim=820, top=234, world=0.27, key_col="#FFE8CC", fill_col="#D8E6FF",
+SHOT = dict(yaw=-25, pitch=4, size=2.34, crop=None)
+LIGHT = dict(key=430, fill=230, rim=820, top=300, world=0.62, key_col="#FFE8CC", fill_col="#D8E6FF",
              rim_l="#FFE0B8", rim_r="#FFE8CC", top_col="#FFF0DA", sky="#E8EEFF", ground="#EFD6B0")
 
 
@@ -44,32 +44,40 @@ def _beak(face, open_=0.0):
     def up(c):                                                        # taper towards the hooked tip
         t = (1 - c.z) / 2
         return (1 - 0.72 * t ** 1.5, 1 - 0.30 * t, 1)
-    a = U.ellipsoid("LumBeakUp", (0, 0, 0), (0.046, 0.060, 0.098), up, seg=40, rings=30)
+    def horn_up(c):                                                    # narrow ridge on top, wide mouth corners, hooked tip
+        t = (1 - c.z) / 2
+        q = min(1.0, t / 0.62)
+        w = 0.42 + 0.68 * q * q * (3 - 2 * q) if t < 0.62 else 1.10 * max(0.0, 1 - ((t - 0.62) / 0.38) ** 1.4)
+        return (w, 1 - 0.25 * t, 1)
+    a = U.ellipsoid("LumBeakUp", (0, 0, 0), (0.058, 0.058, 0.092), horn_up, seg=56, rings=40)
     for v in a.data.vertices:
-        t = (0.098 - v.co.z) / 0.196
-        v.co.y -= 0.050 * math.sin(math.pi * min(1, t * 0.9)) - 0.030 * t ** 3
+        t = (0.092 - v.co.z) / 0.184
+        v.co.y -= 0.052 * math.sin(math.pi * min(1, t * 0.95)) - 0.024 * t ** 3 + 0.0
+        v.co.y += 9.0 * v.co.x ** 2                                    # corners wrap round the face
     b = U.ellipsoid("LumBeakLow", (0, 0, 0), (0.030, 0.034, 0.040), up, seg=32, rings=20)
     b.data.transform(Matrix.Translation((0, -0.008 - 0.012 * open_, -0.070 - 0.040 * open_)) @ Matrix.Rotation(-0.6 * open_, 4, "X"))
-    out = [a, b]
+    if open_ <= 0:
+        bpy.data.objects.remove(b)
+    out = [a, b] if open_ > 0 else [a]
     if open_ > 0.2:
         t = U.ellipsoid("LumTongue", (0, -0.020, -0.066 - 0.018 * open_), (0.020, 0.022, 0.014), seg=20, rings=12)
         t.data.materials.append(K.mat("LumTongueM", "#D9786C", rough=0.4, sss=0.4))
         out.append(t)
-    for o in out[:2]:
+    for o in ([a, b] if open_ > 0 else [a]):
         o.data.materials.append(horn)
     return K.put(out, Matrix.Translation(q + Vector((0, -0.016, -0.030))) @ Matrix.Rotation(math.radians(-8), 4, "X") @ Matrix.Diagonal((1.25, 1.12, 1.05, 1))), q
 
 
 def _daisy(r):
     """Ten broad pink petals with a pleated yellow heart."""
-    pet = K.blade_mat("LumPetal", "#D65CA4", "#FBC2DF", glow=0.05, alpha=1.0, vein=0.12, edge=0.35)
+    pet = K.blade_mat("LumPetal", "#CF62B4", "#F3AEDD", glow=0.05, alpha=1.0, vein=0.10, edge=0.30)
     ye = K.mat("LumHeart", "#F0A21E", rough=0.65, sss=0.25)
     obs = []
-    for k, (n, L, lift) in enumerate(((10, 1.0, 0.16), (5, 0.80, 0.34))):
+    for k, (n, L, lift) in enumerate(((9, 1.0, 0.16), (4, 0.86, 0.36))):
         for i in range(n):
             a = 2 * math.pi * (i + 0.5 * k) / n + 0.12 * math.sin(3 * i)
             d = Vector((math.cos(a), -lift, math.sin(a)))
-            o = K.petal(f"LumPt{k}{i}", d * r * 0.10, d * r * L * (1 + 0.05 * math.sin(5 * i)), r * 0.235, a=0.62, b=0.30, cup=0.22, curl=-0.10)
+            o = K.petal(f"LumPt{k}{i}", d * r * 0.10, d * r * L * (1 + 0.05 * math.sin(5 * i)), r * 0.275, a=0.66, b=0.34, cup=0.22, curl=-0.10)
             o.data.materials.append(pet)
             obs.append(o)
     c = U.ellipsoid("LumDaisyC", (0, -r * 0.15, 0), (r * 0.235, r * 0.13, r * 0.235), lambda c: (1, 1 + 0.10 * math.sin(16 * c.x) * math.sin(16 * c.z), 1), seg=48, rings=32)
@@ -159,7 +167,7 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
         disc = math.exp(-(((abs(c.x) - 0.42) / 0.30) ** 2 + ((c.z + 0.18) / 0.38) ** 2)) if f else 0
         ck = math.exp(-((c.z + 0.32) / 0.42) ** 2)
         return (1 + 0.07 * ck, 1 + 0.07 * disc, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.985, iris_off=(0.0, 0.0), rim=("#3A2014", 0.0050, 0, 360), ink="#5A3A28", iris_glow=0.22,
+    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.985, iris_off=(0.0, 0.0), rim=("#3A2014", 0.0050, 0, 360), ink="#5A3A28", iris_glow=0.22, eye_pic=True,
                          lash=0, mouth_map={k: "none" for k in ("open", "grin", "cat", "smile", "o", "small_o", "frown", "wavy")})
     beak, bq = _beak(face, {"open": 0.8, "grin": 1.0, "o": 0.9, "small_o": 0.4}.get(face.expr.get("mouth"), 0.0))
 
@@ -199,6 +207,10 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
     hf = rg.head_coat(hcol, 0.105, front=0.55, cheek=0.35, spots=((fl_at, 0.05, 0.10), (bq + Vector((0, -0.01, -0.03)), 0.045, 0.075)), locks=3000, strands=46, spread=0.024, lift=0.26)
     rg.add("head", head, mesh=True)
     rg.add("head", hf, face.objs, beak)
+    rg.place(beak, at=None if (face.expr.get("mouth") in ("open", "grin", "o", "small_o")) else (989, 803, 108, 130))
+    rg.decal(beak, facing=(-0.2, 0.05), tol=0.12)
+    if face.expr.get("mouth") not in ("open", "grin", "o", "small_o"):
+        rg.relief("beak", "head", beak, lift=0.035, bulge=0.07)
 
     # soft down tufts with pale tips over the cap, shoulders and wings: the speckled scale pattern
     fm = _feather_mat()
@@ -224,8 +236,10 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
     rg.add("head", down_tufts(head, "Cap", lambda p, n: np.c_[p[:, 0] * 0.6, np.full(len(p), 0.55), -0.6 * np.ones(len(p)) + 0.9 * (p[:, 2] > 1.55)], 620, capd))
 
     # tousled crest between the ears
-    top = [] if rg.hs < 0.3 else rg.coat(head, "Crest", lambda p, n, r_: K.vary(*plumage(p, r_), r_), lambda p, n: np.c_[p[:, 0] * 2, p[:, 1] * 0 + 0.6, np.ones(len(p))], 0.17, under=2500, locks=34, strands=50, spread=0.020, lift=0.70,
-                  density=lambda p, n: np.exp(-((p[:, 0] / 0.16) ** 2 + ((p[:, 1] + 0.10) / 0.16) ** 2)) * (p[:, 2] > 1.5))
+    top = [] if rg.hs < 0.3 else rg.coat(head, "Crest", lambda p, n, r_: K.vary(*plumage(p, r_), r_), lambda p, n: np.c_[p[:, 0] * 2, p[:, 1] * 0 + 0.6, np.ones(len(p))], 0.15, under=900, locks=12, strands=60, spread=0.020, lift=0.70,
+                  density=lambda p, n: np.exp(-(((p[:, 0] - 0.22) / 0.10) ** 2 + ((p[:, 1] + 0.10) / 0.12) ** 2)) * (p[:, 2] > 1.5))
+    if rg.fit:                                                # two cheeky wisps, straight from the picture
+        rg.relief("crest", "head", top, lift=-0.10, bulge=0.02)
     rg.add("head", top)
 
     # ---------------------------------------------------------------- tufted ears
@@ -243,7 +257,7 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
             return K.vary(r, t, rng, 0.08)
         fan = lambda p, n: np.c_[p[:, 0] * 3.2, p[:, 0] * 0 + 0.05, np.ones(len(p))]
         eh = rg.coat(e, f"EarFur{s}", ecol, fan, 0.105, under=70000, locks=800, strands=34, spread=0.015, lift=0.34)
-        M_ = Matrix.Translation(rg.H + Vector((s * 0.365, 0.02, 0.300))) @ Euler((math.radians(-6), math.radians(s * 34), math.radians(-s * 14))).to_matrix().to_4x4()
+        M_ = Matrix.Translation(rg.H + Vector((s * 0.385, 0.02, 0.265))) @ Euler((math.radians(-4), math.radians(s * 44), math.radians(-s * 10))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + eh, "head", "y", s * 9.0, to=M_)
 
     # ---------------------------------------------------------------- body
@@ -271,10 +285,12 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
     claw = K.mat("LumClaw", "#4A2E1E", rough=0.35, coat=0.3)
     hand = U.velvet("LumHand", "#B5713C", grain=0.35, sss=0.4, sss_radius=(1.0, 0.45, 0.25), rough=0.6)
     orb = Vector((0.0, -0.760, 0.560))
+    arms = {}
     for s in (-1, 1):
         at = orb + Vector((s * 0.215, 0.055, 0.010))
         P_ = [Vector((s * 0.50, 0.04, 0.86)), Vector((s * 0.62, -0.16, 0.66)), Vector((s * 0.50, -0.46, 0.565)), at + Vector((s * 0.075, 0.10, 0.0))]
         arm = K.limb(f"LumArm{s}", P_, [0.150, 0.185, 0.140, 0.085], U.velvet("LumArmSkin", BR, grain=0.2), res=0.018)
+        arms[s] = arm
         acell = K.cells(arm, 0.060, seed=31 + s)
         akind = np.random.default_rng(33 + s).random(acell.n)
 
@@ -300,11 +316,16 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
                 f = U.leaf(f"LumFlight{s}{row}{i}", r0, r0 + d * (0.255 + 0.03 * math.sin(3 * i + row)), 0.060, normal=o_ + Vector((0, 0, 0.2)), cup=0.20, sharp=0.80, nu=9, nv=26)
                 f.data.materials.append(fm)
                 blades.append(f)
+        rg.decal(blades, tol=0.12)
         hd = K.paw(f"LumHand{s}", at, (-s * 0.78, -0.62, 0.05), (s * 0.45, -0.75, 0.5), 0.066, 4, hand, long=0.66, fan=0.42, curl=0.50, claw=claw, claw_len=0.34)
-        hz = K.fuzz(rg, [o for o in hd if "Cl" not in o.name], U.cols("#A5622E", "#E2A565"), length=0.022, lift=0.4)
+        rg.decal(hd)
+        hz = K.fuzz(rg, [o for o in hd if "Palm" in o.name], U.cols("#A5622E", "#E2A565"), length=0.022, lift=0.4)
         rg.joint(f"Wing{s}", (s * 0.50, 0.04, 0.86), [arm] + af + blades + hd + hz, "body", "y", s * 5.0)
+        rg.relief("handL" if s < 0 else "handR", f"Wing{s}", hd + hz, lift=0.02, bulge=0.04, depth=0.93 if s < 0 else 0.90)
         ft = K.paw(f"LumFoot{s}", (s * 0.235, -0.410, 0.060), (s * 0.18, -1, -0.10), (0, 0, 1), 0.092, 4, hand, long=0.72, fan=0.46, curl=0.18, thick=0.62, claw=claw, claw_len=0.36)
-        fz = K.fuzz(rg, [o for o in ft if "Cl" not in o.name], U.cols("#A5622E", "#E2A565"), length=0.020, lift=0.4)
+        rg.decal(ft)
+        rg.relief("footL" if s < 0 else "footR", f"Foot{s}", ft, lift=0.0, bulge=0.05)
+        fz = K.fuzz(rg, [o for o in ft if "Cl" not in o.name and not rg.fit], U.cols("#A5622E", "#E2A565"), length=0.020, lift=0.4)
         rg.joint(f"Foot{s}", (s * 0.235, -0.22, 0.12), ft + fz, "feet")
     tl = []
     for i in range(7):                                          # short tail fan
@@ -317,24 +338,26 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
 
     # ---------------------------------------------------------------- daisy, leaves, twig circlet, felt button
     SF = rg.surf(head)
-    fm_ = K.frame(fl_at + fl_n * 0.055, (fl_n * 0.55 + Vector((-0.05, -1, 0.10))).normalized(), roll=0.2)
-    J = K.put(_daisy(0.190), fm_)
+    fm_ = K.frame(fl_at + fl_n * 0.105, (fl_n * 0.55 + Vector((-0.05, -1, 0.10))).normalized(), roll=0.2)
+    J = rg.place(K.put(_daisy(0.190), fm_), at=(764, 314, 242))
+    lf = []
     lg = K.mat("LumLeaf", "#7FB04A", rough=0.5, sss=0.25)
-    for i, (dx, dz, L, w) in enumerate(((-0.16, -0.15, .15, .040), (-0.22, -0.08, .13, .036), (-0.10, -0.19, .13, .034), (-0.20, 0.03, .10, .028), (0.15, -0.14, .10, .028))):
+    for i, (dx, dz, L, w) in enumerate(((-0.15, -0.13, .13, .036), (-0.21, -0.12, .11, .032), (-0.24, -0.19, .10, .026))):
         a = fm_ @ Vector((dx * 0.45, 0.035, dz * 0.45))
         o = U.leaf(f"LumLeafB{i}", a, fm_ @ Vector((dx * 1.35, 0.045, dz * 1.35)), w, cup=0.3)
         o.data.materials.append(lg)
-        J.append(o)
+        lf.append(o)
+    J += rg.place(lf, at=(632, 432, 135))
     twig = K.mat("LumTwig", "#8A6234", rough=0.6)
-    for k in range(2):
+    for k in range(1):
         pts = []
         for i in range(26):
             u = i / 25
-            a = math.radians(208 + 124 * u)
+            a = math.radians(242 + 34 * u)
             q, n = SF.nearest(rg.H + Vector((math.cos(a) * 0.50, math.sin(a) * 0.44, 0.285 + 0.035 * math.sin(3 * u * math.pi + k * 1.7))))
             pts.append(q + n * (0.062 + 0.010 * math.sin(17 * u + 2.5 * k)))
-        J.append(K.tube(f"LumTwig{k}", pts, 0.0055 - 0.0015 * k, twig))
-    for i in range(9):
+        J.append(K.tube(f"LumTwig{k}", pts, 0.0038, twig))
+    for i in range(0):
         a = math.radians(214 + 13.5 * i)
         q, n = SF.nearest(rg.H + Vector((math.cos(a) * 0.50, math.sin(a) * 0.44, 0.30)))
         d = Vector((math.sin(5 * i), 0, 0.6 + 0.4 * math.cos(3 * i))).normalized()
@@ -342,12 +365,21 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
         o.data.materials.append(lg)
         J.append(o)
     rg.add("head", J)
-    bt = U.ellipsoid("LumButton", (-0.585, -0.285, 0.800), (0.044, 0.030, 0.044), seg=30, rings=20)
+    rg.relief("daisy", "head", [o for o in J if not o.name.startswith("LumTwig")], lift=0.02, bulge=0.06)
+    bt = U.ellipsoid("LumButton", K.pin(arms[-1], SHOT, (-0.02, -0.02, 0.98), 431, 612, 0.075)[0], (0.046, 0.034, 0.050), seg=30, rings=20)
     bt.data.materials.append(U.velvet("LumButtonM", "#D8A03A", grain=0.4, sss=0.3))
-    rg.add("body", bt, K.fuzz(rg, [bt], U.cols("#C08A2C", "#F3CC74"), length=0.016))
+    rg.add("body", rg.place(bt, K.fuzz(rg, [bt], U.cols("#C08A2C", "#F3CC74"), length=0.016), at=(690, 980, 74)))
 
+    rg.relief("button", "body", bt, lift=0.05, bulge=0.05)
     if props:
-        rg.joint("Orb", tuple(orb), K.put(_pearl(0.205), Matrix.Translation(orb)), "body", "y", 2.0)
+        pr = K.put(_pearl(0.205), Matrix.Translation(orb))
+        for o in [o for o in pr if rg.fit and o.name[:8] in ("LumOrbH-", "LumOrbH0")]:       # light spots come from the picture
+            pr.remove(o)
+            bpy.data.objects.remove(o)
+        rg.place(pr, at=(990, 1101, 292))
+        rg.decal(pr[0], facing=(-0.1, 0.1), tol=0.3)
+        rg.relief("pearl", "Orb", [o for o in pr if o.type == "MESH"], lift=0.0, bulge=0.20, depth=0.80, glow=0.86, group=U.RIM_GROUP)
+        rg.joint("Orb", tuple(orb), pr, "body", "y", 2.0)
     return rg.finish((0, -0.05, 0.92), center=(-0.02, -0.02, 0.98))
 
 

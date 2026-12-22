@@ -290,7 +290,7 @@ def smoothstep(e0, e1, x):
 # Material
 # ---------------------------------------------------------------------------
 def fur_material(name, roughness=0.32, radial=0.75, coat=0.15, tip_power=0.8,
-                 glow_color=None, glow_strength=0.0, tip_alpha=0.0, sheen=0.25, ambient=0.12):
+                 glow_color=None, glow_strength=0.0, tip_alpha=0.0, sheen=0.25, ambient=0.12, point=False):
     """Stylised pastel fur: Principled Hair (direct colouring) for the soft
     sheen + a little diffuse so pastel colours stay creamy instead of glassy."""
     m = bpy.data.materials.new(name)
@@ -322,6 +322,10 @@ def fur_material(name, roughness=0.32, radial=0.75, coat=0.15, tip_power=0.8,
         nt.links.new(rv.outputs[0], comb.inputs[i])
     nt.links.new(mix.outputs["Result"], mul.inputs["A"])
     nt.links.new(comb.outputs[0], mul.inputs["B"])
+    if point:                                  # colours fitted to the reference, one per hair point
+        a_pt = nt.nodes.new("ShaderNodeAttribute")
+        a_pt.attribute_name = "pt_col"
+        nt.links.new(a_pt.outputs["Color"], mul.inputs["A"])
     col = mul.outputs["Result"]
 
     hair = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
