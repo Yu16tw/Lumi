@@ -27,7 +27,7 @@ def picture(c):
     return None, False
 
 
-def main():
+def main(out=None):
     W, H = 2560, 1440
     y = np.linspace(0, 1, H)[:, None, None]
     top, mid, low = (np.array(q, float) for q in ((217, 201, 242), (244, 215, 229), (255, 244, 232)))      # Lavender, Pink, Cream
@@ -58,10 +58,10 @@ def main():
             d.text((x - d.textlength(t, font=f(30)) / 2, yb + 26), t, font=f(30), fill=(94, 70, 104))
     t = "雲上的十位朋友" + ("" if ok else "（預覽）")
     d.text(((W - d.textlength(t, font=f(56))) / 2, 24), t, font=f(56), fill=(94, 70, 104))
-    p = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "art", "renders", "friends10", "_family.png")
+    p = out or os.path.join(ROOT, "art", "sheets", "friends10", "family.png" if ok else "family_preview.png")
     bg.convert("RGB").save(p, optimize=True)
     print("->", os.path.relpath(p, ROOT), "missing:", missing or "none")
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:2])

@@ -167,20 +167,9 @@ def check(c):
     return bad
 
 
-def family(ids):
-    W, H = 3200, 1500
-    S = Image.new("RGBA", (W, H), CREAM + (255,))
-    g = ImageDraw.Draw(S)
-    g.text((80, 50), "雲上的魔法學院 — 十隻新朋友", font=font(64), fill=INK)
-    for i, c in enumerate(ids):
-        im = fit(Image.open(os.path.join(RAW, "creatures", c, "card_src.png")).convert("RGBA"), 600, 540)
-        x, y = 60 + (i % 5) * 620, 160 + (i // 5) * 660
-        S.alpha_composite(im, (x + (600 - im.width) // 2, y + 550 - im.height))
-        t = f"{CAST[c][0]} {CAST[c][1]}"
-        g.text((x + (600 - g.textlength(t, font=font(36))) / 2, y + 566), t, font=font(36), fill=INK)
-    p = os.path.join(SHEETS, "family.png")
-    S.convert("RGB").save(p, optimize=True)
-    print(p)
+def family():
+    import family_portrait
+    family_portrait.main(os.path.join(SHEETS, "family.png"))
 
 
 HEIR = {"puff": "doris", "misty": "chichiro", "mushie": "puffy", "stella": "fiona", "luna": "yulian", "fluff": "nimo"}
@@ -249,7 +238,7 @@ def main():
         if not a.check:
             export(c)
     if not a.check and all(os.path.exists(os.path.join(RAW, "creatures", c, "card_src.png")) for c in CAST):
-        family(list(CAST))
+        family()
 
 
 if __name__ == "__main__":
