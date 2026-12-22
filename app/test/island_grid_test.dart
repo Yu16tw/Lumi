@@ -28,10 +28,10 @@ void main() {
       expect(outer, hasLength(8));
       expect(corner, {'zone_0_0', 'zone_0_3', 'zone_3_0', 'zone_3_3'});
       for (final z in outer) {
-        expect(zoneCosts[z], inInclusiveRange(80, 120), reason: z);
+        expect(zoneCosts[z], inInclusiveRange(300, 650), reason: z);
       }
       for (final z in corner) {
-        expect(zoneCosts[z], inInclusiveRange(180, 240), reason: z);
+        expect(zoneCosts[z], inInclusiveRange(1000, 1600), reason: z);
       }
       expect(zoneNames['zone_0_0'], '晨霧林間');
       expect(zoneNames['zone_0_3'], '米絲蒂秘境');
@@ -182,10 +182,10 @@ void main() {
         await repo.unlockZone('zone_0_1');
         fail('should not unlock');
       } on InsufficientStarlight catch (e) {
-        expect(e.needed, 80);
+        expect(e.needed, 300);
         expect(e.balance, 50);
-        expect(e.shortfall, 30);
-        expect(e.toString(), contains('還差 30 星光'));
+        expect(e.shortfall, 250);
+        expect(e.toString(), contains('還差 250 星光'));
       }
       expect(await IslandRepo.starlightOf(db), 50);
       expect((await repo.load()).unlocked, start);
@@ -195,18 +195,18 @@ void main() {
     });
 
     test('unlock pays, grants the theme building, corners need a neighbour', () async {
-      await earn(1000);
+      await earn(2000);
       final granted = await repo.unlockZone('zone_0_1');
       expect(granted, catalog.zoneGrants['zone_0_1']);
-      expect(await IslandRepo.starlightOf(db), 920);
+      expect(await IslandRepo.starlightOf(db), 1700);
       final s = await repo.load();
       expect(s.unlocked, contains('zone_0_1'));
       expect(s.inventory[granted], 1);
       await expectLater(repo.unlockZone('zone_0_1'), throwsA(isA<IslandError>()));
       await expectLater(repo.unlockZone('zone_3_3'), throwsA(isA<IslandError>()));
-      expect(await IslandRepo.starlightOf(db), 920, reason: 'refusals cost nothing');
+      expect(await IslandRepo.starlightOf(db), 1700, reason: 'refusals cost nothing');
       expect(await repo.unlockZone('zone_0_0'), catalog.zoneGrants['zone_0_0']);
-      expect(await IslandRepo.starlightOf(db), 740);
+      expect(await IslandRepo.starlightOf(db), 700);
     });
 
     test('build mode is lossless: place, move, flip, store, place again', () async {
@@ -235,6 +235,17 @@ void main() {
       await repo.buy(plain.id);
       expect((await repo.load()).inventory[plain.id], 1);
       expect(await IslandRepo.starlightOf(db), 500 - plain.cost);
+    });
+
+    test('landmarks wait for a cleared cloud zone, legends for a secret corner', () async {
+      await earn(20000);
+      await expectLater(repo.buy('library_rotunda'), throwsA(isA<IslandError>()));
+      await repo.unlockZone('zone_0_1');
+      await repo.buy('library_rotunda');
+      await expectLater(repo.buy('dream_carousel'), throwsA(isA<IslandError>()));
+      await repo.unlockZone('zone_0_0');
+      await repo.buy('dream_carousel');
+      expect((await repo.load()).inventory['dream_carousel'], 1);
     });
 
     test('playing adds a little friendship, capped per day; camera and companion persist', () async {

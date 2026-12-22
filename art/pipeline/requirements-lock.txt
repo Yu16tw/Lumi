@@ -1,0 +1,18 @@
+# LUMI 渲染與影像處理環境（Python 3.11.18，Blender 以 bpy 模組安裝）
+# 安裝：python3.11 -m venv bpyenv && bpyenv/bin/pip install --extra-index-url https://download.blender.org/pypi/ -r art/pipeline/requirements-lock.txt
+#
+# numpy 必須留在 1.26.x：bpy 5.0.1 只支援 numpy<2。opencv 5.x 會把 numpy 升到 2.x，讓整條渲染管線無法啟動，所以鎖在 4.10.0.84。
+bpy==5.0.1
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+scipy==1.17.1
+pillow==13.0.0
+OpenEXR==3.5.5
+zstandard==0.26.0
+Cython==3.3.2
+# bpy 的相依套件
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+requests==2.34.2
+urllib3==2.8.1
