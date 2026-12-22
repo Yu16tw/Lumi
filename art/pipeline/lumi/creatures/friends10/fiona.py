@@ -205,7 +205,9 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     K.reset()
     root = B.pivot("Fio", (0, 0, 0))
     bd = B.Build("fiona", root)
-    furm = fur.fur_material("FioFur", sheen=0.5, roughness=0.34, radial=0.78, coat=0.05, ambient=0.045, tip_power=0.9)
+    ft = K.Fitted()
+    ft.fit_init("fiona", expr, EXPR_DEFAULT, POSES)
+    furm = fur.fur_material("FioFur", **ft.fur_args(dict(sheen=0.5, roughness=0.34, radial=0.78, coat=0.05, ambient=0.045, tip_power=0.9), {}))
     skin = U.velvet("FioSkin", CR, attr="skin_col", grain=0.2)
     white = U.velvet("FioPaw", "#F6EAE2", grain=0.3, sss=0.4, sss_radius=(0.8, 0.45, 0.35))
 
@@ -216,11 +218,12 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         pf = math.exp(-(((abs(c.x) - 0.12) / 0.12) ** 2 + ((c.z + 0.53) / 0.11) ** 2)) if f else 0
         ck = math.exp(-((c.z + 0.36) / 0.40) ** 2)
         return (1 + 0.11 * ck, 1 + 0.36 * mz + 0.12 * pf, 1)
-    head = U.ellipsoid("FioHead", HEAD, R, shape)
-    spec = F.FaceSpec(head_center=tuple(HEAD), direction=(0, -1, 0), name="fiona", **FACE)
+    head = U.ellipsoid("FioHead", HEAD, R, shape, *((288, 176) if ft.fit else (128, 64)))
+    spec = F.FaceSpec(head_center=tuple(HEAD), direction=(0, -1, 0), name="fiona", **{**FACE, **(dict(eye_depth=FACE["eye_depth"] * 0.5) if ft.hero() else {})})
     face = U.Face2(spec, geo.Surface(head), hi_tint="#FFFFFF", fibre=0.6, iris_glow=0.16, sclera="#E9D9D2", iris_size=0.972, iris_off=(0.0, 0.018),
                    rim=("#3A1C12", 0.0026, 0, 360), ink="#6A3E30", lash=2, lash_w=0.0060, lash_len=0.16,
                    mouth_map={"open": "cub", "grin": "cub", "cat": "wcat", "smile": "wcat"}, o_scale=0.48, cub_w=0.58, mouth_in="#7A1E1A", tongue="#F0706A", lip="#6A3A30").build(expr)
+    ft.face_fit(face, head, True, 0.026)
     bd.face = face
     HC = np.array(HEAD)
 
@@ -324,6 +327,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         J += K.put([_gem(f"FioDrop{side}", 0.021, 0.115, drop)], Matrix.Translation(ch[-1]))
         K.put(J, Matrix.Translation(jewels[0 if side < 0 else 1] + Vector((0, -0.045, -0.045))) @ Matrix.Rotation(math.radians(-side * 14), 4, "Z") @ Matrix.Scale(1.25, 4) @ Matrix.Translation((0, 0.16, 0)))
         headstuff += J
+        ft.relief("ornL" if side < 0 else "ornR", "head", J, lift=0.03, bulge=0.05, group=U.RIM_GROUP)
         ep = B.pivot(f"FioEarPivot{side}", (0, 0, 0))
         B.attach([e] + h1 + [h2], ep)
         ep.matrix_world = Matrix.Translation(HEAD + Vector((side * 0.335, 0.03, 0.190))) @ Euler((math.radians(-4), math.radians(side * 33), math.radians(-side * 16))).to_matrix().to_4x4()
@@ -341,6 +345,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     fl.append(K.halo("FioMarkHalo", qm + nq * 0.02, 0.150, "#6C8CFF", 1.1, power=2.4, alpha=0.20))
     headstuff += fl
     bd.extra += fl
+    ft.relief("frost", "head", fl, lift=0.03, bulge=0.03, glow=0.90, group=U.RIM_GROUP)
 
     # ------------------------------------------------ body
     CC, CR3 = Vector((0, -0.10, 0.70)), (0.365, 0.325, 0.405)
@@ -411,6 +416,9 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
             bd.meshes += mine[::2]
             bd.hair += mine[1::2]
             feet.append(fp)
+            nm = {("F", -1): "pawFL", ("F", 1): "pawFR", ("H", -1): "pawH"}.get((tag, side))
+            if nm:
+                ft.relief(nm, fp, mine, lift=0.02, bulge=0.05)
         bd.meshes += [fl_, hl]
         bd.hair += hf + hh
 
@@ -433,6 +441,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         f = U.leaf(f"FioSprig{i}", c0_, c0_ + Vector((0.055 if i % 2 else -0.050, -0.012, -0.030)), 0.013, nu=5, nv=8, cup=0.3)
         f.data.materials.append(ice[i % 3])
         J.append(f)
+    ft.relief("tailflower", "Tail", J, lift=0.03, bulge=0.03, glow=0.85, group=U.RIM_GROUP)
     tp = B.pivot("FioTailPivot", sp[0])
     B.attach([core_t] + h_t + J, tp)
     bd.meshes.append(core_t)
@@ -464,11 +473,20 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
                 an_ = math.radians(-2 - 74 * q)
                 d_ = out_ * math.cos(an_) + up_ * math.sin(an_) - bk * 0.10
                 blades.append((Vector((side * cx, cy - 0.006 * i, cz)), d_, (0.23 - 0.05 * abs(q - 0.4)) * k, 0.040 * k, 0.04))
+        mine = []
         for i, (a0, d_, L, wd, bw) in enumerate(blades):
+            if ft.fit:                                       # as dainty as in the picture
+                L, wd = L * 0.70, wd * 0.72
             f = U.leaf(f"FioFeather{side}{i}", a0, a0 + d_.normalized() * L, wd, normal=(side * 0.45, -1, 0.35), bow=side * bw, cup=0.14, sharp=0.86)
             f.data.materials.append(wing)
             B.attach([f], w)
             bd.extra.append(f)
+            mine.append(f)
+        if side < 0:
+            ft.relief("wingL", "Wing-1", mine, lift=0.0, bulge=0.03, glow=0.66)
+            ft.relief("tuftL", "Wing-1", lift=0.03, bulge=0.03, glow=0.66)
+        else:
+            ft.relief("wingR", "Wing1", mine, lift=-0.06, bulge=0.02, depth=-0.05, glow=0.66)
         wp.append(w)
         soft.append((w, "y", -side * 10.0))
 
@@ -501,6 +519,8 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     gh = K.halo("FioGemHalo", fz + Vector((0, -0.03, -0.165)), 0.170, "#5AA6FF", 1.25, power=2.2, alpha=0.26)
     B.attach([gh], gp)
     bd.extra += neck + st + [lk, gem, gh]
+    ft.relief("necklace", "body", neck, st, lk, lift=0.03, bulge=0.03)
+    ft.relief("gem", "Gem", gem, gh, lift=0.045, bulge=0.06, glow=0.95, group=U.RIM_GROUP)
 
     rg = np.random.default_rng(seed)
     dust, dm = [], K.mat("FioDust", "#E9E2FF", emit=1.6, ecol="#D8D0FF")
@@ -519,7 +539,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
                 B.attach([o], pv)
             else:
                 bodystuff.append(o)
-    lamp = _lantern((-0.62, -0.50, 0.0)) if props and pose != "walk" else []
+    lamp = _lantern((-0.62, -0.50, 0.0)) if props and pose == "interact" else []        # a prop for play time, not part of the fox
     bd.extra += lamp
     if lamp:
         lp = B.pivot("FioLampPivot", (0, 0, 0))
@@ -529,7 +549,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     piv = B.pivot("FioPivot", (0, 0, 0.25), root)
     hp = B.pivot("FioHeadPivot", (0, -0.06, 0.98), piv)
     bd.trail, bd.eyes = [], {}
-    if any(o.name.startswith("Eye_") for o in face.objs):
+    if ft.eye_reliefs or any(o.name.startswith("Eye_") for o in face.objs):
         bd.eyes, shut = K.blink_eyes(face, head, dict(ink="#6A3E30", lashes=False))
         headstuff += shut
     for o in headstuff + ears:
@@ -539,6 +559,9 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     for f in feet:
         B.parent_keep(f, piv if pose == "happy" else root)
     B.update()
+    bd.joints = {"Ear-1": ears[0], "Ear1": ears[1], "Wing-1": wp[0], "Wing1": wp[1], "Tail": tp, "Gem": gp}
+    if ft.fit:
+        ft.fit_apply(bd, hp, piv, root, headstuff + bodystuff + neck + st + dust + lamp)
     hp.rotation_euler = [math.radians(a) for a in pz["head"]]
     piv.rotation_euler = [math.radians(a) for a in pz["tilt"]]
     piv.scale = pz["sq"]
@@ -546,7 +569,6 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     soft.append((hp, "x", 3.0))
     bd.parts = {"body": piv, "head": hp}
     bd.soft, bd.feet = soft, feet
-    bd.joints = {"Ear-1": ears[0], "Ear1": ears[1], "Wing-1": wp[0], "Wing1": wp[1], "Tail": tp, "Gem": gp}
     bd.center = Vector((-0.10, 0, 1.10 + pz["h"]))
     bd.pose = pose
     return bd

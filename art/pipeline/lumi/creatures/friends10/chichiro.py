@@ -24,7 +24,7 @@ FACE = dict(
     cheek_x=0.36, cheek_y=-0.20, cheek_r=0.10, plate_a=0.50, plate_b=0.38, plate_cy=-0.10, plate_edge=0.30, plate_soft=1.0,
     iris="#3E1D10", iris_light="#9A4C24", ring="#1A0B07", pupil="#050304", skin="#EAD5C0", nose_col="#7A5E57", line_w=0.0040)
 POSES = {
-    "idle": dict(h=0.0, tilt=(0, 0, 0), head=(-1, 2, 17), sq=(1, 1, 1)),
+    "idle": dict(h=0.0, tilt=(0, 0, 0), head=(-1, 2, 5), sq=(1, 1, 1)),
     "happy": dict(h=0.28, tilt=(-4, 0, 0), head=(-6, 0, 0), sq=(0.99, 0.99, 1.02)),
     "sleep": dict(h=0.0, tilt=(3, 0, 0), head=(12, 8, 0), sq=(1.03, 1.03, 0.94)),
     "interact": dict(h=0.0, tilt=(-3, 0, 0), head=(-6, -10, -4), sq=(1, 1, 1)),
@@ -32,7 +32,7 @@ POSES = {
 EXPR_DEFAULT = {"idle": "chi_wonder", "happy": "joy", "sleep": "sleep", "interact": "love"}
 F.EXPRESSIONS.setdefault("chi_wonder", dict(eyes="open", mouth="open", brows="none", blush=0.4))
 CLOSEUP = (1.42, 1.90)
-SHOT = dict(yaw=42, pitch=4, size=2.24, crop=None)
+SHOT = dict(yaw=30, pitch=4, size=2.24, crop=None)
 LIGHT = dict(key=385, fill=68, rim=1500, top=324, world=0.28, key_col="#FFEAD2", fill_col="#E4ECFF",
              rim_l="#FFE0B8", rim_r="#FFE6C8", top_col="#FFF1DE", sky="#EEF0FF", ground="#EAD2B6")
 
@@ -167,7 +167,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         ck = math.exp(-(((abs(c.x) - 0.80) / 0.40) ** 2 + ((c.z + 0.34) / 0.36) ** 2))
         chin = math.exp(-((c.x / 0.18) ** 2 + ((c.z + 0.60) / 0.10) ** 2)) if f else 0
         return (1 + 0.09 * ck, 1 + 0.27 * pf + 0.09 * br + 0.09 * ck + 0.05 * chin, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.975, iris_off=(0.0, 0.016), sclera="#D9C6B8", rim=("#3B211A", 0.0030, 0, 360), ink="#6A4A40",
+    head, face = rg.head(HEAD, R, shape, FACE, eye_pic=True, iris_size=0.975, iris_off=(0.0, 0.016), sclera="#D9C6B8", rim=("#3B211A", 0.0030, 0, 360), ink="#6A4A40",
                          lash=1, lash_w=0.0050, lash_len=0.0, mouth_map={"open": "cub", "grin": "cub", "smile": "wcat", "cat": "wcat"}, cub_w=0.22, o_scale=0.45,
                          mouth_in="#B4594F", tongue="#EE8A7E", lip="#A8675A")
 
@@ -234,9 +234,13 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         arm = K.limb(f"ChiArm{s}", [(s * 0.46, -0.08, 0.80), (s * 0.52, -0.34, 0.68), tuple(w)], [0.150, 0.150, 0.092], U.velvet("ChiArmSkin", GR, grain=0.2))
         af = rg.coat(arm, f"ArmFur{s}", acol, lambda p, n, a=Vector((-s * 0.5, -0.6, -0.25)): np.tile(np.array(a), (len(p), 1)), 0.090, under=70000, locks=560, strands=46, spread=0.018, lift=0.28)
         hd = K.paw(f"ChiHand{s}", at, aim, back, 0.078, 4, handm, long=0.60, fan=0.34, curl=0.45)
-        rg.joint(f"Arm{s}", (s * 0.44, -0.05, 0.80), [arm] + af + hd + K.fuzz(rg, hd, U.cols("#A87058", "#E0B49A"), length=0.010), "body", "x", 6.0)
+        hz = K.fuzz(rg, hd, U.cols("#A87058", "#E0B49A"), length=0.010)
+        rg.joint(f"Arm{s}", (s * 0.44, -0.05, 0.80), [arm] + af + hd + hz, "body", "x", 6.0)
+        rg.relief("handL" if s < 0 else "handR", f"Arm{s}", hd, hz, lift=0.02, bulge=0.05)
         ft = K.paw(f"ChiFoot{s}", (s * 0.265, -0.400, 0.066), (s * 0.22, -1, -0.08), (0, 0, 1), 0.112, 5, handm, long=0.36, fan=0.40, curl=0.16, thick=0.72)
-        rg.joint(f"Foot{s}", (s * 0.265, -0.24, 0.10), ft + K.fuzz(rg, ft, U.cols("#A87058", "#E0B49A"), length=0.010), "feet")
+        fz = K.fuzz(rg, ft, U.cols("#A87058", "#E0B49A"), length=0.010)
+        rg.joint(f"Foot{s}", (s * 0.265, -0.24, 0.10), ft + fz, "feet")
+        rg.relief("footL" if s < 0 else "footR", f"Foot{s}", ft, fz, lift=0.02, bulge=0.05)
 
     sp = [(0.02, 0.44, 0.24), (0.08, 0.72, 0.17), (0.15, 0.98, 0.20), (0.22, 1.20, 0.30), (0.26, 1.34, 0.42)]
     tc, tcomb = K.plume("ChiTail", sp, [0.10, 0.130, 0.140, 0.110, 0.045], U.velvet("ChiTailSkin", GR, grain=0.2), res=0.022)
@@ -260,6 +264,7 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         f.data.materials.append(felt)
         J.append(f)
     rg.add("body", J)
+    rg.relief("leaves", "body", J, lift=0.03, bulge=0.04)
 
     # ---------------------------------------------------------------- rucksack
     PM = Matrix.Translation((0.120, 0.720, 0.700)) @ Euler((math.radians(-9), math.radians(5), math.radians(-6))).to_matrix().to_4x4() @ Matrix.Scale(1.20, 4)
@@ -277,6 +282,9 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         geo.link(o)
         pk.append(o)
     rg.joint("Pack", tuple(PM @ Vector((0, -0.15, 0.25))), pk, "body", "x", 4.0)
+    rg.relief("strap", "Pack", lift=0.02, bulge=0.03)
+    rg.relief("lily", "Pack", lift=-0.02, bulge=0.05, depth=-0.30)
+    rg.relief("pack", "Pack", pk, lift=0.02, bulge=0.12, depth=-0.32)
     if props:
         bf_ = K.put(_butterfly(), Matrix.Translation(at0) @ Matrix.Rotation(math.radians(6), 4, "Z") @ Matrix.Rotation(math.radians(-6), 4, "X") @ Matrix.Scale(1.0, 4))
         half = {s: [o for o in bf_ if o.name.startswith((f"ChiW{s}", f"ChiVn{s}", f"ChiRim{s}"))] for s in (-1, 1)}
@@ -284,6 +292,8 @@ def build(pose="idle", expr=None, seed=311, hair_scale=1.0, props=True):
         rg.on["body"] = [o for o in rg.on["body"] if o not in (wl, wr)]
         bp = rg.joint("Butterfly", tuple(at0), [o for o in bf_ if o not in half[-1] + half[1]], "body", "z", 5.0)
         B.attach([wl, wr], bp)
+        rg.relief("bflyL", "WingL", [o for o in bf_ if o.type != "LIGHT"], lift=0.0, bulge=0.02, depth=0.90, glow=1.0, group=U.RIM_GROUP)
+        rg.relief("bflyR", "WingR", lift=0.0, bulge=0.02, depth=0.90, glow=1.0, group=U.RIM_GROUP)
     return rg.finish((0, -0.06, 0.95), center=(0.06, 0.12, 0.98))
 
 
