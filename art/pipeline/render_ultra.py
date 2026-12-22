@@ -198,6 +198,20 @@ def B_update():
     bpy.context.view_layer.update()
 
 
+def soft_spill(rgb):
+    """Light that a lamp throws on fur arrives as single bright hairs when there are few
+    samples. Lamps, gems and stars keep their edge; the faint light around them becomes
+    the soft glow it would be with thousands of samples."""
+    from scipy.ndimage import gaussian_filter, median_filter
+    res = rgb.shape[0]
+    lum = median_filter(rgb.max(-1), size=max(3, round(res * 0.010)) | 1)
+    k = np.clip((lum - 0.30) / 0.45, 0, 1)
+    k = (k * k * (3 - 2 * k))[..., None]
+    tame = rgb * np.minimum(1, 1.2 / np.maximum(rgb.max(-1, keepdims=True), 1e-6))      # keeps the colour of the light
+    calm = np.stack([gaussian_filter(tame[..., i], res * 0.012) for i in range(3)], -1)
+    return rgb * k + calm * (1 - k)
+
+
 def shot(path, emit_out):
     """Render beauty (and the night light group) atomically; returns seconds."""
     t = time.time()
@@ -210,7 +224,7 @@ def shot(path, emit_out):
         from PIL import Image
         d = os.path.dirname(path)
         exr = [f for f in os.listdir(d) if f.startswith("_e_" + os.path.basename(path)[:-4]) and f.endswith(".exr")]
-        lay = RB.emit_layer(RB.read_exr_rgb(os.path.join(d, exr[0])))
+        lay = RB.emit_layer(soft_spill(RB.read_exr_rgb(os.path.join(d, exr[0]))))
         Image.fromarray((np.clip(lay, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(
             os.path.join(d, "emit_" + os.path.basename(path)))
         for f in exr:
