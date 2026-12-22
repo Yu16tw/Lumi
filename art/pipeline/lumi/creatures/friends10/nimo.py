@@ -237,8 +237,7 @@ def build(pose="idle", expr=None, seed=1011, hair_scale=1.0, props=True):
         leg = K.limb(f"NimLeg{s}", [(hx, 0.72, 0.26), (hx * 1.10, 0.52, 0.160), (hx * 1.12, 0.34, 0.090)], [0.210, 0.150, 0.092], U.velvet("NimLegSkin", "#D9E4DA", grain=0.2))
         lf = rg.coat(leg, f"LegFur{s}", lambda p, n, rng: K.vary(*K.fullc(p, "#CFDCD0", "#FFFFF8"), rng, 0.05), lambda p, n: np.tile(np.array([0, -1.0, -0.4]), (len(p), 1)), 0.110, under=60000, locks=420, strands=48, spread=0.019, lift=0.30,
                      density=lambda p, n: fur.smoothstep(0.004, 0.04, p[:, 2]))
-        ft = K.paw(f"NimFoot{s}", (hx * 1.12, 0.270, 0.066), (s * 0.12, -1, -0.05), (0, 0, 1), 0.090, 4, pink, long=0.46, fan=0.30, curl=0.18, thick=0.74)
-        rg.joint(f"Leg{s}", (hx, 0.7, 0.26), [leg] + lf + ft + K.fuzz(rg, ft, U.cols("#F1D6D0", "#FFF8F4"), length=0.010), "feet")
+        rg.joint(f"Leg{s}", (hx, 0.7, 0.26), [leg] + lf, "feet")                      # curled up: the hind paws are tucked under the coat
 
     # ---------------------------------------------------------------- ribbon round the neck, bow on the side
     sat = None

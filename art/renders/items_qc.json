@@ -1,0 +1,92 @@
+{
+ "aurora_jelly": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 49.5,
+  "kb": 13.8,
+  "cover": 0.388,
+  "corners_clear": true,
+  "inside": true
+ },
+ "starmap_cookie": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 37.2,
+  "kb": 13.5,
+  "cover": 0.546,
+  "corners_clear": true,
+  "inside": true
+ },
+ "dream_pillow": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 31.0,
+  "kb": 9.0,
+  "cover": 0.408,
+  "corners_clear": true,
+  "inside": true
+ },
+ "rainbow_nectar": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 61.7,
+  "kb": 14.3,
+  "cover": 0.475,
+  "corners_clear": true,
+  "inside": true
+ },
+ "glass_lantern": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 35.9,
+  "kb": 14.7,
+  "cover": 0.35,
+  "corners_clear": true,
+  "inside": true
+ },
+ "cloud_candy": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 25.7,
+  "kb": 7.1,
+  "cover": 0.293,
+  "corners_clear": true,
+  "inside": true
+ },
+ "dew_bouquet": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 41.6,
+  "kb": 12.9,
+  "cover": 0.305,
+  "corners_clear": true,
+  "inside": true
+ },
+ "moon_tea": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 58.2,
+  "kb": 13.7,
+  "cover": 0.437,
+  "corners_clear": true,
+  "inside": true
+ },
+ "wish_cake": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 47.5,
+  "kb": 11.9,
+  "cover": 0.465,
+  "corners_clear": true,
+  "inside": true
+ },
+ "mist_perfume": {
+  "px": 256,
+  "samples": 160,
+  "seconds": 48.3,
+  "kb": 14.6,
+  "cover": 0.4,
+  "corners_clear": true,
+  "inside": true
+ }
+}
