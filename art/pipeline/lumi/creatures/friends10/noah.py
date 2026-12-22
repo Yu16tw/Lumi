@@ -19,7 +19,7 @@ HEAD, R = (0, -0.16, 1.150), (0.545, 0.475, 0.445)
 FACE = dict(
     eye_sep=0.232, eye_y=-0.095, eye_r=0.098, eye_sx=1.02, eye_sy=0.98, eye_depth=0.62, eye_embed=0.24, eye_toe=0.42, eye_tilt=2.0,
     pupil_r=0.60, iris_r=1.0, highlights=((-0.12, 0.10, 0.16, 1.0), (0.24, -0.02, 0.07, 1.0), (-0.20, -0.50, 0.06, 1.0)),
-    nose_y=-0.180, nose_size=0.034, mouth_y=-0.252, mouth_w=0.092, mouth_h=0.55, teeth=False, brows=False, lashes=True,
+    nose_y=-0.180, nose_size=0.034, mouth_y=-0.252, mouth_w=0.092, mouth_h=0.55, teeth=False, brows=False, lashes=False,
     cheek_x=0.30, cheek_y=-0.19, cheek_r=0.10, plate_a=0.44, plate_b=0.34, plate_cy=-0.10, plate_edge=0.30, plate_soft=1.0,
     iris="#33425E", iris_light="#8FB0D2", ring="#1E2434", pupil="#0A0D16", skin="#E8DAE0", lid_col="#D3CCD8", nose_col="#EE9A96", line_w=0.0044)
 POSES = {
@@ -29,7 +29,7 @@ POSES = {
     "interact": dict(h=0.0, tilt=(-3, 0, 0), head=(-6, -10, -4), sq=(1, 1, 1)),
 }
 EXPR_DEFAULT = {"idle": "noah_drowsy", "happy": "joy", "sleep": "sleep", "interact": "love"}
-F.EXPRESSIONS.setdefault("noah_drowsy", dict(eyes="open", lid=0.17, lid_tilt=-4, mouth="smile", brows="none", blush=0.7))
+F.EXPRESSIONS.setdefault("noah_drowsy", dict(eyes="open", lid=0.20, lid_tilt=-3, mouth="smile", brows="none", blush=0.7))
 CLOSEUP = (1.30, 1.95)
 SHOT = dict(yaw=20, pitch=5, size=2.66, crop=None)
 LIGHT = dict(key=370, fill=85, rim=1250, top=340, world=0.40, key_col="#FFF0E0", fill_col="#DCE8FF",
@@ -192,7 +192,7 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
         pf = math.exp(-(((abs(c.x) - 0.115) / 0.11) ** 2 + ((c.z + 0.52) / 0.11) ** 2)) if f else 0
         ck = math.exp(-((c.z + 0.34) / 0.38) ** 2)
         return (1 + 0.11 * ck, 1 + 0.13 * mz + 0.08 * pf + 0.05 * ck, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.985, iris_off=(0.0, 0.0), sclera="#7C93B8", rim=("#3A3444", 0.0032, 0, 360), ink="#4C4452", iris_glow=0.28, fibre=0.8,
+    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.985, iris_off=(0.0, 0.0), sclera="#7C93B8", rim=("#3A3444", 0.0032, 0, 360), ink="#4C4452", iris_glow=0.28, fibre=0.8, lid_arch=0.34,
                          lash=0, mouth_map={"smile": "wcat", "cat": "wcat", "open": "cub", "grin": "cub"}, cub_w=0.55, o_scale=0.55,
                          mouth_in="#8A2E34", tongue="#F08A86", lip="#8A5660", nose_shape="tri")
 
@@ -340,3 +340,20 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
         fix = Matrix.Translation(cw) @ Matrix.Translation(-c)
         rg.joint("Star", tuple(cw), K.put(star, fix), "body", "y", 6.0)
     return rg.finish((0, -0.04, 0.82), center=(0.17, 0.10, 1.08))
+
+
+def idle(A, ph, i):
+    """Dozes off on the staff - nod, nod - until the star flashes and wakes him."""
+    nod = (0, 1, 3, 5, 8, 11, 14, 16, 18, 19, 7, -3, -4, -2, -1, 0)[i]
+    A.rot("head", x=nod, y=0.25 * nod)
+    A.blink(4 <= i <= 9)
+    flash = (0.8, .8, .75, .7, .65, .6, .6, .6, .65, 1.3, 2.2, 1.9, 1.5, 1.2, 1.0, .9)[i]
+    A.glow("NoaStar", flash)
+    A.move("Star", z=0.014 * math.sin(ph))
+    A.size("Star", 0.92 + 0.08 * flash)
+    A.rot("Star", y=6 * math.sin(ph))
+    A.rot("Tassel", y=0.7 * nod)
+    A.rot("Tail", y=5 * math.sin(ph))
+    for k in (-1, 1):
+        A.rot(f"Wing{k}", z=k * 5 * math.sin(ph))
+        A.rot(f"Ear{k}", y=k * (6 if i in (10, 11) else 0))

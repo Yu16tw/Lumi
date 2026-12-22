@@ -287,6 +287,57 @@ class Face2(F.Face):
                 self.stroke(f"Lash_{side}_{k}", pts, lw * 0.75, self.mat_ink, off=0.018,
                             radii=[1 - 0.88 * t for t in np.linspace(0, 1, 7)])
 
+    def _lid(self, side, center, rot, S, cover, tilt):
+        """Relaxed upper lid with an arched edge (lid_arch) instead of a straight cut."""
+        arch = getattr(self.s, "lid_arch", None)
+        if arch is None:
+            return super()._lid(side, center, rot, S, cover, tilt)
+        s = self.s
+        h, k = 1.0 - 2.0 * cover, math.tan(math.radians(tilt)) * side
+        cut = lambda x: h - arch * 0.55 + arch * (1 - x * x) + k * x
+        nu, nv, R_ = 33, 11, 1.05
+        vs, fs = [], []
+        for j in range(nv):
+            for i in range(nu):
+                x = -0.995 + 1.99 * i / (nu - 1)
+                top = math.sqrt(max(0.0, 1 - x * x))
+                y0 = min(cut(x), top)
+                y = y0 + (top - y0) * j / (nv - 1)
+                vs.append((x * R_, y * R_, R_ * math.sqrt(max(0.0, 1 - x * x - y * y)) + 0.02))
+        fs = [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu - 1)]
+        me = bpy.data.meshes.new(f"Lid_{side}")
+        me.from_pydata(vs, [], fs)
+        me.polygons.foreach_set("use_smooth", [True] * len(fs))
+        me.materials.append(M.skin(f"Lid_{s.name}", s.lid_col or s.skin))
+        ob = bpy.data.objects.new(f"Lid_{side}", me)
+        geo.link(ob)
+        T = Matrix.Translation(center) @ (rot @ S).to_4x4()
+        ob.matrix_world = T
+        self._add(ob)
+        xs = np.linspace(-0.97, 0.97, 27)
+        pts = [T @ Vector((x * 1.06, cut(x) * 1.06, 1.08 * math.sqrt(max(0.0, 1 - x * x - cut(x) ** 2)) + 0.02)) for x in xs if x * x + cut(x) ** 2 < 0.985]
+        if side < 0:
+            pts = pts[::-1]                                  # inner -> outer
+        for i, (u_, v_) in enumerate(((0.10, 0.05), (0.24, 0.16), (0.36, 0.30))):       # lash line runs out into a soft wing
+            q = pts[-1] if i == 0 else base
+            base = pts[-1] if i == 0 else base
+            pts.append(base + (rot @ Vector((side * u_, v_, -0.05))) * s.eye_r)
+        n = len(pts)
+        cu = bpy.data.curves.new(f"LidLash_{side}", "CURVE")
+        cu.dimensions, cu.bevel_depth, cu.bevel_resolution, cu.use_fill_caps = "3D", s.line_w * 1.25, 3, True
+        sp = cu.splines.new("NURBS")
+        sp.points.add(n - 1)
+        for i, (pt, p) in enumerate(zip(sp.points, pts)):
+            t = i / (n - 1)
+            pt.co = (*p, 1)
+            pt.radius = 0.35 + 0.95 * t ** 1.2 if t < 0.86 else max(0.08, 1.15 * (1 - t) / 0.14)
+        sp.use_endpoint_u, sp.order_u = True, 3
+        cu.materials.append(self.mat_ink)
+        o = bpy.data.objects.new(f"LidLash_{side}", cu)
+        geo.link(o)
+        o.visible_shadow = False
+        self._add(o)
+
     def _closed_eye(self, side, state):
         lw, self.s.line_w = self.s.line_w, self.s.line_w * 1.55      # readable at 48 px
         super()._closed_eye(side, state)

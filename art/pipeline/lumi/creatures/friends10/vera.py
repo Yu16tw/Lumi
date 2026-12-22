@@ -26,9 +26,10 @@ POSES = {
     "idle": dict(h=0.0, tilt=(0, 0, 0), head=(-3, -20, -2), sq=(1, 1, 1)),
     "happy": dict(h=0.28, tilt=(-4, 0, 0), head=(-6, 0, 0), sq=(0.99, 0.99, 1.02)),
     "sleep": dict(h=0.0, tilt=(3, 0, 0), head=(12, -10, 0), sq=(1.03, 1.03, 0.94)),
+    "walk": dict(h=0.0, tilt=(0, 0, 0), head=(-2, -6, 0), sq=(1, 1, 1)),
     "interact": dict(h=0.0, tilt=(-3, 0, 0), head=(-5, 16, 4), sq=(1, 1, 1)),
 }
-EXPR_DEFAULT = {"idle": "vera_gaze", "happy": "joy", "sleep": "sleep", "interact": "love"}
+EXPR_DEFAULT = {"idle": "vera_gaze", "happy": "joy", "sleep": "sleep", "interact": "love", "walk": "vera_gaze"}
 F.EXPRESSIONS.setdefault("vera_gaze", dict(eyes="open", mouth="smile", brows="none", blush=0.35))
 CLOSEUP = (1.28, 1.95)
 SHOT = dict(yaw=-3, pitch=4, size=2.60, crop=None)
@@ -286,7 +287,7 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
         eh = rg.coat(e, f"EarFur{s}", ecol, fan, 0.175, under=90000, locks=1100, strands=44, spread=0.016, lift=0.34, curl=0.10)
         M_ = Matrix.Translation(rg.H + Vector((s * 0.420, 0.02, 0.290))) @ Euler((math.radians(-6), math.radians(s * 42), math.radians(-s * 12))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + eh, "head", "y", s * 9.0, to=M_)
-    rg.add("head", K.put(_sprig(), K.frame(fl_at + fl_n * 0.075, (fl_n * 0.6 + Vector((0.05, -1, 0.15))).normalized(), roll=0.05)))
+    rg.add("head", K.put(_sprig(), K.frame(fl_at + fl_n * 0.050, (fl_n * 0.6 + Vector((0.05, -1, 0.15))).normalized(), roll=0.05)))
 
     # ---------------------------------------------------------------- body
     body = U.ellipsoid("VerBody", (0, 0.02, 0.440), (0.500, 0.450, 0.435), lambda c: (1 + 0.03 * max(0, -c.z), 1, 1))
@@ -307,14 +308,15 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
     fm = _feather_mat()
     skin = U.velvet("VerHand", "#C9A890", grain=0.3, sss=0.4, sss_radius=(1.0, 0.5, 0.35), rough=0.55)
     claw = K.mat("VerClaw", "#94786A", rough=0.35, coat=0.3)
-    JAR = Vector((0.720, -0.260, 0.0))
+    walk = pose == "walk"                                       # carries the jar in the wing when it walks
+    JAR, JS = (Vector((0.330, -0.560, 0.215)), 0.58) if walk else (Vector((0.720, -0.260, 0.0)), 1.12)
     wcol = lambda p, n, rng: K.vary(*K.tint(*K.fullc(p, "#7A7886", "#BDBAC6"), 0.6 * (np.sin(p[:, 0] * 40 + p[:, 2] * 53 + 3 * np.sin(p[:, 1] * 31)) > 0.35), "#9C99A6", "#EDEAEE"), rng, 0.07)
     for s in (-1, 1):
         if s < 0:
             P_ = [Vector((-0.42, 0.02, 0.760)), Vector((-0.540, -0.03, 0.56)), Vector((-0.520, -0.06, 0.32)), Vector((-0.44, -0.08, 0.16))]
             rad = [0.120, 0.135, 0.105, 0.045]
         else:
-            P_ = [Vector((0.40, 0.00, 0.780)), Vector((0.60, -0.10, 0.800)), Vector((0.715, -0.28, 0.740))]
+            P_ = [Vector((0.40, 0.00, 0.760)), Vector((0.55, -0.22, 0.680)), JAR + Vector((0.02, 0.05, 0.66 * JS + 0.04))] if walk else [Vector((0.40, 0.00, 0.780)), Vector((0.60, -0.10, 0.800)), Vector((0.715, -0.28, 0.790))]
             rad = [0.130, 0.130, 0.090]
         arm = K.limb(f"VerArm{s}", P_, rad, U.velvet("VerArmSkin", GY, grain=0.2), res=0.018)
         flow = lambda p, n, d=np.array((P_[-1] - P_[0]).normalized()): np.tile(d + np.array([0, 0, -0.25]), (len(p), 1))
@@ -336,7 +338,7 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
                 blades.append(f)
         obs = [arm] + af + blades
         if s > 0:
-            hd = K.paw("VerHandR", JAR + Vector((0.0, -0.125, 0.690)), (0.02, -0.95, -0.42), (0, -0.35, 1), 0.080, 4, skin, long=0.72, fan=0.36, curl=0.55, claw=claw, claw_len=0.30)
+            hd = K.paw("VerHandR", JAR + Vector((0.0, -0.07 if walk else -0.125, 0.655 * JS + (0.0 if walk else 0.005))), (0.02, -0.95, -0.42), (0, -0.35, 1), 0.080, 4, skin, long=0.72, fan=0.36, curl=0.55, claw=claw, claw_len=0.30)
             obs += hd + K.fuzz(rg, [o for o in hd if "Cl" not in o.name], U.cols("#C0A088", "#EFD9C8"), length=0.007, lift=0.4)
         rg.joint(f"Wing{s}", tuple(P_[0]), obs, "body", "y", s * 5.0)
         ft = K.paw(f"VerFoot{s}", (s * 0.225, -0.385, 0.062), (s * 0.12, -1, -0.10), (0, 0, 1), 0.098, 3, skin, long=0.80, fan=0.44, curl=0.20, thick=0.62, claw=claw, claw_len=0.40)
@@ -366,5 +368,19 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
     bq_ = Vector((0.0, -0.545, 0.690))
     rg.joint("Bell", tuple(bq_ + Vector((0, 0, 0.06))), K.put(_bow(gold), Matrix.Translation(bq_) @ Matrix.Rotation(math.radians(-4), 4, "X") @ Matrix.Rotation(math.radians(-5), 4, "Y") @ Matrix.Scale(1.12, 4)), "body", "y", 6.0)
     if props:
-        rg.joint("Jar", tuple(JAR), K.put(_jar(gold), Matrix.Translation(JAR) @ Matrix.Scale(1.12, 4)), "root")
+        rg.joint("Jar", tuple(JAR), K.put(_jar(gold), Matrix.Translation(JAR) @ Matrix.Scale(JS, 4)), "body" if walk else "root")
     return rg.finish((0, -0.05, 0.84), center=(0.03, -0.02, 1.00))
+
+
+def idle(A, ph, i):
+    """Rocks the head from one side to the other and winks over the candle."""
+    s = math.sin(ph)
+    A.rot("head", x=1.5 * math.cos(2 * ph), y=16 * (0.5 - 0.5 * math.cos(ph)), z=5 * s)
+    for k in (-1, 1):
+        A.rot(f"Ear{k}", y=k * 6 * math.sin(ph + 0.5 * k))
+    A.rot("Bell", y=7 * math.sin(ph - 0.9))
+    A.rot("Wing-1", y=3 * s)
+    fl = 1 + 0.10 * math.sin(3 * ph) + 0.08 * math.sin(5 * ph + 1)
+    A.glow("VerCandle", fl)
+    A.glow("VerFlame", fl)
+    A.blink(6 <= i <= 9, side=1)

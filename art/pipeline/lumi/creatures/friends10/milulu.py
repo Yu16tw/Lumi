@@ -59,7 +59,7 @@ def _horn(side):
 
 def _daisy(r):
     """Single white daisy: eleven spoon petals, button heart, two leaves."""
-    w = K.blade_mat("MilPetal", "#EFE4DC", "#FFFFFF", glow=0.06, alpha=1.0)
+    w = K.blade_mat("MilPetal", "#E6D8CE", "#FFFFFF", glow=0.04, alpha=1.0, vein=0.05, edge=0.2)
     y = K.mat("MilHeart", "#F2A818", rough=0.6, sss=0.25)
     obs = []
     for i in range(11):
@@ -276,3 +276,16 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
     rg.add("head", K.dust(rg, head, 60, 0.115, dm, keep=lambda c: abs(c[0]) > 0.25 or c[2] > 1.62))
     rg.add("body", K.dust(rg, rump, 70, 0.110, dm), K.dust(rg, chest, 30, 0.130, dm))
     return rg.finish((0, -0.06, 0.95), center=(-0.16, 0, 1.04))
+
+
+def idle(A, ph, i):
+    """Too happy to sit still: wing flutters, a bouncy head bob and a wagging pompom."""
+    f = math.sin(4 * ph)
+    for k in (-1, 1):
+        A.rot(f"Wing{k}", z=k * 17 * f, y=-k * 5 * f)
+        A.rot(f"Ear{k}", y=k * 6 * math.sin(2 * ph + 0.6))
+    A.rot("head", x=-3 + 2.5 * math.cos(2 * ph), y=5 * math.sin(ph))
+    A.rot("Tail", y=13 * math.sin(2 * ph - 0.6))
+    A.rot("Bell", y=13 * math.sin(2 * ph - 0.9))
+    A.move("head", z=0.022 * abs(math.sin(ph)))
+    A.blink(i == 12)

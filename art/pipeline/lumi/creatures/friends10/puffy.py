@@ -14,12 +14,12 @@ from ... import ultra as U
 from ...ultra import lin
 from .. import base as B
 
-CR, CRT, DK, DKT = "#E4D3BE", "#FFFCF4", "#130D0D", "#372B2A"
+CR, CRT, DK, DKT = "#E4D3BE", "#FFFCF4", "#0E0A0A", "#2C2424"
 HEAD, R = (0, -0.14, 1.290), (0.635, 0.540, 0.530)
 FACE = dict(
-    eye_sep=0.247, eye_y=-0.105, eye_r=0.083, eye_sx=0.98, eye_sy=1.04, eye_depth=0.62, eye_embed=0.22, eye_toe=0.42,
+    eye_sep=0.247, eye_y=-0.105, eye_r=0.088, eye_sx=0.98, eye_sy=1.04, eye_depth=0.62, eye_embed=0.22, eye_toe=0.42,
     pupil_r=0.62, iris_r=1.0, highlights=((0.12, 0.44, 0.17, 1.0), (0.34, 0.20, 0.07, 1.0), (-0.26, -0.44, 0.06, 1.0)),
-    nose_y=-0.200, nose_size=0.044, mouth_y=-0.285, mouth_w=0.128, mouth_h=0.5, teeth=False, brows=False,
+    nose_y=-0.200, nose_size=0.044, mouth_y=-0.285, mouth_w=0.148, mouth_h=0.5, teeth=False, brows=False,
     cheek_x=0.34, cheek_y=-0.26, cheek_r=0.10, plate_a=0.50, plate_b=0.40, plate_cy=-0.12, plate_edge=0.30, plate_soft=1.0,
     iris="#4E2410", iris_light="#A35A28", ring="#1C0B06", pupil="#060303", skin="#3A2A26", nose_col="#2A1E1C", line_w=0.0046)
 POSES = {
@@ -39,8 +39,8 @@ LIGHT = dict(key=360, fill=85, rim=1400, top=360, world=0.38, key_col="#FFEBD0",
 def _crown(SF, H):
     """Flower garland that leans over one ear: three blue five-petal blooms, one
     white jasmine, buds, berries and a cushion of small leaves."""
-    blue = K.blade_mat("PufBlue", "#4F78C8", "#9DBDF0", glow=0.04, alpha=1.0)
-    white = K.blade_mat("PufWhite", "#E9DCC8", "#FFFDF6", glow=0.04, alpha=1.0)
+    blue = K.blade_mat("PufBlue", "#4A72C4", "#8FB2EC", glow=0.04, alpha=1.0, vein=0.05, edge=0.30)
+    white = K.blade_mat("PufWhite", "#E4D4BE", "#FFFDF6", glow=0.04, alpha=1.0, vein=0.05, edge=0.30)
     gr = [K.mat("PufLeafA", "#6F8F4E", rough=0.55, sss=0.2), K.mat("PufLeafB", "#93A968", rough=0.55, sss=0.2), K.mat("PufLeafC", "#55753C", rough=0.55, sss=0.2)]
     ye = K.mat("PufHeart", "#D9A23C", rough=0.5, sss=0.2)
     obs = []
@@ -238,7 +238,7 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
 
     # round water leaf held in the left paw
     if props:
-        lm = K.blade_mat("PufPad2", "#6F9440", "#B4CC72", glow=0.03, alpha=1.0)
+        lm = K.mat("PufPad2", "#8DB256", rough=0.38, sss=0.25, coat=0.3)
         lv = K.mat("PufPadV", "#CFE09A", rough=0.5, sss=0.2)
         J = []
 
@@ -253,3 +253,17 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
         J.append(K.tube("PufLeafStem", [(0, 0.0, 0), (0.01, 0.03, -0.09), (-0.02, 0.05, -0.20)], 0.0060, lv))
         rg.joint("Leaf", (-0.330, -0.700, 0.700), K.put(J, Matrix.Translation((-0.300, -0.730, 0.845)) @ Matrix.Rotation(math.radians(-18), 4, "Z") @ Matrix.Rotation(math.radians(16), 4, "Y")), "body", "y", 6.0)
     return rg.finish((0, -0.05, 0.92), center=(0.0, -0.02, 0.96), feet_follow=("happy",))
+
+
+def idle(A, ph, i):
+    """Nibbles the round leaf in tiny bites; the flower crown rocks along."""
+    near = 0.5 - 0.5 * math.cos(ph)
+    bite = near * math.sin(4 * ph)
+    A.move("Leaf", x=0.150 * near, y=-0.020 * near, z=0.095 * near + 0.010 * bite)
+    A.rot("Leaf", y=-10 * near)
+    A.rot("Arm-1", x=-9 * near, z=7 * near)
+    A.rot("head", x=4 * near + 2.2 * bite, y=-4 * near, z=3 * near)
+    for k in (-1, 1):
+        A.rot(f"Ear{k}", y=k * 3 * math.sin(2 * ph + k))
+    A.rot("Pendant", y=5 * math.sin(ph - 0.8))
+    A.blink(i in (8, 9))

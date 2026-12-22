@@ -100,7 +100,7 @@ def _hood(rg, cloth, plush, gold):
 
 
 def _brow_star(name, r, gold, rays=True):
-    o = F.star_mesh(name, r, points=5, inner=0.46, depth=0.42)
+    o = F.star_mesh(name, r, points=5, inner=0.50, depth=0.42)
     o.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
     md = o.modifiers.new("b", "BEVEL")
     md.width, md.segments, md.limit_method = r * 0.05, 2, "NONE"
@@ -109,7 +109,7 @@ def _brow_star(name, r, gold, rays=True):
     if rays:                                             # curling side sprigs of the brow star
         for s, pts in ((-1, [(-0.3, 0.1), (-0.9, 0.35), (-1.45, 0.15), (-1.55, -0.25), (-1.2, -0.35)]), (1, [(0.3, 0.1), (0.9, 0.30), (1.35, 0.25), (1.5, -0.05)]),
                        (0, [(0.0, 0.8), (0.05, 1.5), (-0.15, 2.0)])):
-            out.append(K.tube(f"{name}Ray{s}", [(x * r, -0.004, z * r) for x, z in pts], r * 0.095, gold, radii=[1.1, 1, 0.85, 0.6, 0.4][:len(pts)]))
+            out.append(K.tube(f"{name}Ray{s}", [(x * r, -0.004, z * r) for x, z in pts], r * 0.075, gold, radii=[1.1, 1, 0.85, 0.6, 0.4][:len(pts)]))
         for x, z, k in ((-0.95, 0.62, .15), (1.02, 0.55, .13), (0.45, -1.0, .11)):
             b = geo.uv_sphere(f"{name}B{x}", r=r * k, seg=14, rings=10, loc=(x * r, -0.004, z * r))
             b.data.materials.append(gold)
@@ -221,7 +221,7 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     hf = rg.head_coat(hcol, 0.105, front=0.52, cheek=0.55, spots=((q1, 0.030, 0.055), (q2, 0.020, 0.040)), locks=2300, strands=46, lift=0.20)
     rg.add("head", head, mesh=True)
     rg.add("head", hf, face.objs)
-    rg.add("head", K.put(_brow_star("DorStar", 0.072, gold), K.frame(q1, n1, roll=0.10)), K.put(_swirl("DorSwirl", 0.046, gold), K.frame(q2, n2, roll=0.5)),
+    rg.add("head", K.put(_brow_star("DorStar", 0.088, gold), K.frame(q1, n1, roll=0.10)), K.put(_swirl("DorSwirl", 0.046, gold), K.frame(q2, n2, roll=0.5)),
            K.put(_swirl("DorSwirl2", 0.022, gold), K.frame(q3, n3, roll=2.0)))
     wm = K.mat("DorWhisker", "#FFF3E2", rough=0.4)
     for s in (-1, 1):
@@ -318,3 +318,18 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
         top = fz + Vector((0.004, -0.060, -0.105))
         rg.joint("Lantern", top, K.put(_lantern(), Matrix.Translation(top) @ Matrix.Rotation(math.radians(-3), 4, "Y")), "body", "y", 7.0)
     return rg.finish((0, -0.06, 0.92), center=(-0.10, 0, 1.02))
+
+
+def idle(A, ph, i):
+    """Shyly lifts the lantern to light the way, peeks after it and lowers it again."""
+    up = (0.5 - 0.5 * math.cos(ph)) ** 1.3
+    A.move("Lantern", x=0.030 * up, y=-0.070 * up, z=0.165 * up)
+    A.rot("Lantern", y=6 * math.sin(2 * ph - 0.8))
+    for k in (-1, 1):
+        A.move(f"Arm{k}", y=-0.030 * up, z=0.075 * up)
+        A.rot(f"Arm{k}", x=-9 * up)
+        A.rot(f"Ear{k}", y=k * 7 * math.sin(2 * ph + 0.7))
+    A.rot("head", x=-5 * up + 1.5 * math.cos(ph), y=5 * math.sin(ph), z=7 * up)
+    A.rot("Tail", y=6 * math.sin(ph - 0.6))
+    A.glow("DorLan", 0.75 + 0.75 * up)
+    A.blink(i in (1, 2))

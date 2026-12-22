@@ -686,5 +686,13 @@
   "build_s": 1.0,
   "frame_s": 62.8,
   "total_s": 1005.4
+ },
+ "puff_slide_hill": {
+  "res": 768,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.8,
+  "frame_s": 48.9,
+  "total_s": 587.6
  }
 }

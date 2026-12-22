@@ -11,7 +11,7 @@ from ... import ultra as U
 from ...ultra import lin
 from .. import base as B
 
-OR, ORT, CR, CRT = "#DE8340", "#FFC98C", "#E9D8CD", "#FFFDFA"
+OR, ORT, CR, CRT = "#D27430", "#FFBE7C", "#E9D8CD", "#FFFDFA"
 HEAD = Vector((0, -0.22, 1.27))
 R = (0.560, 0.49, 0.470)
 FACE = dict(
@@ -25,13 +25,14 @@ POSES = {
     "idle": dict(h=0.0, tilt=(0, 0, 0), head=(-9, -17, 0), sq=(1, 1, 1)),
     "happy": dict(h=0.30, tilt=(-4, 0, 0), head=(-6, 0, 0), sq=(0.99, 0.99, 1.02)),
     "sleep": dict(h=0.0, tilt=(3, 0, 0), head=(14, -10, 0), sq=(1.03, 1.03, 0.94)),
+    "walk": dict(h=0.0, tilt=(0, 0, 0), head=(-4, -5, 0), sq=(1, 1, 1)),
     "interact": dict(h=0.0, tilt=(-3, 0, 0), head=(-6, 13, 6), sq=(1, 1, 1)),
 }
-EXPR_DEFAULT = {"idle": "fio_smile", "happy": "joy", "sleep": "sleep", "interact": "love"}
+EXPR_DEFAULT = {"idle": "fio_smile", "happy": "joy", "sleep": "sleep", "interact": "love", "walk": "fio_smile"}
 F.EXPRESSIONS.setdefault("fio_smile", dict(eyes="open", mouth="open", brows="none", blush=0.5))
 CLOSEUP = (1.42, 1.75)
 SHOT = dict(yaw=-25, pitch=4, size=2.45, crop=(60, 370, 1020, 1480))
-LIGHT = dict(key=360, fill=75, rim=1650, top=380, world=0.34, key_col="#FFE9CC", fill_col="#E6E2FF",
+LIGHT = dict(key=430, fill=60, rim=1750, top=340, world=0.25, key_col="#FFE9CC", fill_col="#E6E2FF",
              rim_l="#FFCF90", rim_r="#FFDDA8", top_col="#FFF3E2", sky="#EEF0FF", ground="#EBD2B8")
 
 
@@ -107,7 +108,7 @@ def _lantern(loc):
     """Bronze forest lantern with a blue finial and arching bellflowers."""
     br = K.mat("FioBronze", "#8A5A34", metal=1.0, rough=0.36)
     glow = K.mat("FioFlame", "#FFE07A", emit=5.0, ecol="#FFD24A")
-    glass = K.mat("FioPane", "#FFCE2E", rough=0.12, emit=0.60, ecol="#FFC800", alpha=0.42)
+    glass = K.mat("FioPane", "#FFAE2A", rough=0.15, emit=0.42, ecol="#FF9A1E", alpha=0.50)
     L, obs = Vector(loc), []
 
     def ringm(n, prof, sides=6, mt=br, rot=0.0):
@@ -162,13 +163,13 @@ def _lantern(loc):
         f.data.materials.append(leaf)
         obs.append(f)
     ld = bpy.data.lights.new("FioLanLight", "POINT")
-    ld.energy, ld.color, ld.shadow_soft_size = 5.0, tuple(lin("#FFB257")), 0.06
+    ld.energy, ld.color, ld.shadow_soft_size = 3.2, tuple(lin("#FFB257")), 0.06
     lo = bpy.data.objects.new("FioLanLight", ld)
     lo.location = (0, 0, .15)
     geo.link(lo)
     lo.lightgroup = U.RIM_GROUP
     fl.lightgroup = U.RIM_GROUP
-    obs += [lo, K.halo("FioLanHalo", (0, 0, .15), 0.22, "#FFB43C", 1.2, power=2.0, alpha=0.20)]
+    obs += [lo, K.halo("FioLanHalo", (0, 0, .15), 0.20, "#FFC05A", 1.2, power=2.2, alpha=0.11)]
     return K.put(obs, Matrix.Translation(L))
 
 
@@ -204,7 +205,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     K.reset()
     root = B.pivot("Fio", (0, 0, 0))
     bd = B.Build("fiona", root)
-    furm = fur.fur_material("FioFur", sheen=0.5, roughness=0.34, radial=0.78, coat=0.05, ambient=0.10, tip_power=0.9)
+    furm = fur.fur_material("FioFur", sheen=0.5, roughness=0.34, radial=0.78, coat=0.05, ambient=0.045, tip_power=0.9)
     skin = U.velvet("FioSkin", CR, attr="skin_col", grain=0.2)
     white = U.velvet("FioPaw", "#F6EAE2", grain=0.3, sss=0.4, sss_radius=(0.8, 0.45, 0.35))
 
@@ -274,7 +275,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     gold = K.gold()
     sapph = K.blade_mat("Sapphire", "#1B2E9E", "#4F74F0", glow=0.10, alpha=1.0)
     glass = K.film("GlassLeaf", "#A9A4EE", "#F0EEFF", alpha=0.55, rim=0.8, glow=0.08, sparkle=0.4, scale=70)
-    drop = [K.crystal_mat("LilacGem", "#B9A6F2", 0.25), K.crystal_mat("LilacGemL", "#EFE6FF", 0.45), K.crystal_mat("LilacGemD", "#8E7BD8", 0.15)]
+    drop = [K.gem_mat("LilacGem", "#F2EBFF", "#AE9BEC", 0.40), K.gem_mat("LilacGemL", "#FFFFFF", "#CBBCF6", 0.50), K.gem_mat("LilacGemD", "#DCD0FF", "#8E7BD8", 0.30)]
     for side in (-1, 1):
         e = K.ear(f"FioEar{side}", 0.285, 0.66, 0.070, 0.085, esk, sharp=2.6)
         c0, n0, _ = geo.mesh_arrays(e)
@@ -332,7 +333,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         soft.append((ep, "y", side * 9.0))
 
     # forehead crystal flower
-    ice = [K.crystal_mat("IceA", "#1238FF", 0.75), K.crystal_mat("IceB", "#5B74FF", 0.85), K.crystal_mat("IceC", "#A58CFF", 0.80)]
+    ice = [K.gem_mat("IceA", "#8FB4FF", "#1E44F0", 0.90), K.gem_mat("IceB", "#C9DCFF", "#4668FF", 0.95), K.gem_mat("IceC", "#EDE6FF", "#8E7CFF", 0.95)]
     core = K.mat("IceCore", "#EAF4FF", emit=2.2, ecol="#BFE0FF")
     qm, nq = face.on_face(0.0, 0.215, 0.026)
     fl = K.put(_ice_flower("FioMark", 0.102, 6, ice, core), K.frame(qm, nq, roll=0.2))
@@ -418,7 +419,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
 
     def tcol(p, n, rng):
         z = p[:, 2] + 0.04 * np.sin(p[:, 0] * 23 + p[:, 1] * 17)
-        r, t = K.fullc(p, "#E88C42", "#FFC584")
+        r, t = K.fullc(p, "#D9772E", "#FFB970")
         r, t = K.tint(r, t, fur.smoothstep(0.72, 0.98, z), "#DCCFD8", "#FFFBF8")
         r, t = K.tint(r, t, fur.smoothstep(1.02, 1.22, z), "#8E84E0", "#D9D2FF")
         return K.vary(r, t, rng)
@@ -491,7 +492,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     geo.link(lm)
     lm.lightgroup = U.RIM_GROUP
     headstuff.append(lm)
-    gem = _gem("FioGem", 0.050, 0.205, [K.crystal_mat("BlueGem", "#1E7BFF", 1.25), K.crystal_mat("BlueGemL", "#8FDCFF", 2.1), K.crystal_mat("BlueGemD", "#1450F0", 0.95)], waist=0.42)
+    gem = _gem("FioGem", 0.050, 0.205, [K.gem_mat("BlueGem", "#BFEBFF", "#1E6CFF", 1.35), K.gem_mat("BlueGemL", "#E6F9FF", "#3E9BFF", 1.6), K.gem_mat("BlueGemD", "#8FD2FF", "#1450F0", 1.1)], waist=0.42)
     gp = B.pivot("FioGemPivot", tuple(fz + Vector((0, -0.005, -0.065))))
     K.put([gem], Matrix.Translation(fz + Vector((0, -0.005, -0.068))))
     B.attach([gem], gp)
@@ -517,7 +518,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
                 B.attach([o], pv)
             else:
                 bodystuff.append(o)
-    lamp = _lantern((-0.62, -0.50, 0.0)) if props else []
+    lamp = _lantern((-0.62, -0.50, 0.0)) if props and pose != "walk" else []
     bd.extra += lamp
     if lamp:
         lp = B.pivot("FioLampPivot", (0, 0, 0))
@@ -526,6 +527,10 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     # ------------------------------------------------ rig
     piv = B.pivot("FioPivot", (0, 0, 0.25), root)
     hp = B.pivot("FioHeadPivot", (0, -0.06, 0.98), piv)
+    bd.trail, bd.eyes = [], {}
+    if any(o.name.startswith("Eye_") for o in face.objs):
+        bd.eyes, shut = K.blink_eyes(face, head, dict(ink="#6A3E30", lashes=False))
+        headstuff += shut
     for o in headstuff + ears:
         B.parent_keep(o, hp)
     for o in bodystuff + [tp] + wp + neck + st + [lk, gp, lo]:
@@ -540,6 +545,21 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     soft.append((hp, "x", 3.0))
     bd.parts = {"body": piv, "head": hp}
     bd.soft, bd.feet = soft, feet
+    bd.joints = {"Ear-1": ears[0], "Ear1": ears[1], "Wing-1": wp[0], "Wing1": wp[1], "Tail": tp, "Gem": gp}
     bd.center = Vector((-0.10, 0, 1.10 + pz["h"]))
     bd.pose = pose
     return bd
+
+
+def idle(A, ph, i):
+    """Tilts the head with a smile while the big tail sweeps; the crystals breathe light."""
+    s = math.sin(ph)
+    A.rot("head", x=1.5 * math.cos(ph), y=7 * s, z=3 * math.sin(ph + 0.7))
+    A.rot("Tail", y=9 * math.sin(ph - 0.5), z=8 * math.sin(ph - 0.5))
+    for k in (-1, 1):
+        A.rot(f"Ear{k}", y=k * (4 * math.sin(ph + 0.8) + (7 if i in (11, 12) and k > 0 else 0)))
+        A.rot(f"Wing{k}", y=-k * 5 * math.sin(ph - 0.3))
+    A.rot("Gem", x=5 * math.sin(ph - 0.9), y=6 * math.sin(ph - 0.9))
+    A.glow("FioGem", 0.60 + 0.80 * (0.5 + 0.5 * math.sin(ph)))
+    A.glow("FioMark", 0.70 + 0.60 * (0.5 + 0.5 * math.sin(ph - 1.0)))
+    A.blink(i in (5, 6))

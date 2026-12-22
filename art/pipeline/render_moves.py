@@ -26,7 +26,8 @@ import render_sets as RS  # noqa: E402
 from lumi import creatures, scene  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-MODE = {"puff": "walk", "mushie": "walk", "fluff": "walk", "luna": "walk", "stella": "float", "misty": "float"}
+MODE = {"puff": "walk", "mushie": "walk", "fluff": "walk", "luna": "walk", "stella": "float", "misty": "float",
+        "lumia": "walk", "puffy": "walk", "fiona": "walk", "noah": "walk", "milulu": "float", "yulian": "walk", "nimo": "float", "vera": "walk", "doris": "walk", "chichiro": "walk"}
 # facing in world: fl = toward -Y (screen left-down), fr = +X, bl = -X, br = +Y
 DIRS = {"fl": 0.0, "fr": 90.0, "bl": -90.0, "br": 180.0}
 CAM_YAW, CAM_PITCH = 45.0, 30.0

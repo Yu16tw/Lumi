@@ -69,7 +69,32 @@ def crystal_mat(name, col, glow=0.6):
     return g.m
 
 
-def blade_mat(name, root, tip, glow=0.12, alpha=0.86):
+def gem_mat(name, core, edge, glow=0.8, rim="#FFFFFF"):
+    """Clear lit crystal: bright heart, deep colour towards the rim, thin light edge."""
+    if name in _m and _m[name].name in bpy.data.materials:
+        return _m[name]
+    g = U.N(name)
+    lw = g.add("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.5
+    f = lw.outputs["Facing"]
+    c = g.ramp(f, ((0.0, core), (0.62, edge), (0.90, edge), (1.0, rim)), "LINEAR")
+    b = g.add("ShaderNodeBsdfPrincipled")
+    b.inputs["Roughness"].default_value = 0.06
+    b.inputs["Coat Weight"].default_value = 1.0
+    g.link(c, b.inputs["Base Color"])
+    g.link(c, b.inputs["Emission Color"])
+    g.link(g.ramp(f, ((0.0, glow), (0.7, glow * 0.45), (1.0, glow)), "LINEAR"), b.inputs["Emission Strength"])
+    tr = g.add("ShaderNodeBsdfTransparent")
+    mx = g.add("ShaderNodeMixShader")
+    mx.inputs[0].default_value = 0.88
+    g.link(tr.outputs[0], mx.inputs[1])
+    g.link(b.outputs[0], mx.inputs[2])
+    g.link(mx.outputs[0], g.out.inputs["Surface"])
+    _m[name] = g.m
+    return g.m
+
+
+def blade_mat(name, root, tip, glow=0.12, alpha=0.86, vein=0.30, edge=1.0):
     """Petal / glass feather with veins and a bright rim (uses U.leaf attrs)."""
     if name in _m and _m[name].name in bpy.data.materials:
         return _m[name]
@@ -78,9 +103,9 @@ def blade_mat(name, root, tip, glow=0.12, alpha=0.86):
     e = g.add("ShaderNodeAttribute", attribute_name="we").outputs["Fac"]
     c = g.mix(g.ramp(t, ((0.0, 0.0), (1.0, 1.0))), root, tip)
     w = g.math("SINE", g.math("ADD", g.math("MULTIPLY", t, 46.0), g.math("MULTIPLY", e, -16.0)))
-    vein = g.math("MULTIPLY", g.ramp(w, ((0.72, 0.0), (1.0, 1.0))), 0.30)
-    rim = g.math("MAXIMUM", g.ramp(e, ((0.82, 0.0), (1.0, 0.85))), g.ramp(e, ((0.0, 0.5), (0.08, 0.0))))
-    c = g.mix(g.math("MAXIMUM", vein, rim), c, "#FFFFFF")
+    vein_ = g.math("MULTIPLY", g.ramp(w, ((0.72, 0.0), (1.0, 1.0))), vein)
+    rim = g.math("MULTIPLY", g.math("MAXIMUM", g.ramp(e, ((0.82, 0.0), (1.0, 0.85))), g.ramp(e, ((0.0, 0.5), (0.08, 0.0)))), edge)
+    c = g.mix(g.math("MAXIMUM", vein_, rim), c, "#FFFFFF")
     b = g.add("ShaderNodeBsdfPrincipled")
     b.inputs["Roughness"].default_value = 0.28
     b.inputs["Coat Weight"].default_value = 0.5
@@ -219,6 +244,17 @@ def flat(x):
             yield o
 
 
+def blink_eyes(face, head, eye):
+    """Second, closed pair of eyes (hidden) -> ({side: (open parts, closed parts)}, objects)."""
+    alt = U.Face2(face.s, geo.Surface(head), **eye)
+    alt.eyes("sleep")
+    for o in alt.objs:
+        o.hide_render = True
+    key = lambda o: o.name.split(".")[0].split("_")
+    parts = ("Eye", "Cornea", "Hi", "Rim", "LashLine", "Lash", "Lid", "LidLash")
+    return {s: ([o for o in face.objs if key(o)[0] in parts and key(o)[1] == str(s)], [o for o in alt.objs if key(o)[1] == str(s)]) for s in (-1, 1)}, alt.objs
+
+
 class Rig:
     """One friend under construction: which part hangs on which pivot, the coat
     material, seeds, and the joints that move late (ears, tail, pendants)."""
@@ -286,6 +322,10 @@ class Rig:
         self.face = U.Face2(spec, geo.Surface(ob), **{**dict(hi_tint="#FFFFFF", fibre=0.6, iris_glow=0.16, nose_k=0.17), **eye}).build(self.expr)
         self.bd.face = self.face
         self.headm = ob
+        self.bd.eyes, self.bd.trail = {}, []
+        if any(o.name.startswith("Eye_") for o in self.face.objs):          # hidden closed eyes for blinks and winks
+            self.bd.eyes, shut = blink_eyes(self.face, ob, eye)
+            self.on["head"] += shut
         return ob, self.face
 
     def head_coat(self, col, length, front=0.30, cheek=0.5, spots=(), under=300000, locks=2700, strands=52, spread=0.020, flow=None, lift=0.22,
@@ -329,13 +369,12 @@ class Rig:
             B.parent_keep(o, piv)
         for o in self.on["feet"]:
             B.parent_keep(o, piv if self.pose in feet_follow else self.root)
-        for o in self.on["root"]:
-            B.parent_keep(o, self.root)
         B.update()
         hp.rotation_euler = [math.radians(a) for a in pz.get("head", (0, 0, 0))]
         piv.rotation_euler = [math.radians(a) for a in pz.get("tilt", (0, 0, 0))]
         piv.scale = pz.get("sq", (1, 1, 1))
         self.root.location.z = pz.get("h", 0.0)
+        piv.location.z += pz.get("lift", 0.0)
         self.soft.append((hp, "x", nod))
         bd.parts = {"body": piv, "head": hp}
         bd.soft, bd.feet = self.soft, self.on["feet"]

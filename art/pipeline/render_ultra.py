@@ -33,7 +33,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 RAW = os.environ.get("LUMI_RAW", os.path.abspath(os.path.join(ROOT, "..", "lumi_raw")))
 N = 16
 FPS = {"idle": 10, "happy": 14, "sleep": 7, "move": 16, "interact": 14}
-EMIT = {"stella", "luna", "misty"}
+EMIT = {"stella", "luna", "misty", "lumia", "fiona", "noah", "yulian", "vera", "doris", "chichiro"}
 LAG = 1.7 / N                    # fur, ears and tails arrive ~1.7 frames late
 SHOT_YAW, SHOT_PITCH = -25.0, 6.0
 
@@ -108,6 +108,48 @@ class Actor:
         self.paws = getattr(bd, "feet", []) if clip in ("move", "interact") else []
         self.paw0 = [(p.location.copy(), p.rotation_euler.copy()) for p in self.paws]
         self.floaters = [(o, o.location.copy()) for o in getattr(bd, "floaters", [])]
+        self.own = getattr(creatures.load(name), "idle", None) if clip == "idle" else None      # every friend has its own idle
+        J = dict(getattr(bd, "joints", {}), head=bd.parts.get("head"))
+        self.joints = {k: (o, o.location.copy(), o.rotation_euler.copy(), o.scale.copy()) for k, o in J.items() if o is not None}
+        self.glows = [(o, o.data.energy) for o in bpy.data.objects if o.type == "LIGHT" and o.lightgroup == U.RIM_GROUP]
+        self.halos = [(o, o.scale.copy()) for o in bpy.data.objects if "Halo" in o.name]
+
+    # ---- vocabulary of the personal idles (offsets on top of the rest pose)
+    def rot(self, k, x=0.0, y=0.0, z=0.0):
+        if k in self.joints:
+            o, _, r, _ = self.joints[k]
+            o.rotation_euler = (o.rotation_euler.x + math.radians(x), o.rotation_euler.y + math.radians(y), o.rotation_euler.z + math.radians(z))
+
+    def move(self, k, x=0.0, y=0.0, z=0.0):
+        if k in self.joints:
+            o, l, _, _ = self.joints[k]
+            o.location = l + Vector((x, y, z))
+
+    def size(self, k, s):
+        if k in self.joints:
+            o, _, _, s0 = self.joints[k]
+            o.scale = s0 * s
+
+    def glow(self, prefix, k):
+        for o, e in self.glows:
+            if o.name.startswith(prefix):
+                o.data.energy = e * k
+        for o, s in self.halos:
+            if o.name.startswith(prefix):
+                o.scale = s * (0.80 + 0.20 * k)
+
+    def blink(self, shut, side=None):
+        for s, (op, cl) in getattr(self.bd, "eyes", {}).items():
+            if side in (None, s):
+                for o in op:
+                    o.hide_render = shut
+                for o in cl:
+                    o.hide_render = not shut
+
+    def show(self, prefix, n):
+        """Show the first n parts of a trail."""
+        for i, o in enumerate(getattr(self.bd, "trail", [])):
+            o.hide_render = not (n[0] <= i < n[1])
 
     def pose(self, i):
         t = i / N
@@ -119,6 +161,10 @@ class Actor:
         self.piv.scale = (self.s0.x * sxy, self.s0.y * sxy, self.s0.z * sz)
         self.bd.root.location.z = m["h"] + (0 if self.clip in ("happy", "move", "interact") else self.h0)
         tip = self.fn(np.array([t]))[0]
+        if self.own:                                     # personal idle: only the breath is shared
+            self.piv.rotation_euler = (self.r0.x + 0.35 * m["pitch"], self.r0.y + 0.35 * m["roll"], self.r0.z)
+            for o, l, r, s in self.joints.values():
+                o.location, o.rotation_euler, o.scale = l, r, s
         for p, ax, amp, r0 in self.soft:                 # ears / arms / tails / wings
             r = r0.copy()
             r["xyz".index(ax)] += math.radians(amp) * (tip[2] * 2.2 + 0.35 * math.sin(ph - 1.1))
@@ -133,6 +179,9 @@ class Actor:
         for k, (o, l0) in enumerate(self.floaters):
             a = ph + k * 1.7
             o.location = l0 + Vector((0.03 * math.sin(a), 0, 0.045 * math.cos(a)))
+        if self.own:
+            self.blink(False)
+            self.own(self, ph, i)
         self.sway.apply(t, self.fn)
         B_update()
 
@@ -162,15 +211,66 @@ def shot(path, emit_out):
     return time.time() - t
 
 
+def friend_frame(mod):
+    """Tight camera for a friend: every pose from every camera angle that is used.
+    The stage camera may look past the origin (tails, props); the island camera
+    always looks at the origin because the friend turns round it."""
+    P, idle = [], None
+    for pose in mod.POSES:
+        RS.setup(64, 1)
+        bd = mod.build(pose=pose, hair_scale=0.03)
+        B_update()
+        pts = []
+        for o in bd.meshes + bd.hair + bd.extra:
+            if o is None or o.name not in bpy.data.objects or "Halo" in o.name or "Fly" in o.name:
+                continue
+            M_ = np.array(o.matrix_world)
+            if o.type == "MESH" and len(o.data.vertices):
+                v = np.empty(len(o.data.vertices) * 3)
+                o.data.vertices.foreach_get("co", v)
+                v = v.reshape(-1, 3)
+            elif o.type == "CURVES":
+                v = np.empty(len(o.data.points) * 3, dtype=np.float32)
+                o.data.position_data.foreach_get("vector", v)
+                v = v.reshape(-1, 3)
+            else:
+                v = np.array([c[:] for c in o.bound_box])
+            pts.append(v @ M_[:3, :3].T + M_[:3, 3])
+        q = np.concatenate(pts)
+        q = q[np.random.default_rng(0).choice(len(q), min(len(q), 60000), replace=False)]
+        if pose == "idle":
+            idle = q
+        jump = 0.40 if pose == "happy" else 0.0
+        P.append(np.r_[q, q + [0, 0, jump]] if jump else q)
+    A = np.concatenate(P)
+    lo, hi = A.min(0), A.max(0)
+    c = np.array([(idle[:, 0].min() + idle[:, 0].max()) / 2, (idle[:, 1].min() + idle[:, 1].max()) / 2, (lo[2] + hi[2]) / 2])
+
+    def need(c, yaws, pitch):
+        d, out = A - c, 0.0
+        for y in yaws:
+            a, p = math.radians(y), math.radians(pitch)
+            u = d[:, 0] * math.cos(a) + d[:, 1] * math.sin(a)
+            w = -d[:, 0] * math.sin(a) + d[:, 1] * math.cos(a)
+            v = d[:, 2] * math.cos(p) + w * math.sin(p)
+            out = max(out, np.abs(u).max(), np.abs(v).max())
+        return 2 * out
+    size = need(c, list(RS.VIEWS.values()) + [mod.SHOT["yaw"]], SHOT_PITCH) * 1.05
+    c2 = np.array([0, 0, c[2]])
+    move = need(c2, [RM.CAM_YAW - d for d in RM.DIRS.values()], RM.CAM_PITCH) * 1.04
+    return dict(size=round(float(size), 4), center=c.round(4).tolist(), move_size=round(float(move), 4), move_center=c2.round(4).tolist(), lo=lo.round(4).tolist(), hi=hi.round(4).tolist())
+
+
 def get_frame(mod, name):
     p = os.path.join(creatures.renders(name), "frame_v2.json")
     if os.path.exists(p):
         fr = json.load(open(p))
         if fr.get("look") == 2:
             return fr
-    fr = RS.frame_for(mod, name)
+    fr = friend_frame(mod) if creatures.group(name) == "friends10" else RS.frame_for(mod, name)
     # room for jumps, stretch and swaying tips on every side
-    fr["size"] = round(fr["size"] * 1.05, 4)
+    if "move_size" not in fr:
+        fr["size"] = round(fr["size"] * 1.05, 4)
     fr["look"] = 2
     json.dump(fr, open(p, "w"), indent=1)
     return fr
@@ -194,6 +294,8 @@ def main():
     fr = get_frame(mod, name)
     size, center = fr["size"], Vector(fr["center"])
     emit = name in EMIT
+    yaw0 = getattr(mod, "SHOT", {}).get("yaw", SHOT_YAW)              # friends keep the angle of their reference
+    msize, mcenter = fr.get("move_size", size * 1.12), Vector(fr.get("move_center", list(center)))
     log = []
 
     def stage(yaw, pitch, r=res, osize=size, target=center, light_yaw=0.0):
@@ -239,23 +341,24 @@ def main():
            lambda: stage(0, SHOT_PITCH))
         # the card is shown large, so it gets its own 1024 px three-quarter view
         lit[0] = 0.0
-        go([("card_src.png", setv(-20))], builder("idle", r=1024 if not a.quick else 256),
-           lambda: stage(-20, SHOT_PITCH))
+        cy = yaw0 if creatures.group(name) == "friends10" else -20
+        go([("card_src.png", setv(cy))], builder("idle", r=1024 if not a.quick else 256),
+           lambda: stage(cy, SHOT_PITCH))
     if "poses" in jobs:
         for p in RS.POSES:
-            go([(f"pose_{p}.png", lambda bd, cam: None)], builder(p), lambda: stage(SHOT_YAW, SHOT_PITCH))
+            go([(f"pose_{p}.png", lambda bd, cam: None)], builder(p), lambda: stage(yaw0, SHOT_PITCH))
     if "expr" in jobs:
         tz, cs = getattr(mod, "CLOSEUP", None) or RS.CLOSEUP[name]
         dflt = mod.EXPR_DEFAULT["idle"]
         for lab, e in [("default", dflt)] + [(e, e) for e in RS.EXPRESSIONS]:
             go([(f"expr_{lab}.png", lambda bd, cam: None)], builder("idle", e),
-               lambda: stage(-8, 4, osize=cs, target=Vector((0, 0, tz))))
+               lambda: stage(yaw0 if creatures.group(name) == "friends10" else -8, 4, osize=cs, target=Vector((0, 0, tz))))
     if "anim" in jobs:
         for clip in ("idle", "happy", "sleep"):
             def mk(i):
                 return lambda act, cam: act.pose(i)
             go([(f"anim_{clip}_{i:02d}.png", mk(i)) for i in range(N)],
-               lambda c=clip: Actor(builder(c)(), name, c), lambda: stage(SHOT_YAW, SHOT_PITCH))
+               lambda c=clip: Actor(builder(c)(), name, c), lambda: stage(yaw0, SHOT_PITCH))
     if "move" in jobs:
         mode = RM.MODE[name]
         meta = dict(creature=name, mode=mode, frames=N, fps=FPS["move"], res=res, directions=list(RM.DIRS), clips={})
@@ -270,11 +373,10 @@ def main():
                 return act
 
             def prep():
-                cam, eo = stage(RM.CAM_YAW, RM.CAM_PITCH, osize=size * 1.12,
-                                target=center + Vector((0, 0, 0.12)), light_yaw=RM.CAM_YAW)
+                cam, eo = stage(RM.CAM_YAW, RM.CAM_PITCH, osize=msize, target=mcenter + Vector((0, 0, 0.12 if msize != size * 1.12 else 0.12)), light_yaw=RM.CAM_YAW)
                 B_update()
                 meta["anchor_px"] = RM.anchor_px(cam, res)
-                meta["px_per_unit"] = round(res / (size * 1.12), 3)
+                meta["px_per_unit"] = round(res / msize, 3)
                 json.dump(meta, open(os.path.join(out, "island.json"), "w"), indent=1)
                 return cam, eo
 
