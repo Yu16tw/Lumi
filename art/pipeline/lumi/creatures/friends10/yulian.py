@@ -393,7 +393,7 @@ def build(pose="idle", expr=None, seed=911, hair_scale=1.0, props=True):
     dm = K.mat("YulTrail", "#FFEFC0", emit=2.8, ecol="#FFDFA0")
     for j in range(14):                                         # crescent of stardust, only shown by the idle
         a = math.radians(205 - 11.5 * j)
-        o = F.star_mesh(f"YulFlyTrail{j}", 0.012 + 0.012 * math.sin(math.pi * (j + 1) / 15), points=4, inner=0.32, depth=0.25)
+        o = F.star_mesh(f"YulFlyTrail{j}", 0.020 + 0.020 * math.sin(math.pi * (j + 1) / 15), points=4, inner=0.32, depth=0.25)
         o.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
         o.location = (0.60 + 0.50 * math.cos(a), -0.72, 1.33 + 0.42 * math.sin(a))
         o.data.materials.append(dm)

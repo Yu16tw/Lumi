@@ -694,5 +694,21 @@
   "build_s": 0.8,
   "frame_s": 48.9,
   "total_s": 587.6
+ },
+ "stella_star_tower": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.8,
+  "frame_s": 67.0,
+  "total_s": 804.6
+ },
+ "luna_sleepy_lantern": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.8,
+  "frame_s": 46.6,
+  "total_s": 559.8
  }
 }

@@ -11,7 +11,7 @@ from ... import ultra as U
 from ...ultra import lin
 from .. import base as B
 
-OR, ORT, CR, CRT = "#D27430", "#FFBE7C", "#E9D8CD", "#FFFDFA"
+OR, ORT, CR, CRT = "#DA7E38", "#FFC586", "#E9D8CD", "#FFFDFA"
 HEAD = Vector((0, -0.22, 1.27))
 R = (0.560, 0.49, 0.470)
 FACE = dict(
@@ -32,7 +32,7 @@ EXPR_DEFAULT = {"idle": "fio_smile", "happy": "joy", "sleep": "sleep", "interact
 F.EXPRESSIONS.setdefault("fio_smile", dict(eyes="open", mouth="open", brows="none", blush=0.5))
 CLOSEUP = (1.42, 1.75)
 SHOT = dict(yaw=-25, pitch=4, size=2.45, crop=(60, 370, 1020, 1480))
-LIGHT = dict(key=430, fill=60, rim=1750, top=340, world=0.25, key_col="#FFE9CC", fill_col="#E6E2FF",
+LIGHT = dict(key=430, fill=95, rim=1700, top=340, world=0.25, key_col="#FFE9CC", fill_col="#E6E2FF",
              rim_l="#FFCF90", rim_r="#FFDDA8", top_col="#FFF3E2", sky="#EEF0FF", ground="#EBD2B8")
 
 
@@ -107,8 +107,8 @@ def _sapphire(name, r, material, heart):
 def _lantern(loc):
     """Bronze forest lantern with a blue finial and arching bellflowers."""
     br = K.mat("FioBronze", "#8A5A34", metal=1.0, rough=0.36)
-    glow = K.mat("FioFlame", "#FFE07A", emit=5.0, ecol="#FFD24A")
-    glass = K.mat("FioPane", "#FFAE2A", rough=0.15, emit=0.42, ecol="#FF9A1E", alpha=0.50)
+    glow = K.mat("FioFlame", "#FFE07A", emit=4.0, ecol="#FFDC5A")
+    glass = K.mat("FioPane", "#FFAA18", rough=0.4, emit=0.85, ecol="#FFA210", alpha=0.62, spec=0.0)
     L, obs = Vector(loc), []
 
     def ringm(n, prof, sides=6, mt=br, rot=0.0):
@@ -240,7 +240,8 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         r, t = K.tint(r, t, ck, "#F0A08C", "#FFC9B8")
         return K.vary(r, t, rng)
     co, _, _ = geo.mesh_arrays(head)
-    U.paint(head, hcol(co, co, np.random.default_rng(1))[0])
+    rt = hcol(co, co, np.random.default_rng(1))
+    U.paint(head, rt[0] * 0.3 + rt[1] * 0.7)
     head.data.materials.append(skin)
     fc = np.array([0, -0.66, 1.16])
 
@@ -272,7 +273,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     soft = []
     ears = []
     esk = U.velvet("FioEar", "#E59A6C", attr="skin_col", grain=0.25, sss=0.5, sss_radius=(1.0, 0.4, 0.25))
-    gold = K.gold()
+    gold = K.mat("FioGold", "#E9B04A", metal=1.0, rough=0.28, emit=0.14, ecol="#FFC25A")
     sapph = K.blade_mat("Sapphire", "#1B2E9E", "#4F74F0", glow=0.10, alpha=1.0)
     glass = K.film("GlassLeaf", "#A9A4EE", "#F0EEFF", alpha=0.55, rim=0.8, glow=0.08, sparkle=0.4, scale=70)
     drop = [K.gem_mat("LilacGem", "#F2EBFF", "#AE9BEC", 0.40), K.gem_mat("LilacGemL", "#FFFFFF", "#CBBCF6", 0.50), K.gem_mat("LilacGemD", "#DCD0FF", "#8E7BD8", 0.30)]
@@ -298,7 +299,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
             u = -side * p[:, 0]
             return np.where((n[:, 1] < 0.1) & (u > 0.035) & (u < 0.19) & (p[:, 2] < 0.40) & (p[:, 2] > 0.02), 1.0, 0.0)
         h2 = fur.grow(e, fur.Groom(count=int(6500 * hs), length=0.29, length_var=0.45, lift=0.24, bend=0.20, frizz=0.05, curl_amp=0.010, clump=0.55,
-                                   clump_size=0.022, clump2=0, radius_root=0.0019, radius_tip=0.0002, density=dn, color_fn=U.cols("#F0A06A", "#FFF6E6"),
+                                   clump_size=0.022, clump2=0, radius_root=0.0019, radius_tip=0.0002, density=dn, color_fn=U.cols("#F6B684", "#FFF4E4"),
                                    comb=lambda p, n, s=side: np.c_[np.full(len(p), s * 0.45), p[:, 0] * 0 - 0.10, np.ones(len(p))], seed=seed + 15 + side), f"FioEarIn{side}", furm)
         # jewellery at the ear root
         J = []
@@ -419,9 +420,9 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
 
     def tcol(p, n, rng):
         z = p[:, 2] + 0.04 * np.sin(p[:, 0] * 23 + p[:, 1] * 17)
-        r, t = K.fullc(p, "#D9772E", "#FFB970")
+        r, t = K.fullc(p, "#E48640", "#FFC07C")
         r, t = K.tint(r, t, fur.smoothstep(0.72, 0.98, z), "#DCCFD8", "#FFFBF8")
-        r, t = K.tint(r, t, fur.smoothstep(1.02, 1.22, z), "#8E84E0", "#D9D2FF")
+        r, t = K.tint(r, t, fur.smoothstep(1.02, 1.22, z), "#7E72DC", "#CFC6FF")
         return K.vary(r, t, rng)
     h_t = K.coat(core_t, "FioTailFur", furm, tcol, tcomb, 0.25, under=170000, locks=1700, strands=78, spread=0.026, leaf=1.1, lift=0.27, curl=0.10, fly=0, hs=hs, seed=seed + 41)
     ts = Vector((-0.66, 0.385, 0.66))

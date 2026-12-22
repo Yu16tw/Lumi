@@ -15,7 +15,7 @@ from .creatures import base as B
 _m = {}
 
 
-def mat(name, col, metal=0.0, rough=0.4, emit=0.0, ecol=None, trans=0.0, ior=1.45, sss=0.0, coat=0.0, alpha=1.0):
+def mat(name, col, metal=0.0, rough=0.4, emit=0.0, ecol=None, trans=0.0, ior=1.45, sss=0.0, coat=0.0, alpha=1.0, spec=0.5):
     if name in _m and _m[name].name in bpy.data.materials:
         return _m[name]
     g = U.N(name)
@@ -31,6 +31,7 @@ def mat(name, col, metal=0.0, rough=0.4, emit=0.0, ecol=None, trans=0.0, ior=1.4
     i["Subsurface Weight"].default_value = sss
     i["Subsurface Scale"].default_value = 0.05
     i["Coat Weight"].default_value = coat
+    i["Specular IOR Level"].default_value = spec
     i["Alpha"].default_value = alpha
     g.link(b.outputs[0], g.out.inputs["Surface"])
     _m[name] = g.m
@@ -209,12 +210,12 @@ def coat(ob, name, material, colors, comb, length, under=100000, locks=1200, str
     """Undercoat + hand-groomed tufts + optional flyaways as one coat."""
     lf = lift_fn or (lambda p, n: np.full(len(p), lift))
     out = [fur.grow(ob, fur.Groom(count=int(under * 1.2 * hs), length=length * 0.62, length_var=0.45, lift_fn=lf, bend=bend, comb=comb, frizz=0.07,
-                                  curl_amp=0.012, clump=0.18, clump_size=0.022, clump2=0, radius_root=r * 1.08, radius_tip=0.0003,
+                                  curl_amp=0.012, clump=0.18, clump_size=0.022, clump2=0, segments=6, radius_root=r * 1.08, radius_tip=0.0003,
                                   density=density, length_fn=length_fn, color_fn=colors, seed=seed), name + "Under", material)]
     if locks:
         out.append(U.tufts(ob, name + "Tufts", material, count=int(locks * max(hs, .1)), strands=max(6, int(strands * hs)), length=length, spread=spread,
                            comb=comb, color_fn=colors, density=density, length_fn=length_fn, lift_fn=lf, bend=bend, radius=r, tip_gather=gather,
-                           jitter=0.08, thin=thin, wander=wander, curl=curl, leaf=leaf, seed=seed + 1))
+                           jitter=0.08, thin=thin, wander=wander, curl=curl, leaf=leaf, segments=8, seed=seed + 1))
     if fly:
         out.append(U.flyaways(ob, name + "Fly", int(fly * hs), length * 1.05, colors, density=density, length_fn=length_fn, comb=comb, lift=0.62,
                               seed=seed + 2, material=material))
@@ -247,7 +248,9 @@ def flat(x):
 def blink_eyes(face, head, eye):
     """Second, closed pair of eyes (hidden) -> ({side: (open parts, closed parts)}, objects)."""
     alt = U.Face2(face.s, geo.Surface(head), **eye)
+    lw, face.s.line_w = face.s.line_w, max(face.s.line_w, 0.0050) * 1.45       # still readable at 48 px
     alt.eyes("sleep")
+    face.s.line_w = lw
     for o in alt.objs:
         o.hide_render = True
     key = lambda o: o.name.split(".")[0].split("_")
@@ -333,7 +336,11 @@ class Rig:
         """Coat that is short velvet round the features and long at the rim.
         spots = [(point, r0, r1)] keeps the fur away from ornaments."""
         fc, H, R, face = np.array(self.H + Vector((0, -self.R[1] - 0.17, -0.11))), self.H, self.R, self.face
-        self.skin(self.headm, col)
+
+        def under_col(p, n, rng):                       # bare spots (blinks, closed eyes) match the tips of the coat
+            r, t = col(p, n, rng)
+            return r * 0.30 + t * 0.70, t
+        self.skin(self.headm, under_col)
 
         def hflow(p, n):
             v = U.unit(p - fc)
@@ -422,7 +429,7 @@ def fuzz(rg, obs, color, length=0.014, dens=52000, lift=0.45, r=0.0014, comb=Non
     for o in obs:
         co, _, tri = geo.mesh_arrays(o)
         a = 0.5 * np.linalg.norm(np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]]), axis=1).sum()
-        out.append(fur.grow(o, fur.Groom(count=max(40, int(dens * a * 6 * rg.hs)), length=length, length_var=0.4, lift=lift, bend=0.4, frizz=0.1, clump=0.1, clump_size=0.02,
+        out.append(fur.grow(o, fur.Groom(count=max(40, int(dens * a * 6 * rg.hs)), length=length, length_var=0.4, lift=lift, bend=0.4, frizz=0.1, clump=0.1, clump_size=0.02, segments=4,
                                          clump2=0, radius_root=r, radius_tip=0.0003, comb=comb, color_fn=color, seed=rg.seed()), o.name + "Fz", rg.fur))
     return out
 
