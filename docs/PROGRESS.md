@@ -9,7 +9,7 @@
 |---|---|---|
 | 第一優先 1 實測與修正 | 雲端可做的完成；實機未測 | `5ff01aa`、`1794894` |
 | 第一優先 2 配樂 | 完成 | `2834f68` |
-| 第一優先 2 十隻角色真動畫 | **未完成**（見第 3 點） | — |
+| 第一優先 2 十隻角色真動畫 | **未完成**，1／10（見第 3 點） | `de0f263` |
 | 第二優先 1 示範小區、收藏相框 | 完成 | `8e49799` |
 | 第二優先 2 小劇場、小紙條 | 完成 | `1e19ee2` |
 | 第二優先 3 明信片、小工具 | 完成；Android 原生部分未編譯 | `ceb854d` |
@@ -33,7 +33,7 @@
 
 ### 4. 改動與檢查
 - 改動：`git diff f0c1b4f..feat/v1.4-management --stat`（約 55 檔）。主要是 `app/lib/core/`（hit、perf、theatre、demo_layouts、backup_code、postcard、home_widget）、`screens/`、小工具的 Kotlin 與版面、`art/audio/`、`tools/web_measure.js`。新增套件 `archive`、`crypto`。
-- 完整 `flutter test` 最後一次：327 過、1 失敗（測試把小紙條編號算進 50 封故事信），修正後該檔 30 項全過。`dart analyze lib test` 0 errors 0 warnings。網頁版建置成功。備份碼另在 Chromium 上跑過一次測試。
+- 完整 `flutter test` 最後一次：327 過、1 失敗（測試把小紙條編號算進 50 封故事信），修正後該檔 30 項全過。之後加入露米婭素材，只重跑與角色有關的測試檔（兩批 68 項與 152 項全過），沒有再跑整套。`dart analyze lib test` 0 errors 0 warnings。網頁版建置成功。備份碼另在 Chromium 上跑過一次測試。
 - **沒做**：APK 打包與簽章、Android Kotlin 編譯、任何實機測試。
 
 ### 5. 請 Opus 複查的重點
