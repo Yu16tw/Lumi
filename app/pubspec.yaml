@@ -99,6 +99,7 @@ flutter:
     - assets/world/buildings/classroom_hall/
     - assets/world/buildings/cloud_bench/
     - assets/world/buildings/cloud_bridge/
+    - assets/world/buildings/cloud_pond/
     - assets/world/buildings/cloud_signpost/
     - assets/world/buildings/cloud_tent/
     - assets/world/buildings/cobble_path/
@@ -160,6 +161,7 @@ flutter:
     - assets/world/buildings/tulip_bed/
     - assets/world/buildings/twin_cloud_villa/
     - assets/world/buildings/vegetable_garden/
+    - assets/world/buildings/water_wheel/
     - assets/world/buildings/waterfall_rock/
     - assets/world/buildings/wooden_boardwalk/
     # LUMI-ASSETS-END
