@@ -406,5 +406,69 @@
   "build_s": 0.4,
   "frame_s": 19.5,
   "total_s": 234.0
+ },
+ "moon_lamp": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 16.0,
+  "total_s": 192.8
+ },
+ "star_lantern": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 16.2,
+  "total_s": 194.5
+ },
+ "glowmote_jar": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 18.3,
+  "total_s": 219.5
+ },
+ "crystal_lamp": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 18.0,
+  "total_s": 216.0
+ },
+ "string_light_arch": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 20.0,
+  "total_s": 240.9
+ },
+ "mushroom_lamp": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.3,
+  "frame_s": 22.2,
+  "total_s": 266.7
+ },
+ "candle_cluster": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.4,
+  "frame_s": 21.4,
+  "total_s": 257.8
+ },
+ "paper_lantern_post": {
+  "res": 512,
+  "spp": 192,
+  "frames": 12,
+  "build_s": 0.2,
+  "frame_s": 18.5,
+  "total_s": 222.5
  }
 }
