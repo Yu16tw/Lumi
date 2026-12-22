@@ -8,6 +8,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart' show Vector2;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumi/core/db.dart';
 import 'package:lumi/core/island.dart';
 import 'package:lumi/core/texture_cache.dart';
 import 'package:lumi/island/island_game.dart';
@@ -24,7 +25,7 @@ void main() {
   late IslandSnapshot snap;
   setUp(() async {
     env = await TestEnv.create();
-    db = await env.open(7);
+    db = await env.open(kDbVersion);
     snap = await IslandRepo(db, catalog).load();
   });
   tearDown(() async {

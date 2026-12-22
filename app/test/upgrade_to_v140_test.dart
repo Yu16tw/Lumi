@@ -1,5 +1,5 @@
-// What a player of 1.2.0 (database v3) gets when 1.4.0 (database v7) is
-// installed over it: v1 -> v2 -> v3, a year of use, then straight to v7.
+// What a player of 1.2.0 (database v3) gets when 1.4.0 (database v8) is
+// installed over it: v1 -> v2 -> v3, a year of use, then straight to the newest.
 // Everything they wrote stays, the first friends' friendship goes to the new
 // ten, the medicine stock keeps counting, and no alarm is doubled or lost.
 
@@ -41,7 +41,7 @@ void main() {
   setUp(() async => env = await TestEnv.create());
   tearDown(() => env.dispose());
 
-  test('v1 -> v2 -> v3 (1.2.0) -> v7 (1.4.0): nothing is lost', () async {
+  test('v1 -> v2 -> v3 (1.2.0) -> v8 (1.4.0): nothing is lost', () async {
     SharedPreferences.setMockInitialValues({});
     final sp = await SharedPreferences.getInstance();
     await Prefs(sp).migrate();
@@ -65,7 +65,13 @@ void main() {
     expect(r.fromVersion, 3);
     expect(File(r.backupPath!).existsSync(), isTrue, reason: 'a copy was kept before the upgrade');
     db = r.db!;
-    expect(await db.getVersion(), 7);
+    expect(await db.getVersion(), kDbVersion);
+    expect(kDbVersion, 8);
+    // the island of an existing player: plain grass, nothing laid out for them
+    expect(await db.query('island_terrain'), isEmpty);
+    expect(await db.query('island_paths'), isEmpty);
+    expect(await db.query('island_placements'), isEmpty);
+    expect((await db.query('island_state')).single['starter_layout_applied'], kStarterNever);
     expect((await db.rawQuery('PRAGMA integrity_check')).single.values.single, 'ok');
     expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
 
@@ -129,7 +135,7 @@ void main() {
     await again.db!.close();
   });
 
-  for (final failing in [4, 5, 6, 7]) {
+  for (final failing in [4, 5, 6, 7, 8]) {
     test('if step v$failing breaks, the phone keeps its complete 1.2.0 data', () async {
       var db = await phoneWith120(env);
       final before = await snapshot(db, ['reminders', 'medications', 'reminder_logs', 'med_intakes', 'creature_bonds']);

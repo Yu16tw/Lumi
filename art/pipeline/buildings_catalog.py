@@ -258,6 +258,35 @@ T = {
     ],
 }
 
+# twelve theme series: every building belongs to exactly one
+THEMES = {
+    "academy": ("雲端學院",
+        "bell_tower classroom_hall academy_gate star_post_office crystal_lectern starlight_dorm cloud_signpost library_rotunda"),
+    "cloud_village": ("雲朵村落",
+        "cream_cloud_house mint_puff_house shell_house cloud_tent twin_cloud_villa cloud_bench cloud_bridge teapot_house rain_cloud_planter stepping_stones cobble_path dew_basin topiary_puff"),
+    "spring": ("四季・春花野餐",
+        "strawberry_cloud_cottage tulip_bed rose_arch blossom_tree picnic_blanket petal_path berry_bush garden_gate magic_greenhouse puff_strawberry_cushion hanging_planter tea_gazebo"),
+    "summer": ("四季・夏日晴空",
+        "sunflower_patch hammock_tree wooden_boardwalk mini_lighthouse lily_pond kite_stand swing_seat brook_bridge herb_planter vegetable_garden waterfall_rock"),
+    "autumn": ("四季・秋日書香",
+        "scroll_archive spellbook_stack reading_nook giant_book_arch hearth_firepit candle_cluster treehouse_nest"),
+    "winter": ("四季・冬季雪境",
+        "crystal_path crystal_lamp aurora_orb"),
+    "stargazing": ("星辰觀測",
+        "star_observatory telescope_deck orrery moon_dial comet_vane constellation_globe star_hourglass planetarium_dome meteor_catcher star_tile star_lantern stella_star_tower aurora_tower"),
+    "secret": ("奇幻秘境",
+        "mushroom_lamp moss_steps mushie_toadstool_ring misty_dew_shrine glowmote_jar wishing_well cloud_pond"),
+    "workshop": ("星軌工坊",
+        "potion_lab clockwork_windmill water_wheel fluff_sewing_hut"),
+    "funfair": ("夢幻遊園地",
+        "dream_carousel rainbow_slide hot_air_balloon bubble_machine candyfloss_tree floating_teacups puff_slide_hill music_box cafe_cart"),
+    "moon_spring": ("月夜溫泉",
+        "hot_spring moonbeam_loft moon_lamp luna_moon_cradle luna_sleepy_lantern nap_pod bubble_spring paper_lantern_post"),
+    "festival": ("節慶典藏",
+        "string_light_arch starry_fountain stella_bell_perch friendship_plaza music_pavilion"),
+}
+
+
 # zone rewards: outer ring grants one theme building, corner secret zones a rare one
 ZONE_GRANTS = {
     "zone_0_1": "tea_gazebo", "zone_0_2": "lily_pond", "zone_1_0": "bell_tower",
@@ -291,12 +320,15 @@ def entries():
                 frame_count=frames, fps=16 if frames == 16 else 12,
                 has_emissive=glow is not None, emissive_color=GLOW.get(glow) if glow else None,
                 fx_layers=fx, supports_interaction=pose is not None, interaction_pose=pose,
-                is_walkable=walk, params=params,
+                is_walkable=walk, theme_series=next(t for t, (_, ids) in THEMES.items() if bid in ids.split()),
+                params=params,
             ))
     ids = [e["id"] for e in out]
     assert len(ids) == 100 and len(set(ids)) == 100, (len(ids), len(set(ids)))
     for z, b in ZONE_GRANTS.items():
         assert b in ids, b
+    themed = [i for _, v in THEMES.values() for i in v.split()]
+    assert sorted(themed) == sorted(ids), "every building needs exactly one theme"
     return out
 
 
@@ -306,7 +338,7 @@ def by_id():
 
 if __name__ == "__main__":
     data = dict(format="lumi-buildings", version=1, count=100,
-                categories=CATEGORIES, zone_grants=ZONE_GRANTS, buildings=entries())
+                categories=CATEGORIES, themes={k: v[0] for k, v in THEMES.items()}, zone_grants=ZONE_GRANTS, buildings=entries())
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)

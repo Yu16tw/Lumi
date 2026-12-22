@@ -31,13 +31,17 @@ class Blueprint {
   final int slot, savedAt;
   final String name;
   final List<BlueprintItem> items;
-  const Blueprint(this.slot, this.name, this.items, this.savedAt);
+
+  /// Terrain, terraces and paths; null in blueprints from before they existed.
+  final IslandGround? ground;
+  const Blueprint(this.slot, this.name, this.items, this.savedAt, [this.ground]);
 
   factory Blueprint.fromRow(Map<String, Object?> r) => Blueprint(
     r['slot'] as int,
     r['name'] as String,
     [for (final j in jsonDecode(r['layout_json'] as String) as List) ?BlueprintItem.fromJson(j)],
     r['saved_at'] as int,
+    IslandGround.decode(r['ground_json'] as String?),
   );
 }
 
@@ -66,10 +70,11 @@ class BlueprintRepo {
     return String.fromCharCodes(t.runes.take(kBlueprintNameLength));
   }
 
-  Future<void> _write(DatabaseExecutor t, int slot, String name, List<Placement> layout) => t.insert('island_blueprints', {
+  Future<void> _write(DatabaseExecutor t, int slot, String name, List<Placement> layout) async => t.insert('island_blueprints', {
     'slot': slot,
     'name': name,
     'layout_json': jsonEncode([for (final p in layout) BlueprintItem(p.defId, p.x, p.y, p.flipped, p.level).toJson()]),
+    'ground_json': (await IslandGround.load(t)).encode(),
     'saved_at': eco.clock().millisecondsSinceEpoch,
   }, conflictAlgorithm: ConflictAlgorithm.replace);
 
@@ -122,7 +127,10 @@ class BlueprintRepo {
 
     // which drawn places are possible at all: open ground, inside, not overlapping
     final open = await IslandRepo.unlockedZonesIn(t);
-    final grid = IslandGrid(catalog: eco.catalog, unlocked: open);
+    // an older drawing knows nothing of the ground: then the ground stays as it is
+    final before = await IslandGround.load(t);
+    final ground = plan.ground ?? before;
+    final grid = IslandGrid(catalog: eco.catalog, unlocked: open, ground: ground.copy());
     final places = <BlueprintItem>[];
     var missing = 0;
     for (final i in plan.items) {
@@ -177,10 +185,11 @@ class BlueprintRepo {
       if (use != null) await t.delete('stored_levels', where: 'id = ?', whereArgs: [use['id']]);
       await t.insert('island_placements', {
         'building_def_id': i.defId, 'grid_x': i.x, 'grid_y': i.y, 'is_flipped': i.flipped ? 1 : 0, 'placed_at': at, //
-        'level': use == null ? 1 : use['level'], 'last_collected_at': at,
+        'level': use == null ? 1 : use['level'], 'last_collected_at': at, 'theme_series': eco.catalog[i.defId]!.series,
       });
     }
-    await _write(t, kUndoSlot, '切換前的擺設', now);
+    await _write(t, kUndoSlot, '切換前的擺設', now); // with the ground of before
+    if (plan.ground != null) await ground.save(t, at);
 
     // the promise of this feature, checked before anything becomes permanent
     final after = await _owned(t);

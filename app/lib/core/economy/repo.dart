@@ -114,6 +114,7 @@ class EconomySnapshot {
   final List<GiftItem> gifts;
   final List<LetterItem> letters;
   final int boardDue;
+  final IslandGround? ground;
   const EconomySnapshot(
     this.stock,
     this.goods,
@@ -125,8 +126,9 @@ class EconomySnapshot {
     this.finds,
     this.gifts,
     this.letters,
-    this.boardDue,
-  );
+    this.boardDue, {
+    this.ground,
+  });
   int get level => levelForXp(xp);
   int get newLetters => letters.where((l) => l.isNew).length;
 }
@@ -183,11 +185,14 @@ class EconomyRepo {
       if (friendSpecs.containsKey(r['creature_id'])) r['creature_id'] as String,
   });
 
-  Future<List<Producer>> _buildings(DatabaseExecutor t) async => [
-    for (final p in (await t.query('island_placements', orderBy: 'id')).map(Placement.fromRow))
-      if (catalog[p.defId] != null)
-        Producer(placementId: p.id, def: catalog[p.defId]!, x: p.x, y: p.y, level: p.level, since: p.collectedAt ?? p.placedAt),
-  ];
+  Future<List<Producer>> _buildings(DatabaseExecutor t) async {
+    final ground = await IslandGround.load(t);
+    return [
+      for (final p in (await t.query('island_placements', orderBy: 'id')).map(Placement.fromRow))
+        if (catalog[p.defId] case final d?)
+          Producer(placementId: p.id, def: d, x: p.x, y: p.y, level: p.level, since: p.collectedAt ?? p.placedAt, byPath: touchesPath(ground, d, p.x, p.y)),
+    ];
+  }
 
   // ---- academy experience
   /// Starlight from real-life care counts too: every new stardust point since
@@ -221,6 +226,7 @@ class EconomyRepo {
       (await t.query('island_gifts', orderBy: 'id')).map(GiftItem.fromRow).toList(),
       (await t.query('letters', orderBy: 'arrived_at DESC, id DESC')).map(LetterItem.fromRow).toList(),
       await _get(t, 'board_due'),
+      ground: await IslandGround.load(t),
     );
   });
 
@@ -478,6 +484,7 @@ class EconomyRepo {
     final grid = IslandGrid(
       catalog: catalog,
       unlocked: open,
+      ground: await IslandGround.load(t),
       placements: (await t.query('island_placements')).map(Placement.fromRow).toList(),
     );
     return [

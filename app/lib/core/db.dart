@@ -8,7 +8,7 @@ import '../data.dart' show heirOf;
 
 /// Current database schema version. Bump it only together with a new entry in
 /// [lumiMigrations]; never edit or remove an old migration.
-const kDbVersion = 7;
+const kDbVersion = 8;
 const kDbFile = 'lumi.db';
 
 typedef MigrationStep = Future<void> Function(DatabaseExecutor db);
@@ -31,6 +31,7 @@ final lumiMigrations = <Migration>[
   const Migration(5, '1.4.0', '中度經營：四種資源、建築等級、工坊、訂單、駐點、驚喜掉落、漂浮信箱、學院等級', _v5),
   Migration(6, '1.4.0', '空島藍圖（三組擺設快照）與小遊戲紀錄', _v6),
   Migration(7, '1.4.0', '毛球每幾分鐘掉落的星光與素材', _v7),
+  Migration(8, '1.4.0', '地形與臺地、步道層、主題系列、開局小廣場', _v8),
 ];
 
 const builtinCategories = <List<Object>>[
@@ -372,6 +373,37 @@ Future<void> _v7(DatabaseExecutor db) => db.execute('''CREATE TABLE friend_drops
     grid_y INTEGER NOT NULL,
     dropped_at INTEGER NOT NULL)''');
 
+/// Ground, heights and paths, the theme of every placed building, and whether the
+/// little opening square has been laid out. New tables and columns only: an island
+/// that already exists keeps its grass and every building exactly where it is.
+Future<void> _v8(DatabaseExecutor db) async {
+  await db.execute('''CREATE TABLE island_terrain(
+    cell INTEGER PRIMARY KEY CHECK (cell >= 0 AND cell < 2304),
+    terrain_type TEXT NOT NULL DEFAULT 'grass',
+    elevation INTEGER NOT NULL DEFAULT 0 CHECK (elevation IN (0, 1)))''');
+  await db.execute('''CREATE TABLE island_paths(
+    cell INTEGER PRIMARY KEY CHECK (cell >= 0 AND cell < 2304),
+    path_type TEXT NOT NULL,
+    placed_at INTEGER NOT NULL)''');
+  // Path styles that have been bought; the first one is free for everybody.
+  await db.execute('''CREATE TABLE island_styles(
+    style_id TEXT PRIMARY KEY,
+    unlocked_at INTEGER NOT NULL)''');
+  await db.execute('ALTER TABLE island_placements ADD COLUMN theme_series TEXT');
+  await db.execute('ALTER TABLE island_blueprints ADD COLUMN ground_json TEXT');
+  await db.execute('ALTER TABLE island_state ADD COLUMN starter_layout_applied INTEGER NOT NULL DEFAULT 0');
+}
+
+/// Values of `island_state.starter_layout_applied`.
+const kStarterNever = 0, kStarterDone = 1, kStarterWaiting = 2;
+
+/// Only a database that is created right now is a new game. (An update never comes
+/// through here, so nobody's island is ever laid out for them.)
+Future<void> markNewGame(DatabaseExecutor db, int version) async {
+  if (version < 8) return;
+  await db.update('island_state', {'starter_layout_applied': kStarterWaiting}, where: 'id = ?', whereArgs: [1]);
+}
+
 /// Hands everything the first six friends had over to the new ten: friendship,
 /// reminder companions, note stickers, the island companion and their spots on
 /// the island. Runs in one transaction, can run any number of times, and keeps
@@ -480,7 +512,10 @@ Future<DbOpenResult> openLumiDb({
         version: target,
         singleInstance: shared,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: (db, v) => runMigrations(db, 0, v, migs),
+        onCreate: (db, v) async {
+          await runMigrations(db, 0, v, migs);
+          await markNewGame(db, v);
+        },
         onUpgrade: (db, o, n) => runMigrations(db, o, n, migs),
         onDowngrade: (db, o, n) => throw DowngradeRefused(o, n),
       ),

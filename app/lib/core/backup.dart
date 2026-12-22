@@ -39,6 +39,9 @@ const backupTables = [
   'island_blueprints',
   'minigame_records',
   'friend_drops',
+  'island_terrain',
+  'island_paths',
+  'island_styles',
 ];
 
 class BackupError implements Exception {

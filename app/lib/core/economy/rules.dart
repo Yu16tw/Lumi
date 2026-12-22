@@ -214,7 +214,10 @@ class Producer {
 
   /// When it was last harvested (or placed), in epoch milliseconds.
   final int since;
-  const Producer({required this.placementId, required this.def, required this.x, required this.y, this.level = 1, required this.since});
+
+  /// Paths of the ground layer run past the door (see [touchesPath]).
+  final bool byPath;
+  const Producer({required this.placementId, required this.def, required this.x, required this.y, this.level = 1, required this.since, this.byPath = false});
 
   Role get role => categoryRole[def.category] ?? Role.fun;
   bool get produces => role == Role.dew || role == Role.cloud || role == Role.shard;
@@ -226,6 +229,20 @@ int gapBetween(Producer a, Producer b) {
   return math.max(axis(a.x, a.def.w, b.x, b.def.w), axis(a.y, a.def.h, b.y, b.def.h));
 }
 
+/// A path that leads past a building: at least three path cells within the
+/// resonance range. Small, and only once, however many cells are laid.
+const kPathAura = 0.05, kPathAuraCells = 3;
+bool touchesPath(IslandGround ground, BuildingDef d, int x, int y) {
+  var n = 0;
+  for (var cy = y - kAuraRange; cy < y + d.h + kAuraRange; cy++) {
+    for (var cx = x - kAuraRange; cx < x + d.w + kAuraRange; cx++) {
+      final inside = cx >= x && cy >= y && cx < x + d.w && cy < y + d.h;
+      if (!inside && ground.pathAt(cx, cy) != null && ++n >= kPathAuraCells) return true;
+    }
+  }
+  return false;
+}
+
 /// True when [q] is a path, lamp or water piece close enough to brighten [p].
 bool resonates(Producer p, Producer q, Crew crew) =>
     q.role == Role.aura && q.placementId != p.placementId && gapBetween(p, q) <= kAuraRange + (crew.has('vera') ? 1 : 0) - 1;
@@ -234,7 +251,7 @@ bool resonates(Producer p, Producer q, Crew crew) =>
 double auraOn(Producer p, Iterable<Producer> all, {Crew crew = Crew.nobody, int hour = 12}) {
   final per = periodOfHour(hour);
   final dark = per == Period.night || per == Period.late;
-  var sum = 0.0;
+  var sum = p.byPath ? kPathAura : 0.0;
   for (final q in all) {
     // "2 cells around": the neighbour may start in the first or second cell away
     if (!resonates(p, q, crew)) continue;

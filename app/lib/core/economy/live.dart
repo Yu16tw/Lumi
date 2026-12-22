@@ -112,7 +112,8 @@ class IslandLife extends ChangeNotifier {
   /// [moving] = the placement that is being moved, which does not count itself.
   ({double bonus, int served}) preview(BuildingDef def, int x, int y, {int? moving}) {
     final level = moving == null ? 1 : building(moving)?.level ?? 1;
-    final p = Producer(placementId: moving ?? -1, def: def, x: x, y: y, level: level, since: now);
+    final g = snap.ground;
+    final p = Producer(placementId: moving ?? -1, def: def, x: x, y: y, level: level, since: now, byPath: g != null && touchesPath(g, def, x, y));
     return (bonus: p.produces ? auraFor(p) : 0, served: p.role == Role.aura ? served(p).length : 0);
   }
 

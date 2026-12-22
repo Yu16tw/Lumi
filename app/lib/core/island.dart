@@ -7,6 +7,9 @@ import 'package:sqflite/sqflite.dart';
 
 import 'db.dart';
 import 'economy/rules.dart' show bandOf, bandOpen, PriceBand, rebalancedPrice;
+import 'ground.dart';
+
+export 'ground.dart';
 
 /// 雲海空島: a 48 x 48 isometric grid split into 4 x 4 zones of 12 x 12.
 /// The centre 2 x 2 zones are open from the start; the outer ring and the
@@ -77,6 +80,9 @@ const kBuildingCount = 100;
 
 class BuildingDef {
   final String id, nameZh, category, categoryZh, baseMesh, unlockZone, palette, accent;
+
+  /// One of the twelve theme series (core/themes.dart).
+  final String series;
   final int w, h, res, cost, frames, fps;
   final bool hasEmissive, walkable, interactive;
   final String? emissiveColor, pose;
@@ -87,6 +93,7 @@ class BuildingDef {
     required this.nameZh,
     required this.category,
     this.categoryZh = '',
+    this.series = 'academy',
     this.baseMesh = '',
     this.unlockZone = 'starter',
     this.palette = 'cream',
@@ -110,6 +117,7 @@ class BuildingDef {
         nameZh: j['name_zh'] as String,
         category: j['category'] as String,
         categoryZh: (j['category_zh'] as String?) ?? '',
+        series: (j['theme_series'] as String?) ?? 'academy',
         baseMesh: (j['base_mesh'] as String?) ?? '',
         unlockZone: (j['unlock_zone'] as String?) ?? 'starter',
         palette: (j['palette_variant'] as String?) ?? 'cream',
@@ -127,6 +135,9 @@ class BuildingDef {
         pose: j['interaction_pose'] as String?,
         fx: ((j['fx_layers'] as List?) ?? const []).cast<String>(),
       );
+
+  /// Water features and bridges may stand in shallow water, houses may not.
+  bool get onWater => category == 'water' || const {'cloud_bridge', 'wooden_boardwalk', 'stepping_stones', 'mini_lighthouse'}.contains(id);
 
   /// Granted by unlocking a zone rather than bought in the shop.
   bool get isZoneReward => unlockZone != 'starter';
@@ -180,7 +191,7 @@ class Placement {
       Placement(id: id, defId: defId, x: nx, y: ny, flipped: flip ?? flipped, placedAt: placedAt, level: level, collectedAt: collectedAt);
 }
 
-enum PlaceProblem { none, outOfBounds, cloud, overlap, notOwned }
+enum PlaceProblem { none, outOfBounds, cloud, overlap, notOwned, water, uneven }
 
 const placeProblemText = <PlaceProblem, String>{
   PlaceProblem.none: '',
@@ -188,13 +199,18 @@ const placeProblemText = <PlaceProblem, String>{
   PlaceProblem.cloud: '這裡還被雲海覆蓋，先解鎖區域吧',
   PlaceProblem.overlap: '和其他建築重疊了',
   PlaceProblem.notOwned: '收藏裡沒有可以擺的這棟建築',
+  PlaceProblem.water: '這棟建築不能放在水上',
+  PlaceProblem.uneven: '這裡高低不平，要放在同一個高度上',
 };
+
+/// How much of the low cell the steps to a terrace take up.
+const kStairDepth = 0.55;
 
 /// Pure occupancy model of the island; no Flutter, no database. The game and
 /// the repository both use it, and island_grid_test covers it.
 class IslandGrid {
-  IslandGrid({required this.catalog, required Set<String> unlocked, List<Placement> placements = const []})
-      : unlocked = {...unlocked} {
+  IslandGrid({required this.catalog, required Set<String> unlocked, List<Placement> placements = const [], IslandGround? ground})
+      : unlocked = {...unlocked}, ground = ground ?? IslandGround() {
     for (final p in placements) {
       add(p);
     }
@@ -202,6 +218,7 @@ class IslandGrid {
 
   final BuildingCatalog catalog;
   final Set<String> unlocked;
+  final IslandGround ground;
   final Map<int, Placement> placements = {};
   final Map<int, int> _cells = {}; // cell index -> placement id
 
@@ -232,6 +249,11 @@ class IslandGrid {
       final o = occupantAt(c.x, c.y);
       if (o != null && o != ignoreId) return PlaceProblem.overlap;
     }
+    final level = ground.heightAt(x, y);
+    for (final c in footprint(d, x, y)) {
+      if (ground.isOpenWater(c.x, c.y) && !d.onWater) return PlaceProblem.water;
+      if (ground.heightAt(c.x, c.y) != level) return PlaceProblem.uneven;
+    }
     return PlaceProblem.none;
   }
 
@@ -242,19 +264,123 @@ class IslandGrid {
     for (final c in footprint(d, p.x, p.y)) {
       _cells[cellIndex(c.x, c.y)] = p.id;
     }
+    _stairs = null;
   }
 
   void remove(int id) {
     final p = placements.remove(id);
     if (p == null) return;
     _cells.removeWhere((_, v) => v == id);
+    _stairs = null;
   }
 
   int placedCount(String defId) => placements.values.where((p) => p.defId == defId).length;
 
-  /// Cells a creature may stand on: open, and empty or walkable.
-  bool standable(int x, int y) {
+  // ---------------------------------------------------------------- stairs
+
+  Set<int>? _stairs;
+  int _stairsOf = -1;
+
+  static int _edge(int x, int y, int side) => cellIndex(x, y) * 4 + side;
+
+  /// Steps that lead from the low cell (x, y) up to its neighbour on [side].
+  bool stairAt(int x, int y, int side) => stairs.contains(_edge(x, y, side));
+
+  /// All stairs, as `low cell * 4 + side of the high neighbour`. Where a path
+  /// crosses the edge of a terrace there are stairs; every other straight stretch
+  /// of the edge gets one flight in its middle, so no terrace is out of reach.
+  Set<int> get stairs {
+    final done = _stairs;
+    if (done != null && _stairsOf == ground.revision) return done;
+    bool free(int x, int y) {
+      if (!isOpen(x, y) || ground.isWater(x, y)) return false;
+      final o = occupantAt(x, y);
+      return o == null || (catalog[placements[o]!.defId]?.walkable ?? false);
+    }
+
+    final edges = <int, List<math.Point<int>>>{for (var s = 0; s < 4; s++) s: []};
+    for (final e in ground.cells.entries) {
+      if (e.value.elevation == 0) continue;
+      final hx = e.key % kGrid, hy = e.key ~/ kGrid;
+      for (var s = 0; s < 4; s++) {
+        // side s of the low cell faces the high one
+        final lx = hx - kSides[s].$1, ly = hy - kSides[s].$2;
+        if (!inBounds(lx, ly) || ground.heightAt(lx, ly) != 0 || !free(lx, ly) || !free(hx, hy)) continue;
+        edges[s]!.add(math.Point(lx, ly));
+      }
+    }
+    final out = <int>{};
+    for (var s = 0; s < 4; s++) {
+      final alongX = s.isOdd; // edges towards +y / -y run along x
+      final cells = edges[s]!..sort((a, b) => alongX ? (a.y != b.y ? a.y - b.y : a.x - b.x) : (a.x != b.x ? a.x - b.x : a.y - b.y));
+      var i = 0;
+      while (i < cells.length) {
+        var j = i;
+        while (j + 1 < cells.length &&
+            (alongX ? cells[j + 1].y == cells[i].y && cells[j + 1].x == cells[j].x + 1 : cells[j + 1].x == cells[i].x && cells[j + 1].y == cells[j].y + 1)) {
+          j++;
+        }
+        final run = cells.sublist(i, j + 1);
+        final paths = run.where((c) => ground.pathAt(c.x, c.y) != null && ground.pathAt(c.x + kSides[s].$1, c.y + kSides[s].$2) != null);
+        for (final c in paths.isNotEmpty ? paths : [run[run.length ~/ 2]]) {
+          out.add(_edge(c.x, c.y, s));
+        }
+        i = j + 1;
+      }
+    }
+    _stairsOf = ground.revision;
+    return _stairs = out;
+  }
+
+  /// One step of a walking friend; floating friends do not care about edges.
+  bool canStep(math.Point<int> a, math.Point<int> b, {bool floating = false}) {
+    if (floating) return true;
+    final ha = ground.heightAt(a.x, a.y), hb = ground.heightAt(b.x, b.y);
+    if (ha == hb) return true;
+    final low = ha < hb ? a : b, high = ha < hb ? b : a;
+    for (var s = 0; s < 4; s++) {
+      if (low.x + kSides[s].$1 == high.x && low.y + kSides[s].$2 == high.y) return stairAt(low.x, low.y, s);
+    }
+    return false;
+  }
+
+  /// Height of the ground (0-1) under a point: on stairs it rises gradually over
+  /// the half of the low cell next to the terrace.
+  double heightUnder(double x, double y) {
+    final cx = x.floor(), cy = y.floor();
+    if (ground.heightAt(cx, cy) == 1) return 1;
+    var h = 0.0;
+    for (var s = 0; s < 4; s++) {
+      if (!stairAt(cx, cy, s)) continue;
+      final gap = switch (s) { 0 => cx + 1 - x, 1 => cy + 1 - y, 2 => x - cx, _ => y - cy };
+      final off = s.isEven ? (y - cy - 0.5).abs() : (x - cx - 0.5).abs();
+      if (gap < kStairDepth && off < 0.45) h = math.max(h, 1 - gap / kStairDepth);
+    }
+    return h;
+  }
+
+  /// Whether the editor may change a cell like this, and why not.
+  GroundProblem checkGround(int x, int y, GroundCell next) {
+    if (!isOpen(x, y)) return GroundProblem.outside;
+    final was = ground.at(x, y);
+    final o = occupantAt(x, y), d = o == null ? null : catalog[placements[o]!.defId];
+    if (d != null && next.elevation != was.elevation) return GroundProblem.building;
+    if (next.terrain == Terrain.water) {
+      if (next.elevation != 0) return GroundProblem.waterHigh;
+      if (next.path != null && !next.path!.bridge) return GroundProblem.waterPath;
+      if (next.path == null && d != null && !d.onWater) return GroundProblem.waterBuilding;
+    }
+    return GroundProblem.none;
+  }
+
+  void setGround(int x, int y, GroundCell c) => ground.set(x, y, c);
+
+  // ---------------------------------------------------------------- walking
+
+  /// Cells a creature may stand on: open, dry, and empty or walkable.
+  bool standable(int x, int y, {bool floating = false}) {
     if (!isOpen(x, y)) return false;
+    if (!floating && ground.isOpenWater(x, y) && !(occupantAt(x, y) != null && catalog[placements[occupantAt(x, y)]!.defId]!.walkable)) return false;
     final o = occupantAt(x, y);
     if (o == null) return true;
     final d = catalog[placements[o]!.defId];
@@ -263,12 +389,12 @@ class IslandGrid {
 
   /// Nearest standable cell (breadth-first), used when a building lands on a
   /// creature: it hops aside instead of being buried.
-  math.Point<int>? nearestFree(int x, int y, {Set<int> reserved = const {}}) {
+  math.Point<int>? nearestFree(int x, int y, {Set<int> reserved = const {}, bool floating = false}) {
     final seen = <int>{cellIndex(x, y)};
     final q = Queue<math.Point<int>>()..add(math.Point(x, y));
     while (q.isNotEmpty) {
       final c = q.removeFirst();
-      if (standable(c.x, c.y) && !reserved.contains(cellIndex(c.x, c.y))) return c;
+      if (standable(c.x, c.y, floating: floating) && !reserved.contains(cellIndex(c.x, c.y))) return c;
       for (final d in const [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)]) {
         final n = math.Point(c.x + d.$1, c.y + d.$2);
         if (!inBounds(n.x, n.y) || !seen.add(cellIndex(n.x, n.y))) continue;
@@ -278,10 +404,20 @@ class IslandGrid {
     return null;
   }
 
-  /// Grid path for walking creatures (4-neighbour A*, standable cells only).
-  List<math.Point<int>> path(math.Point<int> from, math.Point<int> to, {int limit = 4000}) {
-    if (!standable(to.x, to.y)) return const [];
-    int h(math.Point<int> p) => (p.x - to.x).abs() + (p.y - to.y).abs();
+  /// Like strolling on it: paths are pleasant, steps are a little work.
+  int stepCost(math.Point<int> a, math.Point<int> b, {bool floating = false}) {
+    if (floating) return 4;
+    final o = occupantAt(b.x, b.y);
+    final onPath = ground.pathAt(b.x, b.y) != null || (o != null && catalog[placements[o]!.defId]?.category == 'paths');
+    final up = ground.heightAt(a.x, a.y) != ground.heightAt(b.x, b.y);
+    return (onPath ? 2 : 5) + (up ? 3 : 0);
+  }
+
+  /// Way of a walking creature: 4 neighbours, standable cells, terraces only over
+  /// their stairs, and along paths where there are any.
+  List<math.Point<int>> path(math.Point<int> from, math.Point<int> to, {int limit = 4000, bool floating = false}) {
+    if (!standable(to.x, to.y, floating: floating)) return const [];
+    int h(math.Point<int> p) => ((p.x - to.x).abs() + (p.y - to.y).abs()) * 2;
     final open = PriorityQueue<(int, math.Point<int>)>((a, b) => a.$1.compareTo(b.$1))..add((h(from), from));
     final came = <int, math.Point<int>>{};
     final g = <int, int>{cellIndex(from.x, from.y): 0};
@@ -300,8 +436,8 @@ class IslandGrid {
       }
       for (final d in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
         final n = math.Point(cur.x + d.$1, cur.y + d.$2);
-        if (!standable(n.x, n.y)) continue;
-        final ng = g[cellIndex(cur.x, cur.y)]! + 1;
+        if (!standable(n.x, n.y, floating: floating) || !canStep(cur, n, floating: floating)) continue;
+        final ng = g[cellIndex(cur.x, cur.y)]! + stepCost(cur, n, floating: floating);
         final key = cellIndex(n.x, n.y);
         if (ng < (g[key] ?? 1 << 30)) {
           g[key] = ng;
@@ -351,8 +487,15 @@ class IslandSnapshot {
   final List<Placement> placements;
   final Map<String, CreatureState> creatures;
   final int starlight;
+  final IslandGround? ground;
+
+  /// Path styles that may be laid.
+  final Set<PathStyle> styles;
+
+  /// The opening square: waiting for a new game, done, or only offered.
+  final int starter;
   const IslandSnapshot(this.unlocked, this.companion, this.camX, this.camY, this.zoom, this.inventory,
-      this.placements, this.creatures, this.starlight);
+      this.placements, this.creatures, this.starlight, {this.ground, this.styles = const {PathStyle.stone}, this.starter = kStarterNever});
 }
 
 /// Pet / snack / play: a little friendship each, at most this many times per
@@ -398,6 +541,11 @@ class IslandRepo {
 
   Future<IslandSnapshot> load() async {
     await backfillV4(db); // also repairs a hand-edited database
+    // buildings from before the theme series get theirs
+    for (final r in await db.query('island_placements', distinct: true, columns: ['building_def_id'], where: 'theme_series IS NULL')) {
+      final d = catalog[r['building_def_id'] as String];
+      if (d != null) await db.update('island_placements', {'theme_series': d.series}, where: 'theme_series IS NULL AND building_def_id = ?', whereArgs: [d.id]);
+    }
     final st = (await db.query('island_state', where: 'id = ?', whereArgs: [1])).first;
     final unlocked = {...(jsonDecode(st['unlocked_zones_json'] as String) as List).cast<String>(), ...kStartZones};
     final inv = {
@@ -408,8 +556,42 @@ class IslandRepo {
       for (final r in await db.query('creature_states')) r['creature_id'] as String: CreatureState.fromRow(r),
     };
     return IslandSnapshot(unlocked, st['active_companion_id'] as String, (st['camera_x'] as num).toDouble(),
-        (st['camera_y'] as num).toDouble(), (st['camera_zoom'] as num).toDouble(), inv, pl, cr, await starlightOf(db));
+        (st['camera_y'] as num).toDouble(), (st['camera_zoom'] as num).toDouble(), inv, pl, cr, await starlightOf(db),
+        ground: await IslandGround.load(db), styles: await stylesIn(db), starter: (st['starter_layout_applied'] as int?) ?? kStarterNever);
   }
+
+  // ---------------------------------------------------------------- ground
+
+  static Future<Set<PathStyle>> stylesIn(DatabaseExecutor db) async => {
+        PathStyle.stone,
+        for (final p in PathStyle.values) if (p.price == 0) p,
+        for (final r in await db.query('island_styles')) ?PathStyle.of(r['style_id'] as String?),
+      };
+
+  /// Buys a path style once; laying it is free from then on.
+  Future<void> buyStyle(PathStyle p) => db.transaction((txn) async {
+        if ((await stylesIn(txn)).contains(p)) return;
+        await _spend(txn, p.price);
+        await txn.insert('island_styles', {'style_id': p.id, 'unlocked_at': _now});
+      });
+
+  /// Stores a stroke of the ground editor. Every cell is checked again against
+  /// what is really in the database; the stroke is written as a whole or not at all.
+  Future<void> paint(Map<int, GroundCell> stroke) => db.transaction((txn) async {
+        if (stroke.isEmpty) return;
+        final grid = await gridIn(txn), styles = await stylesIn(txn);
+        for (final e in stroke.entries) {
+          final x = e.key % kGrid, y = e.key ~/ kGrid;
+          final pb = grid.checkGround(x, y, e.value);
+          if (pb != GroundProblem.none) throw IslandError(groundProblemText[pb]!);
+          final p = e.value.path;
+          if (p != null && !styles.contains(p) && grid.ground.pathAt(x, y) != p) throw IslandError('還沒有「${p.nameZh}」');
+        }
+        for (final e in stroke.entries) {
+          grid.ground.set(e.key % kGrid, e.key ~/ kGrid, e.value);
+        }
+        await grid.ground.save(txn, _now, only: stroke.keys);
+      });
 
   Future<Set<String>> _unlocked(DatabaseExecutor txn) => unlockedZonesIn(txn);
 
@@ -485,14 +667,18 @@ class IslandRepo {
         if (kept.isNotEmpty) await txn.delete('stored_levels', where: 'id = ?', whereArgs: [kept.first['id']]);
         final id = await txn.insert('island_placements', {
           'building_def_id': defId, 'grid_x': x, 'grid_y': y, 'is_flipped': flipped ? 1 : 0, 'placed_at': now, //
-          'level': level, 'last_collected_at': now,
+          'level': level, 'last_collected_at': now, 'theme_series': d.series,
         });
         return Placement(id: id, defId: defId, x: x, y: y, flipped: flipped, placedAt: now, level: level, collectedAt: now);
       });
 
-  Future<IslandGrid> _grid(DatabaseExecutor txn) async => IslandGrid(
+  Future<IslandGrid> _grid(DatabaseExecutor txn) => gridIn(txn);
+
+  /// The island as it is stored: zones, ground and buildings.
+  Future<IslandGrid> gridIn(DatabaseExecutor txn) async => IslandGrid(
       catalog: catalog,
       unlocked: await _unlocked(txn),
+      ground: await IslandGround.load(txn),
       placements: (await txn.query('island_placements')).map(Placement.fromRow).toList());
 
   /// Lossless move: the same placement row, new cell (and optional flip).
