@@ -18,7 +18,7 @@ import 'notes.dart';
 import 'notice.dart';
 import 'settings.dart';
 
-/// Home: the floating academy island with the six creatures living on it.
+/// Home: the floating academy island with the ten friends living on it.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 

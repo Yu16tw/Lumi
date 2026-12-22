@@ -126,7 +126,7 @@ void main() {
       Services.backupDir = '${env.dir.path}/backups';
       final notes = NotesRepo(store.db);
       await notes.save(const Note(title: '週末計畫', content: '去花市買小雛菊，再幫噗芙做一個草莓坐墊', category: 'todo',
-          colorTag: 'pink', moodCreatureId: 'puff', isPinned: true));
+          colorTag: 'pink', moodCreatureId: 'doris', isPinned: true));
       await notes.save(const Note(content: '今天的星星特別亮\n露娜說牠想再看一次流星', category: 'diary', colorTag: 'lavender'));
       await notes.save(Note(title: '很長的標題' * 8, content: '很長的內容' * 60, category: 'study', colorTag: 'mint'));
     });

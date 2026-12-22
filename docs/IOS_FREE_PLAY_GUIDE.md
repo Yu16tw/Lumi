@@ -10,7 +10,7 @@
 | 關閉時會響的提醒 | **不會** | 會 | 會 |
 | 沒網路時 | 看過的內容可以用 | 完全可以 | 完全可以 |
 | 聲音 | 沒有（見下方說明） | 自己放音檔就有 | 沒有 |
-| 花費 | 0 元 | 0 元 | 0 元（在免費額度內） |
+| 花費 | 0 元 | 0 元 | 0 元 |
 
 > 藥物提醒僅作個人紀錄提醒，不構成醫療建議。**用網頁版的人，重要的藥一定要另外設手機鬧鐘。**
 
@@ -18,26 +18,20 @@
 
 ## (1) 網頁版：Safari「加入主畫面」
 
-### 先把網站放上網（做一次）
+### 網址
 
-**倉庫目前是私人的，GitHub 免費帳號不能在私人倉庫使用 GitHub Pages**，所以有兩條路：
+**https://yu16tw.github.io/Lumi/**
 
-**A. 不公開原始碼（建議）：Cloudflare Pages 免費方案**
+永久免費，不用重新簽章，也不需要電腦。
 
-1. GitHub 倉庫 → Actions →「部署網頁版」→ Run workflow，`target` 選 **artifact**。
-2. 跑完後，在那次執行的頁面最下面下載 `lumi-web`，解壓縮。
-3. 登入 Cloudflare → Workers & Pages → Create → Pages → Upload assets，取一個名字，把解壓縮的**整個資料夾**拖進去，按 Deploy。
-4. 得到網址，例如 `https://你的名字.pages.dev`。之後更新就再上傳一次。
+### 第一次啟用（倉庫擁有者做一次）
 
-（Netlify 的拖曳部署也可以，步驟相同。單檔 25 MB 的限制不會碰到，LUMI 最大的檔案約 7 MB。）
+1. GitHub 倉庫 → **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**。
+2. **Actions →「部署網頁版」→ Run workflow**，兩個欄位都不用改，按綠色按鈕。約 10 分鐘後網址就能打開。
 
-**B. 倉庫改成公開：GitHub Pages**
+之後要更新網站：再按一次 Run workflow，或修改預設分支的 `app/release/web_release.txt`（第一行是要發布的分支、Tag 或提交），會自動部署。
 
-公開後，任何人都看得到程式碼與角色美術。確定可以再做。
-
-1. Settings → Pages → Source 選 **GitHub Actions**。
-2. Actions →「部署網頁版」→ Run workflow，`target` 選 **pages**。
-3. 網址是 `https://yu16tw.github.io/Lumi/`。
+> GitHub Pages 的免費方案只支援**公開**倉庫。公開時，任何人都看得到程式碼、角色美術和**過去所有的提交**。改回私人後這個網址會停用；那時可以把 `target` 選成 **artifact**，下載建好的網站，放到 Cloudflare Pages 免費方案（Workers & Pages → Create → Pages → Upload assets，把解壓縮的整個資料夾拖進去）。
 
 ### 在 iPhone 上
 
@@ -49,6 +43,12 @@
 
 - **每週到「設定 → 資料與備份 → 匯出備份」**，存到「檔案」。換手機、換網址、不小心移除圖示時，用「匯入備份」就回來了。
 - 移除主畫面圖示會連存檔一起刪掉。
+- 匯出時，從主畫面打開的 LUMI 會跳出分享選單，選「**儲存到檔案**」；在 Safari 分頁裡則會直接下載，放在「檔案 → 下載項目」。
+- 匯入：設定 → 資料與備份 → 匯入備份 → 選剛才的 `.json` 檔 → 匯入。
+
+### 有新版本時
+
+上方會出現一條「**有新版本，點此重新整理套用更新（進度會保留）**」。點了才會更新，按 ✕ 可以晚點再說。沒有變動的圖片不會重新下載。完全關掉 LUMI 再打開，也會自動換成新版。
 
 ### 網頁版的限制
 
@@ -110,7 +110,7 @@ open ios/Runner.xcworkspace
 2. 約 15–25 分鐘後，在那次執行的頁面下載 `LUMI-ios-unsigned`，解壓縮得到 `LUMI-unsigned.ipa`。
 3. 接著用 (2) 的 AltStore 或 Sideloadly 裝到手機。
 
-**費用：** 私人倉庫的免費額度約等於每月 2,000 分鐘，macOS 以 10 倍計算，也就是一個月大約能編譯 8–13 次。沒有設定付款方式時，額度用完只會停下來，不會收費。可以到 GitHub 的 Settings → Billing 查看剩餘額度。
+**費用：** 公開倉庫使用 GitHub 標準的執行機器是免費的，包含 macOS。如果改回私人倉庫，免費額度約每月 2,000 分鐘，macOS 以 10 倍計算，大約能編譯 8–13 次；沒有設定付款方式時，額度用完只會停下來，不會收費。
 
 ---
 

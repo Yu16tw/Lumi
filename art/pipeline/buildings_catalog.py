@@ -212,24 +212,24 @@ T = {
          ["star_twinkle", "bucket_sway"], 12, "star", "interact", False, "ivy_walls", {}),
     ],
     "creature_theme": [
-        ("puff_strawberry_cushion", "噗芙草莓坐墊", 1, "cushion", "strawberry", "strawberry_cushion",
+        ("puff_strawberry_cushion", "桃莉絲草莓坐墊", 1, "cushion", "strawberry", "strawberry_cushion",
          ["cushion_breathe"], 12, None, "sit", False, "meadow", {"kind": "strawberry"}),
-        ("stella_bell_perch", "星拉鐘架", 1, "perch", "sky", "star_bell",
+        ("stella_bell_perch", "米露露鐘架", 1, "perch", "sky", "star_bell",
          ["bell_swing", "star_twinkle"], 12, "star", "sit", False, "pebble_gaps", {}),
-        ("luna_moon_cradle", "露娜月牙搖籃", 2, "moon_cradle", "moon", "crescent_cradle",
+        ("luna_moon_cradle", "尤莉安月牙搖籃", 2, "moon_cradle", "moon", "crescent_cradle",
          ["cradle_rock", "star_twinkle"], 12, "moon", "sleep", False, "meadow", {}),
-        ("mushie_toadstool_ring", "蘑希蘑菇圈", 2, "toadstool_ring", "strawberry", "toadstools",
+        ("mushie_toadstool_ring", "帕菲蘑菇圈", 2, "toadstool_ring", "strawberry", "toadstools",
          ["spore_glow", "motes"], 12, "pink", "sit", False, "meadow", {}),
-        ("fluff_sewing_hut", "芙芙裁縫屋", 2, "house", "strawberry", "yarn_spools",
+        ("fluff_sewing_hut", "諾亞星斗篷屋", 2, "house", "strawberry", "yarn_spools",
          ["window_glow", "yarn_spin"], 12, "warm", "interact", False, "moss_flowers",
          {"body": "round", "roof": "hood", "accents": ["windows", "door", "yarn", "flower_boxes"]}),
-        ("misty_dew_shrine", "米絲蒂晨露神龕", 2, "dew_shrine", "lavender", "giant_dewdrop",
+        ("misty_dew_shrine", "奇奇洛晨露神龕", 2, "dew_shrine", "lavender", "giant_dewdrop",
          ["crystal_pulse", "mist_rise", "motes"], 16, "aurora", "interact", False, "pebble_gaps", {}),
-        ("puff_slide_hill", "噗芙滾滾草坡", 2, "slide_hill", "strawberry", "grass_slide",
+        ("puff_slide_hill", "露米婭滾滾草坡", 2, "slide_hill", "strawberry", "grass_slide",
          ["flower_sway", "flag_wave"], 12, None, "play", False, "meadow", {}),
-        ("stella_star_tower", "星拉數星小塔", 1, "mini_tower", "sky", "star_counter",
+        ("stella_star_tower", "菲歐娜數星小塔", 1, "mini_tower", "sky", "star_counter",
          ["star_twinkle", "window_glow"], 12, "star", "peek", False, "ivy_walls", {}),
-        ("luna_sleepy_lantern", "露娜睡眠燈", 1, "lamp", "moon", "sleep_lantern",
+        ("luna_sleepy_lantern", "妮夢睡眠燈", 1, "lamp", "moon", "sleep_lantern",
          ["lamp_flicker", "lamp_sway"], 12, "moon", "sleep", False, "meadow", {"head": "moon_lantern"}),
         ("friendship_plaza", "毛球廣場", 3, "plaza", "cream", "six_pillars",
          ["star_twinkle", "flag_wave", "motes"], 12, "star", "play", True, "pebble_gaps", {}),
@@ -264,7 +264,7 @@ ZONE_GRANTS = {
     "zone_2_0": "blossom_tree", "zone_3_1": "telescope_deck", "zone_3_2": "hot_spring",
     "zone_1_3": "music_pavilion", "zone_2_3": "clockwork_windmill",
     "zone_0_0": "treehouse_nest",        # 晨霧林間
-    "zone_0_3": "misty_dew_shrine",      # 米絲蒂秘境
+    "zone_0_3": "misty_dew_shrine",      # 晨露秘境
     "zone_3_0": "star_observatory",      # 星願高台
     "zone_3_3": "aurora_tower",          # 極光花園
 }

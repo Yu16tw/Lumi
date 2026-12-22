@@ -193,7 +193,7 @@ class Reminder {
     this.notifyStyle = 'sound_vibrate',
     this.sound = 'chime',
     this.snoozeMinutes = 10,
-    this.companion = 'puff',
+    this.companion = 'doris',
     this.createdAt = 0,
     this.updatedAt = 0,
     this.deletedAt,

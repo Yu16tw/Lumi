@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumi/core/backup.dart';
 import 'package:lumi/core/db.dart';
+import 'package:lumi/data.dart';
 import 'package:lumi/core/notes.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -59,7 +60,12 @@ void main() {
       expect(r.backupPath, startsWith(env.backupDir));
 
       for (final e in before.entries) {
-        expect(await db.query(e.key, orderBy: 'rowid'), e.value, reason: e.key);
+        final now = await db.query(e.key, orderBy: 'rowid');
+        if (e.key == 'creature_bonds') {
+          expect(now.take(e.value.length), e.value, reason: 'old friendship rows are kept');
+        } else {
+          expect(now, e.value, reason: e.key);
+        }
       }
       expect(await tables(db),
           containsAll(['notes', 'island_state', 'island_inventory', 'island_placements', 'creature_states']));
@@ -67,7 +73,7 @@ void main() {
       expect(st['id'], 1);
       expect((jsonDecode(st['unlocked_zones_json'] as String) as List).toSet(),
           {'zone_1_1', 'zone_1_2', 'zone_2_1', 'zone_2_2'});
-      expect(await db.query('creature_states'), hasLength(6));
+      expect(await db.query('creature_states'), hasLength(creatures.length));
       expect((await db.query('island_inventory')).map((e) => e['building_def_id']).toSet(), kIslandWelcomeGifts.toSet());
       expect((await db.query('reminders')).single['id'], rid);
 
@@ -246,7 +252,7 @@ void main() {
       await importData(db, prefs, old);
       expect(await repo.list(), isEmpty);
       expect(await db.query('island_state'), hasLength(1), reason: 'backfilled');
-      expect(await db.query('creature_states'), hasLength(6));
+      expect(await db.query('creature_states'), hasLength(creatures.length));
       expect(await db.query('island_inventory'), hasLength(kIslandWelcomeGifts.length));
       await db.close();
     });

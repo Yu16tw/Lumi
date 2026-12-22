@@ -111,6 +111,16 @@ class Shaders {
 
 enum CreatureMode { idle, walk, held, interact, sit }
 
+/// Movement of a friend that still has one single picture: hops of 0.44 s while
+/// walking (height in world pixels), slow breathing while standing or asleep.
+({double up, double stretch, double tilt}) portraitStep(double t, {required bool walking, bool still = false}) {
+  if (!walking || still) return (up: 0, stretch: 1 + 0.016 * math.sin(t * (still ? 1.4 : 2.1)), tilt: 0);
+  final p = (t % 0.44) / 0.44;
+  final air = math.sin(math.pi * p);
+  final side = (t / 0.44).floor().isEven ? 1 : -1;
+  return (up: 6.5 * air, stretch: 0.95 + 0.09 * air, tilt: side * 0.055 * air);
+}
+
 class CreatureActor {
   CreatureActor(this.creature, this.x, this.y);
   final Creature creature;
@@ -256,9 +266,11 @@ class IslandGame extends FlameGame {
 
   Future<void> _loadCreatureMeta(CreatureActor a) async {
     final c = a.creature;
-    // idle (front, 320 px, orthographic camera framing `frameSize` units)
-    a.idleMeta = SpriteMeta(anchorX: 160, anchorY: 320 * c.groundFromTop, ppu: 320 / c.frameSize,
-        frames: _clip('idle')?.frames ?? 12, fps: 10, res: 320);
+    // idle (320 px, orthographic camera framing `frameSize` units); the portrait is 512 px
+    final px = c.moving ? 320 : 512;
+    a.idleMeta = SpriteMeta(anchorX: px * c.anchorX, anchorY: px * c.groundFromTop, ppu: px / c.frameSize,
+        frames: _clip('idle')?.frames ?? 12, fps: 10, res: px);
+    if (!c.moving) return;
     final j = await _text('${c.dir}/island/island.json');
     if (j == null) return;
     try {
@@ -501,7 +513,7 @@ class IslandGame extends FlameGame {
         a.nextWander = 6 + _rng.nextDouble() * 10;
         if (_rng.nextDouble() < 0.45) {
           _contextBubble(a);
-        } else if (a.hasMoveFrames && !(following && a.id == companionId)) {
+        } else if ((a.hasMoveFrames || (!a.creature.moving && !a.creature.stillAsleep)) && !(following && a.id == companionId)) {
           final c = a.cell;
           final t = math.Point(c.x + _rng.nextInt(7) - 3, c.y + _rng.nextInt(7) - 3);
           walkTo(a, t.x, t.y);
@@ -1397,6 +1409,11 @@ class IslandGame extends FlameGame {
   @visibleForTesting
   (ui.Image, SpriteMeta)? frameOf(CreatureActor a) {
     final dir = a.creature.dir;
+    if (!a.creature.moving) {
+      final img = textures.get(textureKey(a.creature.still, 1));
+      final meta = a.idleMeta;
+      return img == null || meta == null ? null : (img, meta);
+    }
     String two(int i) => i.toString().padLeft(2, '0');
     final move = a.moveMeta, idle = a.idleMeta;
     String? stem;
@@ -1432,7 +1449,9 @@ class IslandGame extends FlameGame {
   void _drawCreature(Canvas canvas, CreatureActor a, Lighting l) {
     final c = a.creature;
     final feet = gridToWorld(a.x, a.y);
-    final hopY = math.sin(a.hop * math.pi) * 14;
+    // a friend with one picture walks in little hops, never gliding, and breathes when calm
+    final step = c.moving ? null : portraitStep(a.animT, walking: a.mode == CreatureMode.walk, still: c.stillAsleep);
+    final hopY = math.sin(a.hop * math.pi) * 14 + (step?.up ?? 0);
     canvas.drawOval(Rect.fromCenter(center: feet, width: 30 - hopY * 0.6, height: 13 - hopY * 0.25),
         Paint()..color = const Color(0xFF6E5A8A).withValues(alpha: 0.22));
     final shown = frameOf(a);
@@ -1449,6 +1468,11 @@ class IslandGame extends FlameGame {
     canvas.save();
     canvas.translate(feet.dx, feet.dy - hopY);
     final squash = 1 + 0.06 * math.sin(a.hop * math.pi * 2);
+    if (step != null) {
+      canvas.rotate(step.tilt);
+      final left = a.dir == 'fl' || a.dir == 'bl';
+      canvas.scale((left == c.stillFacesLeft ? 1 : -1) * (2 - step.stretch), step.stretch);
+    }
     canvas.scale(scale / squash, scale * squash);
     canvas.translate(-meta.anchorX, -meta.anchorY);
     canvas.drawImage(img, Offset.zero, Paint()

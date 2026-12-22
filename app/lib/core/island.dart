@@ -46,7 +46,7 @@ const zoneNames = <String, String>{
   'zone_1_1': '學院中庭', 'zone_1_2': '星光廣場', 'zone_2_1': '花園小徑', 'zone_2_2': '毛球草地',
   'zone_0_1': '花語坡', 'zone_0_2': '睡蓮灣', 'zone_1_0': '鐘聲步道', 'zone_2_0': '櫻雲小丘',
   'zone_3_1': '望星崖', 'zone_3_2': '雲泉谷', 'zone_1_3': '樂音草原', 'zone_2_3': '風車原野',
-  'zone_0_0': '晨霧林間', 'zone_0_3': '米絲蒂秘境', 'zone_3_0': '星願高台', 'zone_3_3': '極光花園',
+  'zone_0_0': '晨霧林間', 'zone_0_3': '晨露秘境', 'zone_3_0': '星願高台', 'zone_3_3': '極光花園',
 };
 
 Iterable<String> allZones() sync* {

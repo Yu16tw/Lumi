@@ -81,18 +81,16 @@ flutter:
     - assets/fx/
     - assets/data/
     - assets/items/
-    - assets/creatures/puff/
-    - assets/creatures/puff/island/
-    - assets/creatures/stella/
-    - assets/creatures/stella/island/
-    - assets/creatures/luna/
-    - assets/creatures/luna/island/
-    - assets/creatures/mushie/
-    - assets/creatures/mushie/island/
-    - assets/creatures/fluff/
-    - assets/creatures/fluff/island/
-    - assets/creatures/misty/
-    - assets/creatures/misty/island/
+    - assets/creatures/lumia/
+    - assets/creatures/puffy/
+    - assets/creatures/fiona/
+    - assets/creatures/noah/
+    - assets/creatures/milulu/
+    - assets/creatures/yulian/
+    - assets/creatures/nimo/
+    - assets/creatures/vera/
+    - assets/creatures/doris/
+    - assets/creatures/chichiro/
     - assets/world/buildings/academy_gate/
     - assets/world/buildings/aurora_orb/
     - assets/world/buildings/aurora_tower/

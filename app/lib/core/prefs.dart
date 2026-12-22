@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data.dart' show heirOf;
+
 /// User preferences (SharedPreferences), versioned like the database: a newer
 /// app only ever adds missing defaults and never resets a value the user set.
 class Prefs {
@@ -43,7 +45,7 @@ class Prefs {
 
     if (v < 1) {
       await def('nickname', '');
-      await def('default_companion', 'puff');
+      await def('default_companion', 'doris');
       await def('default_snooze', 10);
       await def('default_notify_style', 'sound_vibrate');
       await def('default_sound', 'chime');
@@ -77,7 +79,11 @@ class Prefs {
   String get nickname => sp.getString('nickname') ?? '';
   Future<void> setNickname(String v) => sp.setString('nickname', v.trim());
 
-  String get defaultCompanion => sp.getString('default_companion') ?? 'puff';
+  String get defaultCompanion {
+    final v = sp.getString('default_companion') ?? 'doris';
+    return heirOf[v] ?? v;
+  }
+
   Future<void> setDefaultCompanion(String v) => sp.setString('default_companion', v);
 
   int get defaultSnooze => sp.getInt('default_snooze') ?? 10;

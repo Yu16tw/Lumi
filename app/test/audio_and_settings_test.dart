@@ -81,17 +81,17 @@ void main() {
       await audio.init(bundle: FileBundle(), bundled: ready);
     });
 
-    test('the manifest matches art/audio: 62 sounds, only music pieces may still be missing', () {
+    test('the manifest matches art/audio: 78 sounds, only music pieces may still be missing', () {
       final src = jsonDecode(File('../art/audio/audio_manifest.json').readAsStringSync()) as Map<String, dynamic>;
       expect({for (final f in src['files'] as List) (f as Map)['file']}, {for (final f in audio.files.values) f.asset});
-      expect(audio.files, hasLength(62));
+      expect(audio.files, hasLength(78));
       // art/pipeline/import_bgm.py marks a piece as ready once the owner has put one in
       expect({'bgm_dawn', 'bgm_dusk', 'bgm_night'}, containsAll(audio.files.values.where((f) => !f.ready).map((f) => f.id)));
     });
 
     test('missing, unknown or broken sounds stay silent and never throw', () async {
       await audio.play('sfx_that_does_not_exist');
-      await audio.voice('lumia', 'pet');                           // not chosen yet
+      await audio.voice('nobody', 'pet');
       expect(fake.shots, isEmpty);
       final empty = AudioService(prefs, fake, crossfade: Duration.zero);
       await empty.init(bundle: FileBundle(), bundled: const {});    // a build without the licensed files

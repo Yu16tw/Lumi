@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../data.dart' show heirOf;
+
 /// Current database schema version. Bump it only together with a new entry in
 /// [lumiMigrations]; never edit or remove an old migration.
 const kDbVersion = 7;
@@ -47,6 +49,20 @@ const builtinCategories = <List<Object>>[
 
 /// Which creature keeps you company for each built-in category.
 const categoryCompanion = <String, String>{
+  'med': 'nimo',
+  'water': 'chichiro',
+  'meal': 'puffy',
+  'exercise': 'milulu',
+  'sleep': 'yulian',
+  'care': 'doris',
+  'study': 'noah',
+  'work': 'lumia',
+  'important': 'fiona',
+  'custom': 'vera',
+};
+
+/// Frozen: what migration v3 wrote when it shipped in 1.2.0. Never edit.
+const _v3Companion = <String, String>{
   'med': 'fluff',
   'water': 'misty',
   'meal': 'mushie',
@@ -152,10 +168,10 @@ Future<void> _v3(DatabaseExecutor db) async {
 /// everything already completed, so no earned progress is lost.
 Future<void> backfillV3(DatabaseExecutor db) async {
   // Only placeholders are joined here; every value travels as an argument.
-  final cases = List.filled(categoryCompanion.length, 'WHEN ? THEN ?').join(' ');
+  final cases = List.filled(_v3Companion.length, 'WHEN ? THEN ?').join(' ');
   await db.execute('''UPDATE reminders SET companion = CASE
       (SELECT key FROM categories c WHERE c.id = reminders.category_id) $cases ELSE companion END
-      WHERE companion = 'puff' ''', [for (final e in categoryCompanion.entries) ...[e.key, e.value]]);
+      WHERE companion = 'puff' ''', [for (final e in _v3Companion.entries) ...[e.key, e.value]]);
   await db.execute('''INSERT OR REPLACE INTO progress(key, value)
       SELECT 'stardust', MAX(COALESCE((SELECT value FROM progress WHERE key = 'stardust'), 0), COUNT(*) * 10)
       FROM reminder_logs WHERE status = 'done' ''');
@@ -170,12 +186,16 @@ const kIslandSize = 48;
 
 /// Where each creature first appears on the island (inside the open zones).
 const creatureHomeCells = <String, List<int>>{
-  'puff': [20, 22],
-  'stella': [25, 17],
-  'luna': [29, 21],
-  'mushie': [17, 28],
-  'fluff': [24, 29],
-  'misty': [31, 27],
+  'doris': [20, 22],
+  'fiona': [25, 17],
+  'yulian': [29, 21],
+  'puffy': [17, 28],
+  'nimo': [24, 29],
+  'chichiro': [31, 27],
+  'lumia': [22, 18],
+  'noah': [28, 24],
+  'milulu': [20, 26],
+  'vera': [27, 30],
 };
 
 Future<void> _v4(DatabaseExecutor db) async {
@@ -232,7 +252,7 @@ Future<void> backfillV4(DatabaseExecutor db) async {
   await db.execute(
       'INSERT OR IGNORE INTO island_state(id, map_width, map_height, unlocked_zones_json, active_companion_id, '
       'camera_x, camera_y, camera_zoom, updated_at) VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [kIslandSize, kIslandSize, jsonEncode(kStartZones), 'puff', 24.0, 24.0, 1.0, now]);
+      [kIslandSize, kIslandSize, jsonEncode(kStartZones), 'doris', 24.0, 24.0, 1.0, now]);
   for (final e in creatureHomeCells.entries) {
     await db.execute(
         'INSERT OR IGNORE INTO creature_states(creature_id, grid_x, grid_y, state, interact_count_today) '
@@ -352,6 +372,42 @@ Future<void> _v7(DatabaseExecutor db) => db.execute('''CREATE TABLE friend_drops
     grid_y INTEGER NOT NULL,
     dropped_at INTEGER NOT NULL)''');
 
+/// Hands everything the first six friends had over to the new ten: friendship,
+/// reminder companions, note stickers, the island companion and their spots on
+/// the island. Runs in one transaction, can run any number of times, and keeps
+/// the old rows, so nothing the user earned is ever removed.
+Future<void> adoptFriends(DatabaseExecutor db) async {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  for (final e in heirOf.entries) {
+    await db.execute(
+        'INSERT OR IGNORE INTO creature_bonds(creature, affinity, updated_at) '
+        'SELECT ?, affinity, ? FROM creature_bonds WHERE creature = ?',
+        [e.value, now, e.key]);
+    await db.execute('UPDATE reminders SET companion = ? WHERE companion = ?', [e.value, e.key]);
+    await db.execute('UPDATE notes SET mood_creature_id = ? WHERE mood_creature_id = ?', [e.value, e.key]);
+    await db.execute('UPDATE island_state SET active_companion_id = ? WHERE active_companion_id = ?', [e.value, e.key]);
+    await db.execute(
+        'INSERT OR IGNORE INTO creature_states(creature_id, grid_x, grid_y, state, interact_count_today, last_interacted_at) '
+        'SELECT ?, grid_x, grid_y, ?, interact_count_today, last_interacted_at FROM creature_states WHERE creature_id = ?',
+        [e.value, 'idle', e.key]);
+  }
+  await db.insert('meta', {'key': 'cast', 'value': 'friends10'}, conflictAlgorithm: ConflictAlgorithm.replace);
+}
+
+/// True while something still belongs to one of the first six friends.
+Future<bool> needsAdoption(DatabaseExecutor db) async {
+  final marks = List.filled(heirOf.length, '?').join(',');
+  final old = heirOf.keys.toList();
+  final done = (await db.query('meta', where: 'key = ?', whereArgs: ['cast'])).isNotEmpty;
+  final n = Sqflite.firstIntValue(await db.rawQuery(
+      'SELECT (SELECT COUNT(*) FROM reminders WHERE companion IN ($marks)) + '
+      '(SELECT COUNT(*) FROM notes WHERE mood_creature_id IN ($marks)) + '
+      '(SELECT COUNT(*) FROM island_state WHERE active_companion_id IN ($marks)) + '
+      '(SELECT COUNT(*) FROM creature_bonds WHERE ? = 0 AND creature IN ($marks))',
+      [...old, ...old, ...old, done ? 1 : 0, ...old]));
+  return (n ?? 0) > 0;
+}
+
 const kIslandWelcomeGifts = ['cream_cloud_house', 'starry_fountain'];
 
 Future<void> runMigrations(DatabaseExecutor db, int from, int to, List<Migration> migrations) async {
@@ -429,6 +485,10 @@ Future<DbOpenResult> openLumiDb({
         onDowngrade: (db, o, n) => throw DowngradeRefused(o, n),
       ),
     );
+    if (migrations == null && target == kDbVersion && await needsAdoption(db)) {
+      if (from > 0) backup ??= await backupDbFile(path, backupDir, 'before-friends10');
+      await db.transaction((txn) => adoptFriends(txn));
+    }
     return DbOpenResult(db: db, fromVersion: from, backupPath: backup);
   } catch (e) {
     Database? ro;

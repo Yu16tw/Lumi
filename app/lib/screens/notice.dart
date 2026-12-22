@@ -228,7 +228,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
           width: 104,
           height: 104,
           child: hop
-              ? SpriteAnimation(key: ValueKey(_reactionId), frames: c.frames(clips[1]), fps: 12, loop: true)
+              ? SpriteAnimation(key: ValueKey(_reactionId), frames: c.frames(clips[1]), fps: 12, loop: true, lively: true)
               : CompanionFace(creature: creature, expression: expr, size: 96),
         ),
         const SizedBox(width: 8),

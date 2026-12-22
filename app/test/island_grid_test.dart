@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumi/core/db.dart';
+import 'package:lumi/data.dart';
 import 'package:lumi/core/island.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -34,7 +35,7 @@ void main() {
         expect(zoneCosts[z], inInclusiveRange(1000, 1600), reason: z);
       }
       expect(zoneNames['zone_0_0'], '晨霧林間');
-      expect(zoneNames['zone_0_3'], '米絲蒂秘境');
+      expect(zoneNames['zone_0_3'], '晨露秘境');
       expect(zoneNames['zone_3_0'], '星願高台');
       expect(zoneNames['zone_3_3'], '極光花園');
       expect(zoneOfCell(0, 0), 'zone_0_0');
@@ -169,7 +170,7 @@ void main() {
     test('fresh island: start zones, six creatures, welcome gifts', () async {
       final s = await repo.load();
       expect(s.unlocked, start);
-      expect(s.creatures.keys.toSet(), {'puff', 'stella', 'luna', 'mushie', 'fluff', 'misty'});
+      expect(s.creatures.keys.toSet(), {for (final c in creatures) c.id});
       for (final c in s.creatures.values) {
         expect(start, contains(zoneOfCell(c.x, c.y)), reason: c.id);
       }
@@ -251,18 +252,18 @@ void main() {
     test('playing adds a little friendship, capped per day; camera and companion persist', () async {
       var gained = 0;
       for (var i = 0; i < 10; i++) {
-        if (await repo.interact('puff')) gained++;
+        if (await repo.interact('doris')) gained++;
       }
       expect(gained, kDailyBondFromPlay);
       clock.now = clock.now.add(const Duration(days: 1));
-      expect(await repo.interact('puff'), isTrue, reason: 'a new day');
+      expect(await repo.interact('doris'), isTrue, reason: 'a new day');
       await repo.saveCamera(10.5, 33.25, 0.6);
-      await repo.setCompanion('misty');
-      await repo.moveCreature('misty', 25, 25, state: 'walk');
+      await repo.setCompanion('chichiro');
+      await repo.moveCreature('chichiro', 25, 25, state: 'walk');
       final s = await repo.load();
       expect([s.camX, s.camY, s.zoom], [10.5, 33.25, 0.6]);
-      expect(s.companion, 'misty');
-      expect([s.creatures['misty']!.x, s.creatures['misty']!.y], [25, 25]);
+      expect(s.companion, 'chichiro');
+      expect([s.creatures['chichiro']!.x, s.creatures['chichiro']!.y], [25, 25]);
     });
   });
 }

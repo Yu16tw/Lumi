@@ -114,6 +114,8 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
     }
     if (schema < 2) await backfillV2(txn);
     if (schema < 3) await backfillV3(txn);
+    // Backups made with the first six friends: hand everything over.
+    await adoptFriends(txn);
     // v1-v3 backups have no island: seed it (idempotent, keeps imported rows).
     await backfillV4(txn);
     // Backups up to 1.3.0 have no economy yet.
