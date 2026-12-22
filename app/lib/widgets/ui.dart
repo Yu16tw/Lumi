@@ -151,14 +151,17 @@ class _PuffyButtonState extends State<PuffyButton> {
               const SizedBox(width: 8),
             ],
             Flexible(
-              child: Text(widget.label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: on ? Colors.white : Color.lerp(c, Lumi.ink, 0.35),
-                    fontSize: widget.height * 0.3,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.5,
-                  )),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(widget.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: on ? Colors.white : Color.lerp(c, Lumi.ink, 0.35),
+                      fontSize: widget.height * 0.3,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.5,
+                    )),
+              ),
             ),
           ]),
         ),

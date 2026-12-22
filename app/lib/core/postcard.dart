@@ -2,7 +2,9 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+
+import 'host.dart';
 
 /// Turns a picture of the island into a postcard: cropped to the view finder,
 /// optionally in an instant-camera frame with caption and date.
@@ -88,12 +90,9 @@ class Postcard {
   }
 }
 
-/// Saves to the gallery or opens Android's share sheet. No storage permission:
-/// MediaStore on Android 10 and newer, the document picker before that.
+/// Saves to the gallery or opens the share sheet (see host_io / host_web).
 class PhotoFiles {
-  static const _ch = MethodChannel('lumi/photo');
-
   /// True when saved, false when the user cancelled.
-  static Future<bool> save(Uint8List png, String name) async => await _ch.invokeMethod<bool>('save', {'name': name, 'bytes': png}) ?? false;
-  static Future<bool> share(Uint8List png, String name) async => await _ch.invokeMethod<bool>('share', {'name': name, 'bytes': png}) ?? false;
+  static Future<bool> save(Uint8List png, String name) => hostSavePhoto(png, name);
+  static Future<bool> share(Uint8List png, String name) => hostSharePhoto(png, name);
 }

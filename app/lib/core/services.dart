@@ -5,10 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -16,6 +13,7 @@ import 'audio_service.dart';
 import 'backup.dart';
 import 'db.dart';
 import 'home_widget.dart';
+import 'host.dart';
 import 'economy/notices.dart';
 import 'models.dart';
 import 'prefs.dart';
@@ -34,16 +32,76 @@ const _channels = <String, String>{
 };
 
 /// flutter_local_notifications implementation of [NotifBackend].
-class AndroidNotifBackend implements NotifBackend {
+/// Everything the app wants from the system's notifications.
+abstract class AppNotifBackend implements NotifBackend {
+  bool get exact;
+
+  /// False where nothing can ring while the app is closed (web).
+  bool get canRing;
+  Future<void> init(void Function(NotificationResponse) onResponse);
+  Future<void> refreshPermissions();
+  Future<bool> notificationsEnabled();
+  Future<bool> requestNotifications();
+  Future<bool> requestExact();
+  Future<NotificationResponse?> launchResponse();
+}
+
+/// Web version: a browser page can not set an alarm for later. Reminders are
+/// shown inside the app, and the settings say so plainly.
+class SilentNotifBackend implements AppNotifBackend {
+  @override
+  bool get exact => false;
+  @override
+  bool get canRing => false;
+  @override
+  Future<void> init(void Function(NotificationResponse) onResponse) async {}
+  @override
+  Future<void> refreshPermissions() async {}
+  @override
+  Future<bool> notificationsEnabled() async => false;
+  @override
+  Future<bool> requestNotifications() async => false;
+  @override
+  Future<bool> requestExact() async => false;
+  @override
+  Future<NotificationResponse?> launchResponse() async => null;
+  @override
+  Future<List<PendingNotif>> pending() async => const [];
+  @override
+  Future<void> cancel(int id) async {}
+  @override
+  Future<void> schedule(NotifSpec s) async {}
+}
+
+/// Android, and iPhone when the app is side-loaded.
+class AndroidNotifBackend implements AppNotifBackend {
   final plugin = FlutterLocalNotificationsPlugin();
+  @override
   bool exact = false;
+  @override
+  bool get canRing => true;
+  IOSFlutterLocalNotificationsPlugin? get _ios => plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
 
   AndroidFlutterLocalNotificationsPlugin? get _android =>
       plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
+  @override
   Future<void> init(void Function(NotificationResponse) onResponse) async {
     await plugin.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_lumi')),
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('ic_stat_lumi'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+          notificationCategories: [
+            DarwinNotificationCategory('lumi', actions: [
+              DarwinNotificationAction.plain('done', '完成', options: {DarwinNotificationActionOption.foreground}),
+              DarwinNotificationAction.plain('snooze', '稍後提醒', options: {DarwinNotificationActionOption.foreground}),
+            ]),
+          ],
+        ),
+      ),
       onDidReceiveNotificationResponse: onResponse,
     );
     for (final e in _channels.entries) {
@@ -70,18 +128,24 @@ class AndroidNotifBackend implements NotifBackend {
     await refreshPermissions();
   }
 
+  @override
   Future<void> refreshPermissions() async {
-    exact = await _android?.canScheduleExactNotifications() ?? false;
+    exact = _ios != null || (await _android?.canScheduleExactNotifications() ?? false);
   }
 
-  Future<bool> notificationsEnabled() async => await _android?.areNotificationsEnabled() ?? false;
-  Future<bool> requestNotifications() async => await _android?.requestNotificationsPermission() ?? false;
+  @override
+  Future<bool> notificationsEnabled() async => _ios != null ? (await _ios!.checkPermissions())?.isEnabled ?? false : await _android?.areNotificationsEnabled() ?? false;
+  @override
+  Future<bool> requestNotifications() async =>
+      _ios != null ? await _ios!.requestPermissions(alert: true, sound: true) ?? false : await _android?.requestNotificationsPermission() ?? false;
+  @override
   Future<bool> requestExact() async {
     await _android?.requestExactAlarmsPermission();
     await refreshPermissions();
     return exact;
   }
 
+  @override
   Future<NotificationResponse?> launchResponse() async {
     final d = await plugin.getNotificationAppLaunchDetails();
     return (d?.didNotificationLaunchApp ?? false) ? d!.notificationResponse : null;
@@ -119,7 +183,7 @@ class AndroidNotifBackend implements NotifBackend {
     await plugin.zonedSchedule(
       id: s.id,
       scheduledDate: at,
-      notificationDetails: NotificationDetails(android: details),
+      notificationDetails: NotificationDetails(android: details, iOS: DarwinNotificationDetails(categoryIdentifier: quiet ? null : 'lumi', presentSound: !quiet)),
       androidScheduleMode: exact && !quiet ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
       title: s.title,
       body: s.body,
@@ -136,10 +200,8 @@ class AndroidNotifBackend implements NotifBackend {
 
 /// Opens a file through Android's document picker (no storage permission).
 class BackupFiles {
-  static const _ch = MethodChannel('lumi/backup');
-  static Future<bool> save(String name, String content) async =>
-      (await _ch.invokeMethod<bool>('export', {'name': name, 'content': content})) ?? false;
-  static Future<String?> open() => _ch.invokeMethod<String>('import');
+  static Future<bool> save(String name, String content) => hostSaveText(name, content);
+  static Future<String?> open() => hostOpenText();
 }
 
 class Boot {
@@ -158,7 +220,7 @@ class Services {
 
   /// False until the data has been opened.
   static bool get ready => _store != null;
-  static late AndroidNotifBackend notif;
+  static late AppNotifBackend notif;
   static late String backupDir;
   static String timeZone = 'UTC';
 
@@ -192,18 +254,21 @@ Future<Boot> bootstrap() async {
   Services.timeZone = await _setLocalTimeZone();
   final prefs = Prefs(await SharedPreferences.getInstance());
   await prefs.migrate();
-  final support = await getApplicationSupportDirectory();
-  final backupDir = p.join(support.path, 'backups');
+  final host = await hostStorage();
+  final backupDir = host.snapshots;
   Services.backupDir = backupDir;
   final res = await openLumiDb(
-    factory: databaseFactory,
-    path: p.join(await getDatabasesPath(), kDbFile),
-    backupDir: p.join(support.path, 'db_backups'),
+    factory: host.factory,
+    path: host.dbPath,
+    backupDir: host.dbBackups,
+    copyAside: host.copyAside,
+    shared: host.shared,
   );
   if (!res.ok) return Boot(null, res, prefs, backupDir);
 
-  final notif = AndroidNotifBackend();
+  final AppNotifBackend notif = kWebApp ? SilentNotifBackend() : AndroidNotifBackend();
   Services.notif = notif;
+  if (kWebApp) unawaited(hostKeepStorage());
   final store = AppStore(db: res.db!, prefs: prefs, scheduler: ReminderScheduler(notif));
   Services.store = store;
   await store.load();

@@ -1,0 +1,41 @@
+# 在 GitHub 的 macOS 機器上編譯「未簽章」的 iPhone 版，給 AltStore／Sideloadly 用免費 Apple ID 簽署。
+#
+# 只會在你手動按下時執行。macOS 的分鐘數在私人倉庫以 10 倍計算：免費帳號每月
+# 2,000 分鐘約等於 200 分鐘 macOS，一次大約用掉 15–25 分鐘（150–250 分鐘額度）。
+# 額度用完只會停下來；沒有設定付款方式就不會被收費。
+name: 編譯 iPhone 未簽章包
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3   # 與開發環境相同
+          cache: true
+      - name: 套件
+        working-directory: app
+        run: flutter pub get
+      - name: 編譯
+        working-directory: app
+        run: flutter build ios --release --no-codesign
+      - name: 打包成 .ipa
+        working-directory: app/build/ios/iphoneos
+        run: |
+          mkdir Payload
+          cp -R Runner.app Payload/
+          zip -qry LUMI-unsigned.ipa Payload
+          shasum -a 256 LUMI-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LUMI-ios-unsigned
+          path: app/build/ios/iphoneos/LUMI-unsigned.ipa
+          retention-days: 14
