@@ -219,7 +219,7 @@ class Face2(F.Face):
             if state == "wide":
                 S = S @ Matrix.Diagonal((1.06, 1.1, 1.0))
             T = Matrix.Translation(center)
-            ball = geo.uv_sphere(f"Eye_{side}", r=1.0, seg=64, rings=32)
+            ball = geo.uv_sphere(f"Eye_{side}", r=1.0, seg=192, rings=128)
             ball.matrix_world = T @ (rot_look @ S).to_4x4()
             ball.data.materials.append(iris_mat(f"Iris_{s.name}_{side}", s, side))
             self._add(ball)

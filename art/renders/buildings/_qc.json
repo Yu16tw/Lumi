@@ -1783,5 +1783,41 @@
   "edge_fringe_frac": 0.0,
   "edges_clean": true,
   "pass": true
+ },
+ "clockwork_windmill": {
+  "id": "clockwork_windmill",
+  "frames": 16,
+  "res": 768,
+  "step_median": 0.009502685628831387,
+  "step_max": 0.009924354963004589,
+  "wrap": 0.009205756708979607,
+  "loop_seamless": true,
+  "transparent_frac": 0.7102305094401041,
+  "corners_clear": true,
+  "edge_pixels": 12327,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9921568632125854,
+  "emit_cover_frac": 0.025452860293772583,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.0008708151872269809,
+  "emit_wrap_ok": true,
+  "emissive_ok": true,
+  "pass": true
+ },
+ "rainbow_slide": {
+  "id": "rainbow_slide",
+  "frames": 12,
+  "res": 768,
+  "step_median": 0.0008670951356180012,
+  "step_max": 0.0009425931493751705,
+  "wrap": 0.0009585674852132797,
+  "loop_seamless": true,
+  "transparent_frac": 0.7907223171657987,
+  "corners_clear": true,
+  "edge_pixels": 14710,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "pass": true
  }
 }
