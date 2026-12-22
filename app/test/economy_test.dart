@@ -457,7 +457,7 @@ void main() {
           await eco.arrive(rhythm: r);
           for (final l in (await eco.load()).letters.where((l) => l.isNew)) {
             await eco.openLetter(l.id);
-            if (l.letter != null) seen.add(l.letter!);
+            if (l.kind == MailKind.story && l.letter != null) seen.add(l.letter!); // a note's number is its own thing
           }
         }
         expect(seen, hasLength(kLetterCount), reason: r.name);
