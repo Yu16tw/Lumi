@@ -766,5 +766,21 @@
   "build_s": 0.5,
   "frame_s": 25.3,
   "total_s": 304.0
+ },
+ "hot_air_balloon": {
+  "res": 1024,
+  "spp": 256,
+  "frames": 12,
+  "build_s": 0.5,
+  "frame_s": 165.7,
+  "total_s": 1657.9
+ },
+ "music_box": {
+  "res": 512,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.2,
+  "frame_s": 60.5,
+  "total_s": 967.8
  }
 }

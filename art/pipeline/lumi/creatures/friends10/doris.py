@@ -198,7 +198,7 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
         pf = math.exp(-(((abs(c.x) - 0.13) / 0.13) ** 2 + ((c.z + 0.38) / 0.12) ** 2)) if f else 0
         ck = math.exp(-(((abs(c.x) - 0.72) / 0.32) ** 2 + ((c.z + 0.36) / 0.34) ** 2))
         return (1 + 0.10 * ck, 1 + 0.20 * mz + 0.09 * pf + 0.08 * ck, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.975, iris_off=(0.0, 0.016), sclera="#EBDCD2", rim=("#43241A", 0.0028, 0, 360), ink="#6A4034",
+    head, face = rg.head(HEAD, R, shape, FACE, eye_pic=True, iris_size=0.975, iris_off=(0.0, 0.016), sclera="#EBDCD2", rim=("#43241A", 0.0028, 0, 360), ink="#6A4034",
                          lash=1, lash_w=0.0050, lash_len=0.0, mouth_map={"smile": "wcat", "cat": "wcat", "open": "cub", "grin": "cub"}, o_scale=0.55, cub_w=0.55,
                          mouth_in="#7A221E", tongue="#EE746C", lip="#6A4034", nose_shape="tri")
 
@@ -221,8 +221,10 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     hf = rg.head_coat(hcol, 0.105, front=0.52, cheek=0.55, spots=((q1, 0.030, 0.055), (q2, 0.020, 0.040)), locks=2300, strands=46, lift=0.20)
     rg.add("head", head, mesh=True)
     rg.add("head", hf, face.objs)
-    rg.add("head", K.put(_brow_star("DorStar", 0.088, gold), K.frame(q1, n1, roll=0.10)), K.put(_swirl("DorSwirl", 0.046, gold), K.frame(q2, n2, roll=0.5)),
-           K.put(_swirl("DorSwirl2", 0.022, gold), K.frame(q3, n3, roll=2.0)))
+    bs = [K.put(_brow_star("DorStar", 0.088, gold), K.frame(q1, n1, roll=0.10)), K.put(_swirl("DorSwirl", 0.046, gold), K.frame(q2, n2, roll=0.5)),
+          K.put(_swirl("DorSwirl2", 0.022, gold), K.frame(q3, n3, roll=2.0))]
+    rg.add("head", bs)
+    rg.relief("brow", "head", bs, lift=0.02, bulge=0.03)
     wm = K.mat("DorWhisker", "#FFF3E2", rough=0.4)
     for s in (-1, 1):
         for i, (dy, dz, L) in enumerate(((0.0, 0.05, 0.27), (-0.02, 0.0, 0.30), (-0.04, -0.06, 0.26))):
@@ -232,13 +234,15 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     # ---------------------------------------------------------------- hood, ears through the cloth
     hood, trim = _hood(rg, cloth, plush, gold)
     rg.add("head", hood, trim)
+    rg.relief("hood", "head", hood, trim, lift=0.02, bulge=0.05, skins=[o for o in K.flat([hood]) if o.type == "MESH" and len(o.data.polygons) > 300], step=3.0)
     esk = U.velvet("DorEarSkin", "#E9B8A0", attr="skin_col", grain=0.25, sss=0.6, sss_radius=(1.0, 0.40, 0.25))
     for s in (-1, 1):
         e = K.round_ear(f"DorEar{s}", 0.128, 0.042, 0.050, "#EBCBB8", "#F0A08E", esk, inset=0.78)
         ef = rg.coat(e, f"EarFur{s}", U.cols("#DDBBA6", "#FFEBDA"), lambda p, n: np.c_[p[:, 0] * 3, p[:, 0] * 0, p[:, 2] - 0.06], 0.020, under=26000, locks=0, lift=0.5,
                      density=lambda p, n: 0.10 + 0.90 * fur.smoothstep(-0.35, 0.10, n[:, 1]))
         M_ = Matrix.Translation(Vector((s * 0.495, -0.140, 1.530))) @ Euler((math.radians(-6), math.radians(s * 38), math.radians(-s * 14))).to_matrix().to_4x4()
-        rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * 8.0, to=M_)
+        rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * (3.0 if rg.hero() else 8.0), to=M_)
+        rg.relief("earL" if s < 0 else "earR", f"Ear{s}", e, ef, lift=0.05 if s < 0 else -0.02, bulge=0.05, skins=[o for o in K.flat([hood]) if o.type == "MESH" and len(o.data.polygons) > 300])
 
     # ---------------------------------------------------------------- body
     def bcol(p, n, rng):
@@ -263,8 +267,10 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
         af = rg.coat(arm, f"ArmFur{s}", lcol, lambda p, n, a=Vector(aim): np.tile(np.array(a), (len(p), 1)), 0.075, under=52000, locks=420, strands=42, spread=0.017, lift=0.30, density=lambda p, n: fur.smoothstep(-0.42, -0.50, p[:, 1]))
         hd = K.paw(f"DorHand{s}", at, aim, back, 0.066, 4, pink, long=0.62, fan=0.34, curl=0.55)
         rg.joint(f"Arm{s}", (s * 0.40, -0.10, 0.76), [arm] + af + hd, "body", "x", 6.0)
+        rg.relief("handL" if s < 0 else "handR", f"Arm{s}", hd, lift=0.0, bulge=0.04, depth=0.70)
         ft = K.paw(f"DorFoot{s}", (s * 0.255, -0.415, 0.052), (s * 0.20, -1, -0.06), (0, 0, 1), 0.082, 4, pink, long=0.60, fan=0.40, curl=0.10, thick=0.60)
         rg.joint(f"Foot{s}", (s * 0.255, -0.26, 0.10), ft, "feet")
+        rg.relief("footL" if s < 0 else "footR", f"Foot{s}", ft, lift=0.02, bulge=0.04)
 
     # squirrel tail
     sp = [(-0.10, 0.42, 0.20), (-0.34, 0.60, 0.26), (-0.56, 0.62, 0.46), (-0.66, 0.58, 0.74), (-0.66, 0.54, 1.00)]
@@ -305,18 +311,24 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     collar = K.tube("DorCollar", [Vector(cape(u, 0.0)) + Vector((0, 0, 0.008)) for u in np.linspace(0, 1, 70)], 0.026,
                     U.velvet("DorCollarCloth", "#B06B90", grain=0.5, scale=95, sss=0.1, sheen=0.7, rough=0.75))
     rg.joint("Cape", (0, 0.1, 0.9), [cp, collar] + J, "body", "x", 3.5)
+    rg.relief("cape", "Cape", cp, collar, J, lift=0.03, bulge=0.05, skins=[cp], step=3.0)
 
     # ---------------------------------------------------------------- clasp + lantern
     fz = Vector((0, -0.600, 0.765))
-    rg.add("body", K.put(_clasp(gold), Matrix.Translation(fz) @ Matrix.Rotation(math.radians(-6), 4, "X") @ Matrix.Scale(0.80, 4)))
+    cs = K.put(_clasp(gold), Matrix.Translation(fz) @ Matrix.Rotation(math.radians(-6), 4, "X") @ Matrix.Scale(0.80, 4))
+    rg.add("body", cs)
     lk = [K.tube(f"DorLink{i}", [(math.cos(a) * (0.011 if i % 2 else 0.004), math.sin(a) * 0 + (0 if i % 2 else math.cos(a) * 0.010), math.sin(a) * 0.017) for a in np.linspace(0, 6.283, 11)[:-1]], 0.0034, gold, cyclic=True)
           for i in range(3)]
     for i, o in enumerate(lk):
         K.put([o], Matrix.Translation(fz + Vector((0, -0.022, -0.044 - 0.026 * i))))
     rg.add("body", lk)
+    rg.relief("clasp", "body", cs, lk, lift=0.0, bulge=0.04, depth=0.70)
     if props:
         top = fz + Vector((0.004, -0.060, -0.105))
-        rg.joint("Lantern", top, K.put(_lantern(), Matrix.Translation(top) @ Matrix.Rotation(math.radians(-3), 4, "Y")), "body", "y", 7.0)
+        ln = K.put(_lantern(), Matrix.Translation(top) @ Matrix.Rotation(math.radians(-3), 4, "Y"))
+        rg.place(ln, at=(193, 301, 56))
+        rg.joint("Lantern", top, ln, "body", "y", 7.0)
+        rg.relief("lantern", "Lantern", [o for o in ln if o.type != "LIGHT"], lift=0.0, bulge=0.09, depth=0.62, glow=0.95, group=U.RIM_GROUP)
     return rg.finish((0, -0.06, 0.92), center=(-0.10, 0, 1.02))
 
 

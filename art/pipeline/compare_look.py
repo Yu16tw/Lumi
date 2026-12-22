@@ -2,7 +2,7 @@
 
     python compare_look.py luna <raw_dir> [--ref file --out private.png]
 
-Writes art/renders/legacy6/_compare_before_after.png: v1.2.0 left, v2 right, same scale,
+Writes art/archive/creatures_v1/renders/_compare_before_after.png: v1.2.0 left, v2 right, same scale,
 on daylight, at night (with the emit layer, same maths as
 day_night_emissive.frag), as a 48 px avatar and as a black silhouette, plus the
 16-frame idle strip. --ref adds the owner's reference picture and is only for
@@ -81,7 +81,7 @@ def old_image(c):
                        capture_output=True)
     if r.returncode == 0 and r.stdout:
         return Image.open(io.BytesIO(r.stdout)).convert("RGBA")
-    return Image.open(os.path.join(ROOT, "art", "renders", "legacy6", c, "turnaround", f"{c}_three_quarter.png")).convert("RGBA")
+    return Image.open(os.path.join(ROOT, "art", "archive", "creatures_v1", "renders", c, "turnaround", f"{c}_three_quarter.png")).convert("RGBA")
 
 
 def no_shadow(im):
@@ -93,7 +93,7 @@ def no_shadow(im):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("creature"); ap.add_argument("raw"); ap.add_argument("--ref"); ap.add_argument("--ref-box")
-    ap.add_argument("--out", default=os.path.join(ROOT, "art", "renders", "legacy6", "_compare_before_after.png"))
+    ap.add_argument("--out", default=os.path.join(ROOT, "art", "archive", "creatures_v1", "renders", "_compare_before_after.png"))
     a = ap.parse_args()
     c = a.creature
     new = dilate_rgb(Image.open(os.path.join(a.raw, "turn_three_quarter.png")))
