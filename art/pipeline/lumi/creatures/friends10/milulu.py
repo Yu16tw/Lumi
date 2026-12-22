@@ -276,7 +276,7 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
                 e = base + d * L * (0.92 - 0.25 * abs(u)) + side * (w * u)
                 W.append(K.tube(f"MilVn{s}{i}{j}", [base, base + d * L * 0.5 + side * (w * u * 0.65) + Vector((0, -0.006, 0)), e], 0.0017, vn, radii=[1.4, 1, 0.4]))
         rg.joint(f"Wing{s}", (s * 0.36, 0.22, 0.90), W, "body", "z", s * 16.0)
-        rg.relief("wingL" if s < 0 else "wingR", f"Wing{s}", W, lift=0.0, bulge=0.02, depth=-0.30, glow=0.88, group=U.RIM_GROUP)
+        rg.relief("wingL" if s < 0 else "wingR", f"Wing{s}", W, lift=0.0, bulge=0.02, depth=-0.30, group=U.RIM_GROUP)
 
     # ---------------------------------------------------------------- collar and fairy dust
     rib = K.film("MilRibbon", "#F2A9B6", "#FFD4DA", vein="#FFF0F0", alpha=0.75, rim=0.4, glow=0.06, sparkle=0.3, scale=70)

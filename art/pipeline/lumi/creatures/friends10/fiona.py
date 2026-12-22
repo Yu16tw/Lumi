@@ -345,7 +345,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     fl.append(K.halo("FioMarkHalo", qm + nq * 0.02, 0.150, "#6C8CFF", 1.1, power=2.4, alpha=0.20))
     headstuff += fl
     bd.extra += fl
-    ft.relief("frost", "head", fl, lift=0.03, bulge=0.03, glow=0.90, group=U.RIM_GROUP)
+    ft.relief("frost", "head", fl, lift=0.03, bulge=0.03, group=U.RIM_GROUP)
 
     # ------------------------------------------------ body
     CC, CR3 = Vector((0, -0.10, 0.70)), (0.365, 0.325, 0.405)
@@ -375,7 +375,8 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     h_ch = K.coat(chest, "FioChest", furm, bcol, down, 0.235, under=110000, locks=950, strands=80, spread=0.026, leaf=1.25, lift=0.30,
                   density=lambda p, n: fur.smoothstep(0.9, 1.02, inside(p, RC, RR)), length_fn=clen, curl=0.10, fly=0, hs=hs, seed=seed + 21)
     h_ru = K.coat(rump, "FioRump", furm, bcol, down, 0.125, under=130000, locks=1100, strands=50, spread=0.020, lift=0.26,
-                  density=lambda p, n: fur.smoothstep(0.9, 1.02, inside(p, CC, CR3)) * fur.smoothstep(0.01, 0.06, p[:, 2]), hs=hs, seed=seed + 25)
+                  density=lambda p, n: fur.smoothstep(0.9, 1.02, inside(p, CC, CR3)) * (1.0 if ft.fit else fur.smoothstep(0.01, 0.06, p[:, 2])), hs=hs, seed=seed + 25,
+                  length_fn=(lambda p, n: 0.35 + 0.65 * fur.smoothstep(0.0, 0.12, p[:, 2])) if ft.fit else None)
     bodystuff = [chest, rump] + h_ch + h_ru
     bd.meshes += [chest, rump]
     bd.hair += h_ch + h_ru
@@ -441,7 +442,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
         f = U.leaf(f"FioSprig{i}", c0_, c0_ + Vector((0.055 if i % 2 else -0.050, -0.012, -0.030)), 0.013, nu=5, nv=8, cup=0.3)
         f.data.materials.append(ice[i % 3])
         J.append(f)
-    ft.relief("tailflower", "Tail", J, lift=0.03, bulge=0.03, glow=0.85, group=U.RIM_GROUP)
+    ft.relief("tailflower", "Tail", J, lift=0.03, bulge=0.03, group=U.RIM_GROUP)
     tp = B.pivot("FioTailPivot", sp[0])
     B.attach([core_t] + h_t + J, tp)
     bd.meshes.append(core_t)
@@ -483,10 +484,10 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
             bd.extra.append(f)
             mine.append(f)
         if side < 0:
-            ft.relief("wingL", "Wing-1", mine, lift=0.0, bulge=0.03, glow=0.66)
-            ft.relief("tuftL", "Wing-1", lift=0.03, bulge=0.03, glow=0.66)
+            ft.relief("wingL", "Wing-1", mine, lift=0.0, bulge=0.03)
+            ft.relief("tuftL", "Wing-1", lift=0.03, bulge=0.03)
         else:
-            ft.relief("wingR", "Wing1", mine, lift=-0.06, bulge=0.02, depth=-0.05, glow=0.66)
+            ft.relief("wingR", "Wing1", mine, lift=-0.06, bulge=0.02, depth=-0.05)
         wp.append(w)
         soft.append((w, "y", -side * 10.0))
 

@@ -1834,5 +1834,26 @@
   "edge_fringe_frac": 0.0,
   "edges_clean": true,
   "pass": true
+ },
+ "hot_air_balloon": {
+  "id": "hot_air_balloon",
+  "frames": 12,
+  "res": 1024,
+  "step_median": 0.002996580209583044,
+  "step_max": 0.003916827030479908,
+  "wrap": 0.0038723566103726625,
+  "loop_seamless": true,
+  "transparent_frac": 0.7620601654052734,
+  "corners_clear": true,
+  "edge_pixels": 13810,
+  "edge_fringe_frac": 0.0,
+  "edges_clean": true,
+  "emit_peak": 0.9921568632125854,
+  "emit_cover_frac": 0.056558416540918866,
+  "emit_outside_frac": 0.0,
+  "emit_breath": 0.0015528404619544744,
+  "emit_wrap_ok": true,
+  "emissive_ok": true,
+  "pass": true
  }
 }

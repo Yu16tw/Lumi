@@ -22,7 +22,7 @@ import bpy
 import cv2
 import numpy as np
 from mathutils import Matrix, Vector
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
 from scipy.spatial import cKDTree
 
 from . import face as F
@@ -194,12 +194,21 @@ class Refit:
         self.build_depth(objs, W)
         e = [world_points(o)[0].mean(0) for o in objs if o.name.split(".")[0] in ("Eye_1", "Eye_-1")]
         self.mid = np.mean(e, axis=0) - self.b * 0.3 if e else self.c
+        self.skins, self.hair, self.skin0 = [o.name for o in skins], [o.name for o in hair], {}
         for o in skins:
             self.paint_skin(o)
         for o in hair:
             self.paint_hair(o)
             if "Fz" not in o.name:
                 self.clear(o)
+
+    def repaint(self, gain):
+        """New tone map on the finished model (tone matching without rebuilding)."""
+        self.gain = gain.astype(np.float32)
+        for n in self.skins + self.hair:                            # some coats went with the ornaments they belonged to
+            o = bpy.data.objects.get(n)
+            if o is not None:
+                (self.paint_skin if n in self.skins else self.paint_hair)(o)
 
     def build_depth(self, objs, W):
         """Coarse depth picture + normals, to know what the reference really shows."""
@@ -339,7 +348,7 @@ class Refit:
             put(Q.reshape(-1, 3))
 
     # ---- ornaments lifted straight out of the picture
-    def relief(self, key, lift=0.03, bulge=0.05, glow=0.84, group=None, depth=None, step=2.2, skins=None):
+    def relief(self, key, lift=0.03, bulge=0.05, glow=0.93, group=None, depth=None, step=2.2, skins=None):
         """Raised, softly rounded copy of an ornament of the picture. Returns the object."""
         x0, y0 = self.d[f"rel_{key}_at"]
         al = cv2.imdecode(self.d[f"rel_{key}"], 0).astype(np.float32) / 255
@@ -378,12 +387,20 @@ class Refit:
             hgt = hgt * np.clip(a * 1.3, 0, 1)
         elif depth is None:                                          # rests on whatever is behind it
             i = np.clip(((U + 2.5) / self.cell).astype(int), 0, self.n - 1) + self.n * np.clip(((V + 2.5) / self.cell).astype(int), 0, self.n - 1)
-            z = self.zh[i]
-            ok = (a > 0.4) & (z > -5)
-            A = np.c_[U, V, np.ones(len(U))]
-            s = np.linalg.lstsq(A[ok], z[ok], rcond=None)[0] if ok.sum() > 30 else np.array([0, 0, 0.5])
-            s[:2] = np.clip(s[:2], -1.2, 1.2)
-            z = A @ s + max(0.0, float(np.percentile((z - A @ s)[ok], 72)) if ok.sum() > 30 else 0.0)
+            # draped over the coat: a smooth sheet through the tips of the fur
+            G = self.zh.reshape(self.n, self.n)
+            j0, j1 = (np.clip(int((q + 2.5) / self.cell) + e, 0, self.n - 1) for q, e in ((V.min(), -8), (V.max(), 9)))
+            i0, i1 = (np.clip(int((q + 2.5) / self.cell) + e, 0, self.n - 1) for q, e in ((U.min(), -8), (U.max(), 9)))
+            S_ = G[j0:j1, i0:i1].copy()
+            bad = S_ < -5
+            if bad.all():
+                z = np.full(len(U), 0.4)
+            else:
+                if bad.any():
+                    jj, ii = np.nonzero(~bad)
+                    S_[bad] = S_[~bad][cKDTree(np.c_[jj, ii]).query(np.argwhere(bad))[1]]
+                S_ = gaussian_filter(maximum_filter(S_, 3), 2.2, mode="nearest")
+                z = map_coordinates(S_, [(V + 2.5) / self.cell - j0 - 0.5, (U + 2.5) / self.cell - i0 - 0.5], order=1, mode="nearest")
         else:
             z = np.full(len(U), depth)
         P = self.c + U[:, None] * self.r + V[:, None] * self.u + (z + lift + bulge * hgt)[:, None] * self.b
@@ -404,7 +421,7 @@ class Refit:
         nt.links.new(ac.outputs["Color"], b.inputs["Emission Color"])
         dim = nt.nodes.new("ShaderNodeMix")
         dim.data_type, dim.blend_type = "RGBA", "MULTIPLY"
-        dim.inputs["Factor"].default_value, dim.inputs["B"].default_value = 1.0, (0.20, 0.20, 0.20, 1)
+        dim.inputs["Factor"].default_value, dim.inputs["B"].default_value = 1.0, (0.12, 0.12, 0.12, 1)
         nt.links.new(ac.outputs["Color"], dim.inputs["A"])
         nt.links.new(dim.outputs["Result"], b.inputs["Base Color"])
         b.inputs["Emission Strength"].default_value = glow
@@ -469,6 +486,7 @@ class Refit:
         P = world_points(o)[0]
         a = np.empty(n * 4, dtype=np.float32)
         at.data.foreach_get("color", a)
+        a = self.skin0.setdefault(o.name, a.copy())
         nn = np.empty(n * 3)
         o.data.vertices.foreach_get("normal", nn)
         N = nn.reshape(-1, 3) @ np.linalg.inv(np.array(o.matrix_world)[:3, :3])

@@ -59,23 +59,28 @@
 
 ## 十隻新朋友（friends10）— 進行中（2026-12-22 起，取代舊六隻）
 
-**使用者的要求**：用使用者自己 prompt 的十張圖，做到一模一樣、全部最高品質、不用管額度；每隻有自己專屬的精緻配件（不共用）、不同的待機動作、不同的配音。名字由使用者決定。
+**使用者的要求**：做到跟自己的十張圖一模一樣、最高品質、不用管額度；每隻有專屬配件（不共用）、不同待機動作、不同配音。第一版被退回（「很多地方不像」），現在改用「對齊原圖」的做法。
 
-- 名字（id）：露米婭 `lumia`、帕菲 `puffy`、菲歐娜 `fiona`、諾亞星 `noah`、米露露 `milulu`、尤莉安 `yulian`、妮夢 `nimo`、薇拉 `vera`、桃莉絲 `doris`、奇奇洛 `chichiro`。`puffy`（新）與 `puff`（舊）是不同角色，不要用前綴比對檔名。使用者稱妮夢為貓、奇奇洛為鼠、米露露為小羊角。
-- 玩法與駐點專長：`docs/GAME_DESIGN.md`。文件與新內容一律用新生物，不再用舊六隻舉例。
+- 名字（id）：露米婭 `lumia`、帕菲 `puffy`、菲歐娜 `fiona`、諾亞星 `noah`、米露露 `milulu`、尤莉安 `yulian`、妮夢 `nimo`、薇拉 `vera`、桃莉絲 `doris`、奇奇洛 `chichiro`。`puffy`（新）與 `puff`（舊）是不同角色，不要用前綴比對檔名。
+- 玩法與駐點專長：`docs/GAME_DESIGN.md`；v1.4.0 的程式在獨立分支 `feat/v1.4-management`。
 
-| 項目 | 狀態 | 位置 |
-|---|---|---|
-| 十隻模型、專屬配件 | 完成 | `art/pipeline/lumi/creatures/friends10/<id>.py`（配件都寫在自己的檔案裡；`lumi/kit.py` 只有建模工具） |
-| 與參考圖比對 | 完成 | `friend_gate.py` + `friend_sheet.py` → `art/renders/friends10/<id>/compare.png` |
-| 十種待機動作 | 完成（低解析測過循環） | 每個角色檔最後的 `idle(A, ph, i)` |
-| 配音 40 檔 | 合成完成，**等使用者試聽** | `art/audio/voices.py`（純合成，無授權問題、不花點數）；試聽頁 `art/audio/friends10_voices.html` |
-| 正式 256 取樣渲染 | 等 100 棟建築完成後自動開始 | `/home/user/lumi_raw/run_chain2.sh`（需要 `/home/user/lumi_raw/friends.go` 存在）→ `render_ultra.py` → `export_ultra.py` |
-| App 換角色 | 程式已寫好並測過，等正式圖 | `art/pending/`（合併步驟在該資料夾的 README） |
+### 對齊原圖的做法（`art/pipeline/fit_ref.py` + `lumi/refit.py`）
 
-- 全毛量一隻約需 4–5.5 GB 記憶體，**一次只能跑一隻**，否則會被系統終止。
-- 角度：每隻用自己參考圖的角度（各檔的 `SHOT`），取景由 `friend_frame()` 算出，存 `frame_v2.json`；改模型後要刪掉它重算。
-- 走路時：妮夢坐小雲、薇拉抱著小燈瓶、尤莉安把花籃掛在手上、菲歐娜不帶場景燈籠。
+1. 參考圖在 `art/references/creatures_v2/<id>_reference.*`。去背遮罩 `fit/<id>_matte.png`（BiRefNet）；小圖另有本機放大 4 倍的 `fit/<id>_x4.webp`（Real-ESRGAN）。
+2. `fit/<id>.json` 是手動部分：`pairs` 對位點 [模型 x, y, 原圖 x, y]、`eyes` 眼眶橢圓、`hide` 不能染到毛色的配件、`cut` 要去掉的鄰近角色、`relief` 配件輪廓。
+3. `fit_ref.py solve <id>` 算出形狀變形場與補好的毛色圖，存成 `fit/<id>.npz`。建模時 `Refit.apply()` 在待機姿勢套用，所有姿勢、表情、視角都繼承同一套毛色與比例。
+4. 兩種模式（`refit.MODE`）：`hero` 用於原圖角度（待機、表情、姿勢、圖卡、頭像、四分之三視圖），配件是從原圖浮起的立體浮雕；`round` 用於走路、正面、側面、背面，用建模的配件，並抹平原圖的單側陽光。
+5. 指令：`view` 產生未對齊的模型圖與格線、`auto` 校色並預覽、`turn` 四面檢查、`final` 輸出 `art/renders/_compare_<id>.png`、`blend` 存 `art/models/<id>.blend`。
+6. **改了模型的比例或 `SHOT` 之後，`pairs` 的模型座標會失效**，要重跑 `view` 再更新。
+
+| 項目 | 狀態 |
+|---|---|
+| 正式 256 取樣渲染 | 等 100 棟建築完成、且十張對照圖都確認後，建立 `/home/user/lumi_raw/friends.go` 才會自動開始 |
+| 配音 40 檔 | 合成完成，等使用者試聽（`art/audio/friends10_voices.html`） |
+| App 換角色 | 程式已寫好並測過，等正式圖（`art/pending/`） |
+
+- 全毛量一隻約需 4–5.5 GB 記憶體，**一次只能跑一隻**。
+- 渲染環境鎖在 `art/pipeline/requirements-lock.txt`。**不要升級 numpy 到 2.x**，Blender 模組會壞，建築批次也用同一個環境。
 - App 圖示目前還是舊的噗芙，合併時由 `export_ultra.py --data` 換成菲歐娜。
 - v1.3.0 正式 APK 等新角色換上後再打包。
 
