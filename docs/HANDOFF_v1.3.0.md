@@ -1,4 +1,9 @@
-# 目前接續點（2026-12-22 12:47 UTC）
+# 目前接續點（2026-12-22 13:30 UTC）
+
+- **歷史改寫過**：舊六隻已從兩個分支的所有提交移除（使用者 13:20 指示）。本文件其他段落提到的 `art/archive/creatures_v1`、`legacy6` 都不存在了。新舊提交編號對照在 `/home/user/lumi_raw/private_backup/`，完整備份也在那裡，**不要推送**。
+- 倉庫是公開的；GitHub Pages 已啟用，網址 https://yu16tw.github.io/Lumi/ ，部署用 `.github/workflows/deploy-web-pwa.yml`。
+- 十位新朋友的立繪版（`export_stills.py`）已在 `feat/v1.4-management`。整套圖完成後跑 `sync_assets.py`，`animatedFriends` 會自動補上。
+- 主分支的 App 沒有角色圖，要等 `feat/v1.4-management` 合併才能編譯。
 
 - 程式功能都在 `feat/v1.4-management`（1.4.0+5，資料庫 v7）。換成十位新朋友的程式已在本機副本接好（`wtt`，提交 `trial: ten friends on v1.4`），等圖片到齊就合併。
 - 算圖（都在背景，可續跑）：

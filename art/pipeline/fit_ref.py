@@ -626,58 +626,6 @@ def compare(c):
     print("   ->", os.path.relpath(p, ROOT), W.size)
 
 
-def before_after(c="lumia", old="fluff", tag="829affb"):
-    """Gate sheet: creature of v1.2.0 | the owner's picture | new day | new night | 48 px avatar | silhouette."""
-    import io
-    import subprocess
-    from PIL import Image, ImageDraw, ImageFont
-    import compare_look as CL
-    from friend_sheet import NAMES
-    f = lambda s: ImageFont.truetype(CL.FONT, s)
-    raw = subprocess.run(["git", "show", f"{tag}:app/assets/creatures/{old}/anim_idle_00.webp"], cwd=ROOT, capture_output=True, check=True).stdout
-    was = Image.open(io.BytesIO(raw)).convert("RGBA")
-    im = Image.open(os.path.join(TMP, c + "_final.png")).convert("RGBA")
-    em = Image.open(os.path.join(TMP, "emit_" + c + "_final.png")).convert("RGBA")
-    n = im.width
-    I, ia = aligned(c, n, ZOOM)
-    cut = Image.fromarray((np.dstack([to_srgb(np.clip(I, 0, 1)), ia]) * 255).clip(0, 255).astype(np.uint8), "RGBA")
-    S, H, ink = 620, 110, (74, 56, 80)
-    W = Image.new("RGB", (S * 5 + 330, S + H + 60), (255, 248, 240))
-    d = ImageDraw.Draw(W)
-    d.text((30, 26), f"改版前後：v1.2.0 舊生物 → {NAMES[c]}", font=f(46), fill=ink)
-    day = CL.grad(S, S, (222, 236, 246), (246, 236, 224))
-
-    def tight(q, m=0.04):
-        x0, y0, x1, y1 = q.getchannel("A").point(lambda v: 255 if v > 60 else 0).getbbox()
-        s = int(max(x1 - x0, y1 - y0) * (1 + 2 * m))
-        x, y = (x0 + x1 - s) // 2, (y0 + y1 - s) // 2
-        return q.crop((x, y, x + s, y + s))
-
-    def cell(k, bg, layer, label):
-        b = bg.convert("RGBA").resize((S, S))
-        b.alpha_composite(tight(layer).resize((S, S), Image.LANCZOS))
-        W.paste(b.convert("RGB"), (k * S, H))
-        d.text((k * S + 18, H + S + 12), label, font=f(27), fill=ink)
-    cell(0, day, was, "v1.2.0 舊生物")
-    cell(1, day, cut, "你的原圖（去背景）")
-    cell(2, day, im, "新版　白天")
-    big = CL.grad(S, S, (22, 20, 56), (52, 44, 96)).convert("RGB").resize((n, n))
-    W.paste(CL.over(big, *CL.night(im, em)).convert("RGB").resize((S, S), Image.LANCZOS), (3 * S, H))
-    d.text((3 * S + 18, H + S + 12), "新版　星空夜景＋發光層", font=f(27), fill=ink)
-    sil = Image.new("RGBA", im.size, (24, 20, 30, 255))
-    sil.putalpha(im.getchannel("A"))
-    cell(4, Image.new("RGB", (S, S), (240, 236, 230)), sil, "純黑剪影")
-    for i, (src, lab) in enumerate(((was, "48px 舊版"), (im, "48px 新版"))):
-        t = Image.new("RGBA", (48, 48), (222, 232, 226, 255))
-        t.alpha_composite(tight(src, 0.0).resize((48, 48), Image.LANCZOS))
-        yy = H + 10 + i * 320
-        W.paste(t.convert("RGB"), (5 * S + 30, yy))
-        W.paste(t.convert("RGB").resize((240, 240), Image.LANCZOS), (5 * S + 30, yy + 58))
-        d.text((5 * S + 92, yy + 6), lab, font=f(26), fill=ink)
-    p = os.path.join(ROOT, "art", "renders", "_compare_before_after.png")
-    W.save(p, optimize=True)
-    print("   ->", os.path.relpath(p, ROOT), W.size)
-
 
 def turn(c, res=300, spp=16, hs=0.3, views=((0, 6), (90, 6), (180, 6), (-90, 6), (45, 20))):
     """Quick turnaround of the fitted friend."""
@@ -742,8 +690,6 @@ if __name__ == "__main__":
         auto(c, *(int(v) for v in sys.argv[3:4]))
     elif job == "blend":
         blend(c)
-    elif job == "before":
-        before_after(c)
     elif job == "compare":
         compare(c)
     elif job == "turn":
