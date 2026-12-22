@@ -342,7 +342,12 @@ class Refit:
         def ratio(q):                                             # broad tone of both sides together / broad tone of the visible side
             r = np.clip(lo(S, both, q, 90) - lo(T, col, q, 45), -1.0, 1.0)
             return np.repeat(np.exp(r), k, 0)
-        return c * ratio(R0), cm * ratio(Rm)
+        # where one side is bleached by the sun of the picture, the shaded side has the pattern: use it on both
+        L_ = np.array([0.2126, 0.7152, 0.0722])
+        bright = (lo(T, col, R0, 45) - lo(T, col, Rm, 45)) @ L_
+        q = np.repeat(ss(0.10, 0.45, bright), k)[:, None] * wm
+        c2, m2 = c * ratio(R0), cm * ratio(Rm)
+        return c2 * (1 - q) + m2 * q, m2
 
     def clear(self, o):
         """Shrinks strands that would cover bare parts of the picture (beak, nose, eyes)."""

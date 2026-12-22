@@ -362,7 +362,7 @@ class Fitted:
                 continue
             edge = np.percentile((coat[low, :2] - c) @ d, 97)
             heel = np.percentile((Q[:, :2] - c) @ d, 12)
-            s = min(0.0, edge - 0.05 - heel)
+            s = min(0.0, edge + 0.02 - heel)
             f.location = f.location + f.parent.matrix_world.to_3x3().inverted() @ Vector((*(d * max(s, -0.30)), 0)) if f.parent else f.location + Vector((*(d * max(s, -0.30)), 0))
             print(f"   {f.name}: moved back {-s:.3f}")
         B.update()
