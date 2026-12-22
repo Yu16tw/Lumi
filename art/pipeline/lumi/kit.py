@@ -273,7 +273,92 @@ def blink_eyes(face, head, eye):
     return {s: ([o for o in face.objs if key(o)[0] in parts and key(o)[1] == str(s)], [o for o in alt.objs if key(o)[1] == str(s)]) for s in (-1, 1)}, alt.objs
 
 
-class Rig:
+class Fitted:
+    """Ties a friend to its owner's picture (lumi/refit.py)."""
+
+    def fit_init(self, fid, expr, default, poses):
+        self.fit = R.Refit(fid) if R.available(fid) else None
+        self.decals, self.idle, self.idle_expr, self.expr = [], poses["idle"], default["idle"], expr
+
+    def hero(self):
+        return bool(self.fit) and self.fit.mode == "hero"
+
+    def fur_args(self, base, own):
+        """Fur material settings: fitted coats read one colour per hair point."""
+        if not self.fit:
+            return {**base, **own}
+        return {**base, **own, **dict(sheen=0.62, ambient=0.50 if self.fit.mode == "hero" else 0.30, coat=0.02, point=True)}
+
+    def face_fit(self, face, ob, eye_pic, muzzle_lift):
+        if self.fit and self.fit.mode == "hero" and self.expr == self.idle_expr and "rel_muzzle" in self.fit.d:
+            self.fit.face_pic = True                        # the everyday face comes from the picture, other faces are modelled
+            for o in [o for o in face.objs if o.name.split(".")[0].split("_")[0].rstrip("-1") in ("Mouth", "MouthLine", "Tongue", "Teeth", "LipTop", "Nose", "Nostril")]:
+                face.objs.remove(o)
+                bpy.data.objects.remove(o)
+            self.relief("muzzle", "head", lift=muzzle_lift, bulge=0.012, skins=[ob])
+        self.eye_reliefs = []
+        if self.hero() and self.expr == self.idle_expr:
+            for side in (-1, 1):                            # eyes with lids and lashes, straight from the picture
+                if f"rel_eye{side}" in self.fit.d:
+                    for o in [o for o in face.objs if o.name.split(".")[0].split("_")[0] in ("Eye", "Cornea", "Hi", "Rim", "LashLine", "Lash", "Lid", "LidLash", "Closed", "SLash") and f"_{side}" in o.name.split(".")[0]]:
+                        face.objs.remove(o)
+                        bpy.data.objects.remove(o)
+                    self.eye_reliefs.append(side)
+                    self.relief(f"eye{side}", "head", lift=muzzle_lift + 0.012, bulge=0.030, skins=[ob])
+        if self.fit and eye_pic:                            # iris, pupil and light spots come from the picture
+            for o in [o for o in face.objs if o.name.split("_")[0] in ("Hi", "Cornea") + (("Rim", "LashLine") if self.fit.mode == "hero" else ())]:
+                face.objs.remove(o)
+                bpy.data.objects.remove(o)
+            self.decal([o for o in face.objs if o.name.startswith("Eye_")], facing=(-0.1, 0.12), tol=0.12)
+
+    def fit_apply(self, bd, hp, piv, root, parts=None):
+        """Idle pose -> warp, colours, ornaments. Every other pose inherits the result."""
+        parts = parts if parts is not None else [q for p in self.on.values() for q in p]
+        iz = self.idle
+        hp.rotation_euler = [math.radians(a) for a in iz.get("head", (0, 0, 0))]
+        piv.rotation_euler = [math.radians(a) for a in iz.get("tilt", (0, 0, 0))]
+        piv.scale = iz.get("sq", (1, 1, 1))
+        B.update()
+        everything = [o for o in {o.name: o for o in bd.meshes + bd.hair + bd.extra + parts}.values() if o.name in bpy.data.objects]
+        lit = [o for o in bpy.data.objects if o.type == "LIGHT" and o.lightgroup == U.RIM_GROUP]
+        self.fit.apply(everything, bd.meshes, bd.hair, lit)
+        for o, kw in self.decals:
+            if o.name in bpy.data.objects:
+                self.fit.decal(o, **kw)
+        if self.fit.mode == "hero":                     # seen from the angle of the picture: ornaments lifted out of the picture
+            for key, where, gone, kw in self.fit.reliefs:
+                p = where if not isinstance(where, str) else {"head": hp, "body": piv, "root": root}.get(where) or bd.joints[where]
+                for o in self.fit.relief(key, **kw):
+                    B.parent_keep(o, p)
+                    bd.extra.append(o)
+                    if key in ("eye-1", "eye1"):
+                        bd.eyes.setdefault(int(key[3:]), ([], []))[0].append(o)
+                for g in gone:
+                    for l in (bd.meshes, bd.extra, bd.hair):
+                        if g in l:
+                            l.remove(g)
+                    bpy.data.objects.remove(g)
+            B.update()
+
+    def decal(self, *obs, **kw):
+        """Ornament parts that take their picture from the reference on the visible side."""
+        self.decals += [(o, kw) for o in flat(obs) if o.type == "MESH"]
+        return obs
+
+    def relief(self, key, where, *gone, **kw):
+        """Hero views: ornament `key` of the picture as a raised relief; `gone` = modelled parts it stands in for."""
+        if self.fit and "rel_" + key in self.fit.d:
+            self.fit.reliefs.append((key, where, list(flat(gone)), kw))
+
+    def place(self, *obs, at=None):
+        """Ornament that keeps its shape. at = (x, y, width) in picture pixels."""
+        obs = list(flat(obs))
+        if self.fit:
+            self.fit.places.append((list(obs), at))
+        return obs
+
+
+class Rig(Fitted):
     """One friend under construction: which part hangs on which pivot, the coat
     material, seeds, and the joints that move late (ears, tail, pendants)."""
 
@@ -281,17 +366,12 @@ class Rig:
         reset()
         self.id, self.t, self.pose, self.pz, self.idle = fid, fid.capitalize(), pose, poses[pose], poses["idle"]
         self.expr = expr if expr is not None else default[pose]
-        self.idle_expr = default["idle"]
         self.hs, self._seed = hs, seed
         self.root = B.pivot(self.t, (0, 0, 0))
         self.bd = B.Build(fid, self.root)
         self.bd.joints = {}
-        self.fit = R.Refit(fid) if R.available(fid) else None                 # shape and colours taken from the owner's picture
-        self.decals = []
-        base = dict(sheen=0.42, roughness=0.36, radial=0.80, coat=0.04, ambient=0.055, tip_power=0.85)
-        if self.fit:
-            base.update(sheen=0.62, ambient=0.50 if self.fit.mode == "hero" else 0.30, coat=0.02, point=True)
-        self.fur = fur.fur_material(self.t + "Fur", **{**furkw, **base} if self.fit else {**base, **furkw})
+        self.fit_init(fid, self.expr, default, poses)
+        self.fur = fur.fur_material(self.t + "Fur", **self.fur_args(dict(sheen=0.42, roughness=0.36, radial=0.80, coat=0.04, ambient=0.055, tip_power=0.85), furkw))
         self.on = {"head": [], "body": [], "root": [], "feet": []}
         self.soft, self.rng = [], np.random.default_rng(seed)
 
@@ -339,7 +419,7 @@ class Rig:
         return ob
 
     # ---- head
-    def head(self, center, R, shape, face, eye_pic=False, **eye):
+    def head(self, center, R, shape, face, eye_pic=False, muzzle_lift=0.022, **eye):
         self.H, self.R = Vector(center), R
         ob = U.ellipsoid(self.t + "Head", self.H, R, shape, *((288, 176) if self.fit else (128, 64)))
         if self.fit and eye_pic and self.fit.mode == "hero" and "eye_depth" in face:
@@ -348,18 +428,9 @@ class Rig:
         self.face = U.Face2(spec, geo.Surface(ob), **{**dict(hi_tint="#FFFFFF", fibre=0.6, iris_glow=0.16, nose_k=0.17), **eye}).build(self.expr)
         self.bd.face = self.face
         self.headm = ob
-        if self.fit and self.expr == self.idle_expr:         # the friend's everyday face comes from the picture, other faces are modelled
-            self.fit.face_pic = True
-            for o in [o for o in self.face.objs if o.name.split(".")[0].rstrip("-1") in ("Mouth", "MouthLine", "Tongue", "Teeth", "LipTop")]:
-                self.face.objs.remove(o)
-                bpy.data.objects.remove(o)
-        if self.fit and eye_pic:                            # iris, pupil and light spots come from the picture
-            for o in [o for o in self.face.objs if o.name.split("_")[0] in ("Hi", "Cornea")]:
-                self.face.objs.remove(o)
-                bpy.data.objects.remove(o)
-            self.decal([o for o in self.face.objs if o.name.startswith("Eye_")], facing=(-0.1, 0.12), tol=0.12)
+        self.face_fit(self.face, ob, eye_pic, muzzle_lift)
         self.bd.eyes, self.bd.trail = {}, []
-        if any(o.name.startswith("Eye_") for o in self.face.objs):          # hidden closed eyes for blinks and winks
+        if self.eye_reliefs or any(o.name.startswith("Eye_") for o in self.face.objs):          # hidden closed eyes for blinks and winks
             self.bd.eyes, shut = blink_eyes(self.face, ob, eye)
             self.on["head"] += shut
         return ob, self.face
@@ -396,23 +467,6 @@ class Rig:
         return self.coat(self.headm, "HeadFur", col, flow or hflow, length, under=under, locks=locks, strands=strands, spread=spread, density=dens, length_fn=hlen,
                          lift_fn=lambda p, n: lift + side_lift * fur.smoothstep(R[0] * 0.54, R[0] * 0.93, np.abs(p[:, 0] - H.x)) + 0.12 * fur.smoothstep(-0.2, 0.5, n[:, 1]), **kw)
 
-    def decal(self, *obs, **kw):
-        """Ornament parts that take their picture from the reference on the visible side."""
-        self.decals += [(o, kw) for o in flat(obs) if o.type == "MESH"]
-        return obs
-
-    def relief(self, key, where, *gone, **kw):
-        """Hero views: ornament `key` of the picture as a raised relief; `gone` = modelled parts it stands in for."""
-        if self.fit and "rel_" + key in self.fit.d:
-            self.fit.reliefs.append((key, where, list(flat(gone)), kw))
-
-    def place(self, *obs, at=None):
-        """Ornament that keeps its shape. at = (x, y, width) in picture pixels."""
-        obs = list(flat(obs))
-        if self.fit:
-            self.fit.places.append((list(obs), at))
-        return obs
-
     def surf(self, ob):
         return geo.Surface(ob)
 
@@ -428,29 +482,7 @@ class Rig:
             B.parent_keep(o, piv if self.pose in feet_follow else self.root)
         B.update()
         if self.fit:                                        # the fit is made in the idle pose; every other pose inherits it
-            iz = self.idle
-            hp.rotation_euler = [math.radians(a) for a in iz.get("head", (0, 0, 0))]
-            piv.rotation_euler = [math.radians(a) for a in iz.get("tilt", (0, 0, 0))]
-            piv.scale = iz.get("sq", (1, 1, 1))
-            B.update()
-            everything = [o for o in {o.name: o for o in bd.meshes + bd.hair + bd.extra + [q for p in self.on.values() for q in p]}.values() if o.name in bpy.data.objects]
-            lit = [o for o in bpy.data.objects if o.type == "LIGHT" and o.lightgroup == U.RIM_GROUP]
-            self.fit.apply(everything, bd.meshes, bd.hair, lit)
-            for o, kw in self.decals:
-                if o.name in bpy.data.objects:
-                    self.fit.decal(o, **kw)
-            if self.fit.mode == "hero":                     # seen from the angle of the picture: ornaments lifted out of the picture
-                for key, where, gone, kw in self.fit.reliefs:
-                    o = self.fit.relief(key, **kw)
-                    p = {"head": hp, "body": piv, "root": self.root}.get(where) or bd.joints[where]
-                    B.parent_keep(o, p)
-                    bd.extra.append(o)
-                    for g in gone:
-                        for l in (bd.meshes, bd.extra, bd.hair):
-                            if g in l:
-                                l.remove(g)
-                        bpy.data.objects.remove(g)
-                B.update()
+            self.fit_apply(bd, hp, piv, self.root)
         hp.rotation_euler = [math.radians(a) for a in pz.get("head", (0, 0, 0))]
         piv.rotation_euler = [math.radians(a) for a in pz.get("tilt", (0, 0, 0))]
         piv.scale = pz.get("sq", (1, 1, 1))

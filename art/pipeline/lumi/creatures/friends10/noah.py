@@ -192,7 +192,7 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
         pf = math.exp(-(((abs(c.x) - 0.115) / 0.11) ** 2 + ((c.z + 0.52) / 0.11) ** 2)) if f else 0
         ck = math.exp(-((c.z + 0.34) / 0.38) ** 2)
         return (1 + 0.11 * ck, 1 + 0.13 * mz + 0.08 * pf + 0.05 * ck, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.985, iris_off=(0.0, 0.0), sclera="#7C93B8", rim=("#3A3444", 0.0032, 0, 360), ink="#4C4452", iris_glow=0.28, fibre=0.8, lid_arch=0.34,
+    head, face = rg.head(HEAD, R, shape, FACE, eye_pic=True, iris_size=0.985, iris_off=(0.0, 0.0), sclera="#7C93B8", rim=("#3A3444", 0.0032, 0, 360), ink="#4C4452", iris_glow=0.28, fibre=0.8, lid_arch=0.34,
                          lash=0, mouth_map={"smile": "wcat", "cat": "wcat", "open": "cub", "grin": "cub"}, cub_w=0.55, o_scale=0.55,
                          mouth_in="#8A2E34", tongue="#F08A86", lip="#8A5660", nose_shape="tri")
 
@@ -241,6 +241,8 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
     HM = Matrix.Translation(rg.H + Vector((0.0, 0.035, 0.330))) @ Euler((math.radians(-7), math.radians(2), 0)).to_matrix().to_4x4() @ Matrix.Scale(1.07, 4)
     rg.add("head", K.put(hat, HM))
     rg.joint("Tassel", tuple(HM @ t0), K.put(tas, HM), "head", "y", 16.0)
+    rg.relief("hat", "head", hat, lift=0.01, bulge=0.03, skins=[o for o in hat if o.type == "MESH"], step=3.0)
+    rg.relief("tassel", "Tassel", tas, lift=0.0, bulge=0.03, glow=0.75)
 
     # ---------------------------------------------------------------- body
     body = U.ellipsoid("NoaBody", (0, 0.03, 0.405), (0.420, 0.390, 0.405), lambda c: (1 - 0.16 * max(0, c.z), 1 - 0.10 * max(0, c.z), 1))
@@ -269,13 +271,18 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
         af = rg.coat(arm, f"ArmFur{s}", lcol, lambda p, n, d=dv: np.tile(d, (len(p), 1)), 0.070, under=60000, locks=460, strands=42, spread=0.017, lift=0.28)
         aim = (g_ - w).normalized()
         hd = K.paw(f"NoaHand{s}", g_ - aim * 0.055, aim, (0.1, -1, 0.35), 0.082, 4, pink, long=0.52, fan=0.30, curl=0.95, thick=0.70)
-        rg.joint(f"Arm{s}", sh, [arm] + af + hd + K.fuzz(rg, hd, U.cols("#EFCFCF", "#FFF6F4"), length=0.007), "body", "x", 4.0)
+        hf_ = K.fuzz(rg, hd, U.cols("#EFCFCF", "#FFF6F4"), length=0.007)
+        rg.joint(f"Arm{s}", sh, [arm] + af + hd + hf_, "body", "x", 4.0)
+        rg.relief("handL" if s < 0 else "handR", f"Arm{s}", hd, hf_, lift=0.0, bulge=0.04, depth=0.82)
         hx = s * 0.270
         leg = K.limb(f"NoaLeg{s}", [(hx * 0.9, -0.02, 0.20), (hx, -0.22, 0.150), (hx, -0.34, 0.085)], [0.170, 0.150, 0.088], U.velvet("NoaLegSkin", BL, grain=0.2))
         lf = rg.coat(leg, f"LegFur{s}", lambda p, n, rng: K.vary(*K.tint(*K.fullc(p, BL, BLT), fur.smoothstep(-0.24, -0.34, p[:, 1]), "#E6D0D4", "#FFF6F4"), rng), lambda p, n: np.tile(np.array([0, -1.0, -0.35]), (len(p), 1)),
                      0.062, under=60000, locks=420, strands=42, spread=0.017, lift=0.26, density=lambda p, n: fur.smoothstep(0.004, 0.03, p[:, 2]))
         ft = K.paw(f"NoaFoot{s}", (hx, -0.395, 0.062), (s * 0.10, -1, -0.05), (0, 0, 1), 0.086, 4, pink, long=0.50, fan=0.32, curl=0.18, thick=0.72)
-        rg.joint(f"Foot{s}", (hx, -0.10, 0.18), [leg] + lf + ft + K.fuzz(rg, ft, U.cols("#E4C0C4", "#FFF2F0"), length=0.013), "feet")
+        ff_ = K.fuzz(rg, ft, U.cols("#E4C0C4", "#FFF2F0"), length=0.013)
+        rg.joint(f"Foot{s}", (hx, -0.10, 0.18), [leg] + lf + ft + ff_, "feet")
+        if s > 0:
+            rg.relief("foot", "Foot1", ft, ff_, lift=0.02, bulge=0.04)
 
     # ---------------------------------------------------------------- capelet, gathered at a cord with a gold clasp
     cloth = U.velvet("NoaCape", "#5D7299", attr="skin_col", grain=0.5, scale=130, sss=0.08, sheen=0.5, sheen_tint="#DCE6FF", rough=0.74, bump=0.006)
@@ -301,6 +308,7 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
         b.data.materials.append(gold)
         J.append(b)
     rg.joint("Capelet", (0, 0, 0.80), J, "body", "x", 3.0)
+    rg.relief("cape", "Capelet", J, lift=0.03, bulge=0.03)
 
     # ---------------------------------------------------------------- glass wings with gold leaf
     wg = K.film("NoaWing", "#8DBDEC", "#C9E4FB", vein="#FFF2D8", glitter="#FFE7A8", alpha=0.64, rim=0.95, glow=0.22, sparkle=0.75, scale=38, iris="#A9D8E8")
@@ -318,6 +326,10 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
                 e = base + d * L * (0.90 - 0.22 * abs(u)) + side * (w * u)
                 W.append(K.tube(f"NoaVn{s}{i}{j}", [base, base + d * L * 0.45 + side * (w * u * 0.6) + Vector((0, -0.006, 0)), e], 0.0021, gold, radii=[1.4, 1, 0.4]))
         rg.joint(f"Wing{s}", (s * 0.08, 0.36, 0.60), W, "body", "z", s * 13.0)
+        if s > 0:
+            rg.relief("wing", "Wing1", W, lift=0.0, bulge=0.02, depth=-0.42, glow=0.72)
+        else:
+            rg.relief("wing0", "Wing-1", W)
 
     # ---------------------------------------------------------------- long plume tail
     sp = [(0.06, 0.38, 0.16), (0.34, 0.56, 0.15), (0.62, 0.62, 0.32), (0.78, 0.62, 0.60), (0.90, 0.60, 0.88), (1.10, 0.58, 1.04), (1.32, 0.56, 1.00)]
@@ -339,6 +351,8 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
         cw = SM @ c
         fix = Matrix.Translation(cw) @ Matrix.Translation(-c)
         rg.joint("Star", tuple(cw), K.put(star, fix), "body", "y", 6.0)
+        rg.relief("staff", "Staff", st, lift=0.0, bulge=0.045, depth=0.74)
+        rg.relief("star", "Star", star, lift=0.0, bulge=0.05, depth=0.76, glow=0.95, group=U.RIM_GROUP)
     return rg.finish((0, -0.04, 0.82), center=(0.17, 0.10, 1.08))
 
 

@@ -241,7 +241,7 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
         disc = math.exp(-(((abs(c.x) - 0.40) / 0.32) ** 2 + ((c.z + 0.12) / 0.42) ** 2)) if f else 0
         ck = math.exp(-((c.z + 0.30) / 0.42) ** 2)
         return (1 + 0.08 * ck, 1 + 0.07 * disc, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.985, iris_off=(0.0, 0.0), rim=("#33241E", 0.0056, 0, 360), ink="#5A4C50", iris_glow=0.24,
+    head, face = rg.head(HEAD, R, shape, FACE, eye_pic=True, iris_size=0.985, iris_off=(0.0, 0.0), rim=("#33241E", 0.0056, 0, 360), ink="#5A4C50", iris_glow=0.24,
                          lash=2, lash_w=0.0050, lash_len=0.12, mouth_map={k: "none" for k in ("open", "grin", "cat", "smile", "o", "small_o", "frown", "wavy")})
     beak, bq = _beak(face, {"open": 0.8, "grin": 1.0, "o": 0.9, "small_o": 0.4}.get(face.expr.get("mouth"), 0.0))
 
@@ -268,6 +268,8 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
     hf = rg.head_coat(hcol, 0.150, front=0.46, cheek=0.35, spots=((bq + Vector((0, -0.01, -0.02)), 0.022, 0.050),), locks=2700, strands=58, spread=0.022, lift=0.28, side_lift=0.20)
     rg.add("head", head, mesh=True)
     rg.add("head", hf, face.objs, beak)
+    if face.expr.get("mouth") not in ("open", "grin", "o", "small_o"):
+        rg.relief("beak", "head", beak, lift=0.030, bulge=0.05, skins=[head])
 
     # ---------------------------------------------------------------- big plumed ears
     esk = U.velvet("VerEarSkin", "#B9B0B8", attr="skin_col", grain=0.3, sss=0.4, sss_radius=(1.0, 0.6, 0.5))
@@ -287,7 +289,9 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
         eh = rg.coat(e, f"EarFur{s}", ecol, fan, 0.175, under=90000, locks=1100, strands=44, spread=0.016, lift=0.34, curl=0.10)
         M_ = Matrix.Translation(rg.H + Vector((s * 0.420, 0.02, 0.290))) @ Euler((math.radians(-6), math.radians(s * 42), math.radians(-s * 12))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + eh, "head", "y", s * 9.0, to=M_)
-    rg.add("head", K.put(_sprig(), K.frame(fl_at + fl_n * 0.050, (fl_n * 0.6 + Vector((0.05, -1, 0.15))).normalized(), roll=0.05)))
+    sg = K.put(_sprig(), K.frame(fl_at + fl_n * 0.050, (fl_n * 0.6 + Vector((0.05, -1, 0.15))).normalized(), roll=0.05))
+    rg.add("head", rg.place(sg, at=(335, 121, 104)))
+    rg.relief("sprig", "head", sg, lift=0.02, bulge=0.05)
 
     # ---------------------------------------------------------------- body
     body = U.ellipsoid("VerBody", (0, 0.02, 0.440), (0.500, 0.450, 0.435), lambda c: (1 + 0.03 * max(0, -c.z), 1, 1))
@@ -339,11 +343,15 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
         obs = [arm] + af + blades
         if s > 0:
             hd = K.paw("VerHandR", JAR + Vector((0.0, -0.07 if walk else -0.125, 0.655 * JS + (0.0 if walk else 0.005))), (0.02, -0.95, -0.42), (0, -0.35, 1), 0.080, 4, skin, long=0.72, fan=0.36, curl=0.55, claw=claw, claw_len=0.30)
-            obs += hd + K.fuzz(rg, [o for o in hd if "Cl" not in o.name], U.cols("#C0A088", "#EFD9C8"), length=0.007, lift=0.4)
+            hz = K.fuzz(rg, [o for o in hd if "Cl" not in o.name], U.cols("#C0A088", "#EFD9C8"), length=0.007, lift=0.4)
+            obs += hd + hz
+            if not walk:
+                rg.relief("handR", "Wing1", hd, hz, lift=0.0, bulge=0.05, depth=0.47)
         rg.joint(f"Wing{s}", tuple(P_[0]), obs, "body", "y", s * 5.0)
         ft = K.paw(f"VerFoot{s}", (s * 0.225, -0.385, 0.062), (s * 0.12, -1, -0.10), (0, 0, 1), 0.098, 3, skin, long=0.80, fan=0.44, curl=0.20, thick=0.62, claw=claw, claw_len=0.40)
         fz = K.fuzz(rg, [o for o in ft if "Cl" not in o.name], U.cols("#C0A088", "#EFD9C8"), length=0.007, lift=0.4)
         rg.joint(f"Foot{s}", (s * 0.225, -0.20, 0.12), ft + fz, "feet")
+        rg.relief("footL" if s < 0 else "footR", f"Foot{s}", ft, fz, lift=0.0, bulge=0.05)
     tl = []
     for i in range(7):
         q = i / 6 - 0.5
@@ -366,9 +374,15 @@ def build(pose="idle", expr=None, seed=511, hair_scale=1.0, props=True):
     U.paint(bd, lin("#7C94C8") * (1 - k) + lin("#A99AE0") * k)
     rg.add("body", bd)
     bq_ = Vector((0.0, -0.545, 0.690))
-    rg.joint("Bell", tuple(bq_ + Vector((0, 0, 0.06))), K.put(_bow(gold), Matrix.Translation(bq_) @ Matrix.Rotation(math.radians(-4), 4, "X") @ Matrix.Rotation(math.radians(-5), 4, "Y") @ Matrix.Scale(1.12, 4)), "body", "y", 6.0)
+    bw = K.put(_bow(gold), Matrix.Translation(bq_) @ Matrix.Rotation(math.radians(-4), 4, "X") @ Matrix.Rotation(math.radians(-5), 4, "Y") @ Matrix.Scale(1.12, 4))
+    rg.joint("Bell", tuple(bq_ + Vector((0, 0, 0.06))), bw, "body", "y", 6.0)
+    rg.relief("bow", "Bell", bw, bd, lift=0.05, bulge=0.07)
     if props:
-        rg.joint("Jar", tuple(JAR), K.put(_jar(gold), Matrix.Translation(JAR) @ Matrix.Scale(JS, 4)), "body" if walk else "root")
+        jr = K.put(_jar(gold), Matrix.Translation(JAR) @ Matrix.Scale(JS, 4))
+        if not walk:
+            rg.place(jr, at=(474, 453, 166))
+            rg.relief("jar", "Jar", [o for o in jr if o.type != "LIGHT"], lift=0.0, bulge=0.16, depth=0.24, glow=0.95, group=U.RIM_GROUP)
+        rg.joint("Jar", tuple(JAR), jr, "body" if walk else "root")
     return rg.finish((0, -0.05, 0.84), center=(0.03, -0.02, 1.00))
 
 

@@ -132,7 +132,7 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
         ck = math.exp(-((c.z + 0.32) / 0.42) ** 2)
         chin = math.exp(-((c.x / 0.30) ** 2 + ((c.z + 0.62) / 0.16) ** 2)) if f else 0
         return (1 + 0.09 * ck, 1 + 0.18 * mz + 0.05 * ck + 0.05 * chin, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.93, iris_off=(-0.02, 0.0), sclera="#F2E8E6", rim=("#4A2A2A", 0.0036, 0, 360), ink="#5A3434",
+    head, face = rg.head(HEAD, R, shape, FACE, eye_pic=True, iris_size=0.93, iris_off=(-0.02, 0.0), sclera="#F2E8E6", rim=("#4A2A2A", 0.0036, 0, 360), ink="#5A3434",
                          lash=2, lash_w=0.0062, lash_len=0.14, mouth_map={"open": "moon", "grin": "moon", "smile": "arc", "cat": "arc"}, o_scale=0.50,
                          mouth_in="#5C1518", tongue="#EE6A6E", lip="#7A4040", tongue_w=0.62)
     # rosy muzzle with two nostrils
@@ -172,6 +172,11 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
     hf = rg.head_coat(hcol, 0.150, front=0.40, cheek=0.45, locks=2500, strands=58, spread=0.022, lift=0.28, len_fn=ml, spots=((fl_at, 0.03, 0.08),))
     rg.add("head", head, mesh=True)
     rg.add("head", hf, face.objs, nos)
+    if rg.hero() and rg.fit.face_pic:                          # the nostrils are part of the everyday face of the picture
+        for o in nos:
+            for l in (rg.bd.extra, rg.on["head"]):
+                l.remove(o)
+            bpy.data.objects.remove(o)
 
     # ---------------------------------------------------------------- ears, horns, daisy
     esk = U.velvet("MilEarSkin", "#D8B4C4", attr="skin_col", grain=0.25, sss=0.6, sss_radius=(1.0, 0.42, 0.35))
@@ -187,8 +192,12 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
         M_ = Matrix.Translation(rg.H + Vector((s * 0.455, 0.00, 0.320))) @ Euler((math.radians(-4), math.radians(s * 42), math.radians(-s * 10))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * 9.0, to=M_)
         q, n = S0.cast(rg.H, (s * 0.335, -0.16, 0.86))
-        rg.add("head", K.put([_horn(s)], Matrix.Translation(q + n * 0.03) @ Matrix.Rotation(math.radians(s * 14), 4, "Y") @ Matrix.Rotation(math.radians(6), 4, "X") @ Matrix.Scale(1.12, 4)))
-    rg.add("head", K.put(_daisy(0.128), K.frame(fl_at + fl_n * 0.080, (fl_n * 0.45 + Vector((0.05, -1, 0.10))).normalized(), roll=0.15)))
+        hn = K.put([_horn(s)], Matrix.Translation(q + n * 0.03) @ Matrix.Rotation(math.radians(s * 14), 4, "Y") @ Matrix.Rotation(math.radians(6), 4, "X") @ Matrix.Scale(1.12, 4))
+        rg.add("head", rg.place(hn, at=(255.0, 64.0, 54) if s < 0 else (431, 66, 54)))
+        rg.relief("hornL" if s < 0 else "hornR", "head", hn, lift=-0.02, bulge=0.07)
+    ds = K.put(_daisy(0.128), K.frame(fl_at + fl_n * 0.080, (fl_n * 0.45 + Vector((0.05, -1, 0.10))).normalized(), roll=0.15))
+    rg.add("head", rg.place(ds, at=(241, 122, 78)))
+    rg.relief("daisy", "head", ds, lift=0.05, bulge=0.05)
 
     # ---------------------------------------------------------------- body: cream front, lilac back
     CC, C3 = Vector((0, -0.08, 0.560)), (0.520, 0.420, 0.400)
@@ -227,13 +236,18 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
         lf = rg.coat(leg, f"ForeFur{s}", lcol, lambda p, n: np.c_[p[:, 0] * 0, -0.30 * np.ones(len(p)), -np.ones(len(p))], 0.120, under=76000, locks=620, strands=50, spread=0.019, lift=0.32,
                      length_fn=lambda p, n: 0.40 + 0.60 * fur.smoothstep(0.08, 0.30, p[:, 2]), density=lambda p, n: fur.smoothstep(0.02, 0.05, p[:, 2]) * fur.smoothstep(-0.56, -0.48, p[:, 1]))
         ft = K.paw(f"MilPaw{s}", (x, -0.500, 0.066), (s * 0.06, -1, -0.10), (0, 0, 1), 0.112, 4, pink, long=0.56, fan=0.32, curl=0.22, thick=0.68)
-        rg.joint(f"Fore{s}", (x, -0.2, 0.5), [leg] + lf + ft + K.fuzz(rg, ft, U.cols("#E6B8B4", "#FFE6E0"), length=0.007), "feet")
+        fz = K.fuzz(rg, ft, U.cols("#E6B8B4", "#FFE6E0"), length=0.007)
+        rg.joint(f"Fore{s}", (x, -0.2, 0.5), [leg] + lf + ft + fz, "feet")
+        rg.relief("pawFL" if s < 0 else "pawFR", f"Fore{s}", ft, fz, lift=0.02, bulge=0.05)
         hx = s * 0.480
         hl = K.limb(f"MilHind{s}", [(hx, 0.14, 0.20), (hx * 1.03, -0.06, 0.140), (hx * 1.03, -0.16, 0.095)], [0.190, 0.150, 0.095], U.velvet("MilLegSkin2", "#D8C4D4", grain=0.2))
         hh = rg.coat(hl, f"HindFur{s}", lcol, lambda p, n: np.c_[p[:, 0] * 0, -np.ones(len(p)), -0.5 * np.ones(len(p))], 0.105, under=56000, locks=430, strands=48, spread=0.019, lift=0.32,
                      density=lambda p, n: fur.smoothstep(0.02, 0.05, p[:, 2]) * fur.smoothstep(-0.27, -0.19, p[:, 1]))
         f2 = K.paw(f"MilHPaw{s}", (hx * 1.03, -0.220, 0.060), (s * 0.10, -1, -0.10), (0, 0, 1), 0.098, 4, pink, long=0.54, fan=0.32, curl=0.22, thick=0.68)
-        rg.joint(f"Hind{s}", (hx, 0.1, 0.2), [hl] + hh + f2 + K.fuzz(rg, f2, U.cols("#E6B8B4", "#FFE6E0"), length=0.007), "feet")
+        fz = K.fuzz(rg, f2, U.cols("#E6B8B4", "#FFE6E0"), length=0.007)
+        rg.joint(f"Hind{s}", (hx, 0.1, 0.2), [hl] + hh + f2 + fz, "feet")
+        if s < 0:
+            rg.relief("pawH", "Hind-1", f2, fz, lift=0.02, bulge=0.05)
 
     # ---------------------------------------------------------------- tail with pompom
     sp = [(-0.18, 0.66, 0.22), (-0.50, 0.76, 0.17), (-0.80, 0.72, 0.26), (-0.94, 0.66, 0.46), (-0.96, 0.62, 0.64)]
@@ -262,6 +276,7 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
                 e = base + d * L * (0.92 - 0.25 * abs(u)) + side * (w * u)
                 W.append(K.tube(f"MilVn{s}{i}{j}", [base, base + d * L * 0.5 + side * (w * u * 0.65) + Vector((0, -0.006, 0)), e], 0.0017, vn, radii=[1.4, 1, 0.4]))
         rg.joint(f"Wing{s}", (s * 0.36, 0.22, 0.90), W, "body", "z", s * 16.0)
+        rg.relief("wingL" if s < 0 else "wingR", f"Wing{s}", W, lift=0.0, bulge=0.02, depth=-0.30, glow=0.88, group=U.RIM_GROUP)
 
     # ---------------------------------------------------------------- collar and fairy dust
     rib = K.film("MilRibbon", "#F2A9B6", "#FFD4DA", vein="#FFF0F0", alpha=0.75, rim=0.4, glow=0.06, sparkle=0.3, scale=70)
@@ -269,9 +284,12 @@ def build(pose="idle", expr=None, seed=811, hair_scale=1.0, props=True):
     def band(u, v):
         a = 2 * math.pi * u
         return (math.cos(a) * 0.475, -0.06 + math.sin(a) * 0.500, 0.855 + 0.045 * math.sin(a) + (v - 0.5) * 0.050 + 0.008 * math.sin(9 * a))
-    rg.add("body", K.sheet("MilBand", band, rib, nu=120, nv=5, thick=0.005, cyclic=True))
+    bnd = K.sheet("MilBand", band, rib, nu=120, nv=5, thick=0.005, cyclic=True)
+    rg.add("body", bnd)
     c0 = Vector((0, -0.655, 0.760))
-    rg.joint("Bell", tuple(c0 + Vector((0, 0, 0.05))), K.put(_collar(gold), Matrix.Translation(c0) @ Matrix.Scale(1.0, 4)), "body", "y", 7.0)
+    cl = K.put(_collar(gold), Matrix.Translation(c0) @ Matrix.Scale(1.0, 4))
+    rg.joint("Bell", tuple(c0 + Vector((0, 0, 0.05))), cl, "body", "y", 7.0)
+    rg.relief("bell", "Bell", cl, bnd, lift=0.05, bulge=0.07)
     dm = K.mat("MilDust", "#FFF4FF", emit=1.8, ecol="#F6E4FF")
     rg.add("head", K.dust(rg, head, 60, 0.115, dm, keep=lambda c: abs(c[0]) > 0.25 or c[2] > 1.62))
     rg.add("body", K.dust(rg, rump, 70, 0.110, dm), K.dust(rg, chest, 30, 0.130, dm))

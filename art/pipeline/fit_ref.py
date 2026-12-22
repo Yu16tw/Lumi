@@ -30,6 +30,7 @@ REFS = os.path.join(ROOT, "art", "references", "creatures_v2")
 FIT = os.path.join(REFS, "fit")
 TMP = os.environ.get("LUMI_FIT_TMP", os.path.join(ROOT, "..", "lumi_raw", "fit"))
 V = 1000                                   # pixels of the model view
+ZOOM = 1.12                                # a little air round the friend on the comparison sheet
 to_lin = lambda s: np.where(s <= 0.04045, s / 12.92, ((s + 0.055) / 1.055) ** 2.4)
 to_srgb = lambda l: np.where(l <= 0.0031308, l * 12.92, 1.055 * np.clip(l, 0, None) ** (1 / 2.4) - 0.055)
 
@@ -46,15 +47,32 @@ def picture(c):
     up = os.path.join(FIT, c + "_x4.webp")                       # small pictures: locally upscaled copy, landmarks stay in original pixels
     if os.path.exists(up):
         im = cv2.cvtColor(cv2.imread(up), cv2.COLOR_BGR2RGB)
-        f = im.shape[1] / a.shape[1]
         a = cv2.resize(a, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_CUBIC)
-        mul = lambda s: [v if i == 4 and len(s) == 5 else mul(v) if isinstance(v, list) else v * f for i, v in enumerate(s)]
-        for k in ("cut", "hide", "keep"):
+    f = im.shape[1] / cv2.imread(os.path.join(FIT, c + "_matte.png"), 0).shape[1]
+    L, T, R_, B_ = (round(v * f) for v in sp.get("pad", (0, 0, 0, 0)))              # room for parts the picture crops
+    if f != 1 or L or T or R_ or B_:
+        im = cv2.copyMakeBorder(im, T, B_, L, R_, cv2.BORDER_REFLECT if sp.get("reflect") else cv2.BORDER_REPLICATE)
+        a = cv2.copyMakeBorder(a, T, B_, L, R_, cv2.BORDER_CONSTANT, value=0)
+
+        def mul(s):                                            # original pixels -> pixels of the working picture
+            if s and isinstance(s[0], list):
+                return [mul(v) for v in s]
+            if len(s) == 5:
+                return [s[0] * f + L, s[1] * f + T, s[2] * f, s[3] * f, s[4]]
+            return [s[0] * f + L, s[1] * f + T]
+        for k in ("cut", "hide", "keep", "nocontour"):
             sp[k] = [mul(s) for s in sp.get(k, [])]
         sp["bare"] = [mul(s) for s in sp.get("bare", [])]
+        sp["paint"] = [{**q, "shape": mul(q["shape"])} for q in sp.get("paint", [])]
         sp["face"] = [mul(s) for s in sp.get("face", [])]
-        sp["relief"] = {k: {a_: ([mul(s) for s in v] if a_ in ("shape", "sure", "not") else v) for a_, v in (r if isinstance(r, dict) else dict(shape=r)).items()} for k, r in sp.get("relief", {}).items()}
-        sp["pairs"] = [[q[0], q[1], q[2] * f, q[3] * f] for q in sp.get("pairs", [])]
+        sp["relief"] = {k: {a_: ([mul(s) for s in v] if a_ in ("shape", "sure", "not", "out") else v) for a_, v in (r if isinstance(r, dict) else dict(shape=r)).items()} for k, r in sp.get("relief", {}).items()}
+        sp["pairs"] = [[q[0], q[1], q[2] * f + L, q[3] * f + T] for q in sp.get("pairs", [])]
+        sp["eyes"] = {s: mul((e + [0])[:5]) for s, e in sp.get("eyes", {}).items()}
+        for k in ("nose",):
+            if k in sp:
+                sp[k] = mul(sp[k])
+        sp["mouth"] = [mul(q) for q in sp.get("mouth", [])]
+        sp["off"] = [L, T]
         sp["f"] = f
     return im, a, sp
 
@@ -162,9 +180,15 @@ def grid(c, crop=None):
     cv2.imwrite(os.path.join(TMP, c + "_grid.png"), cv2.cvtColor(out, cv2.COLOR_RGB2BGR))
 
 
-def polys(sh, shape):
+def polys(sh, shape, smooth=False):
     m = np.zeros(shape[:2], np.uint8)
     for s in sh:
+        if smooth and isinstance(s[0], list):                       # rounded corners
+            q = np.array(s, float)
+            for _ in range(3):
+                n_ = np.roll(q, -1, 0)
+                q = np.stack([q * 0.75 + n_ * 0.25, q * 0.25 + n_ * 0.75], 1).reshape(-1, 2)
+            s = q.tolist()
         if len(s) == 5 and not isinstance(s[0], list):          # ellipse x, y, rx, ry, angle
             cv2.ellipse(m, (round(s[0]), round(s[1])), (round(s[2]), round(s[3])), s[4], 0, 360, 255, -1)
         else:
@@ -210,7 +234,7 @@ def fill(img, mask, soft=2.0):
 
 def segment(im, sh):
     """Alpha mask of one ornament: hand-drawn outline, refined by GrabCut unless exact=True."""
-    m = polys(sh["shape"], im.shape)
+    m = polys(sh["shape"], im.shape, sh.get("smooth"))
     r = max(3, round(0.012 * max(im.shape[:2])))
     ys, xs = np.nonzero(m)
     x0, x1, y0, y1 = max(0, xs.min() - 3 * r), min(im.shape[1], xs.max() + 3 * r), max(0, ys.min() - 3 * r), min(im.shape[0], ys.max() + 3 * r)
@@ -229,6 +253,8 @@ def segment(im, sh):
         cv2.grabCut(cv2.cvtColor(sub, cv2.COLOR_RGB2BGR), g, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK)
         k = ((g == cv2.GC_FGD) | (g == cv2.GC_PR_FGD)).astype(np.uint8) * 255
         k = cv2.morphologyEx(k, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    for s in sh.get("out", []):                                     # something else is in front here
+        k = np.where(polys([s], im.shape)[y0:y1, x0:x1] > 0, 0, k).astype(np.uint8)
     return cv2.GaussianBlur(k, (0, 0), sh.get("soft", 1.2)), int(x0), int(y0)
 
 
@@ -246,11 +272,11 @@ def solve(c, contour=True):
         a_ = math.radians(e[4] if len(e) > 4 else 0)
         for t, q in zip(np.linspace(0, 2 * np.pi, 16, endpoint=False), mk["eye" + side]):
             x, y = e[2] * math.cos(t), -e[3] * math.sin(t)
-            PR.append([*q, (e[0] + x * math.cos(a_) - y * math.sin(a_)) * f0, (e[1] + x * math.sin(a_) + y * math.cos(a_)) * f0])
+            PR.append([*q, e[0] + x * math.cos(a_) - y * math.sin(a_), e[1] + x * math.sin(a_) + y * math.cos(a_)])
     if "nose" in sp:
-        PR.append([*mk["nose"], sp["nose"][0] * f0, sp["nose"][1] * f0])
+        PR.append([*mk["nose"], *sp["nose"]])
     for q, t in zip(mk.get("mouth", []), sp.get("mouth", [])):
-        PR.append([*q, t[0] * f0, t[1] * f0])
+        PR.append([*q, *t])
     PR = np.array(PR, float)
     uv = np.c_[(PR[:, 0] - V / 2) * px, -(PR[:, 1] - V / 2) * px]                       # landmarks on the model
     rp = PR[:, 2:4]
@@ -277,9 +303,12 @@ def solve(c, contour=True):
         mu = np.c_[(mp[:, 0] - V / 2) * px, -(mp[:, 1] - V / 2) * px]
         mn = mn * [1, -1]
         st = max(1, round(9 * px / k))
+        nc = polys(sp.get("nocontour", []), im.shape)                                    # outline of something in front of the friend
         rq, rn = outline(((a > 110) * 255).astype(np.uint8), st)
-        near = cv2.dilate(cut, np.ones((9, 9), np.uint8)) if cut.any() else None
+        n_ = round(0.03 * max(h, w)) | 1                                                 # the outline next to a neighbour is not ours
+        near = cv2.dilate(cut, np.ones((n_, n_), np.uint8)) if cut.any() else None
         ok = (rq[:, 0] > 3) & (rq[:, 1] > 3) & (rq[:, 0] < w - 4) & (rq[:, 1] < h - 4)      # not where the picture itself is cropped
+        ok &= nc[np.clip(rq[:, 1].astype(int), 0, h - 1), np.clip(rq[:, 0].astype(int), 0, w - 1)] == 0
         if near is not None:
             ok &= near[np.clip(rq[:, 1].astype(int), 0, h - 1), np.clip(rq[:, 0].astype(int), 0, w - 1)] == 0
         rq, rn = rq[ok], rn[ok] * [1, -1]
@@ -307,34 +336,61 @@ def solve(c, contour=True):
     er = max(2, round(0.012 / k))
     hole = cv2.erode((a > 235).astype(np.uint8), np.ones((er, er), np.uint8)) == 0
     raw = fill(raw, (hole * 255).astype(np.uint8))
+    def paint(img):                                                                       # parts the picture hides behind something: given colour
+        for q in sp.get("paint", []):
+            m = cv2.GaussianBlur(polys([q["shape"]], im.shape), (0, 0), q.get("soft", 3) * sp.get("f", 1)).astype(np.float32)[..., None] / 255
+            h_ = q["color"].lstrip("#")
+            col = to_lin(np.array([int(h_[i:i + 2], 16) for i in (0, 2, 4)]) / 255.0).astype(np.float32)
+            img = img * (1 - m) + col * m
+        return img
     hide, face = polys(sp.get("hide", []), im.shape), polys(sp.get("face", []), im.shape)
-    pic = fill(raw, ((hide > 0) * 255).astype(np.uint8)) if hide.any() else raw            # coat with the mouth of the picture
+    n_ = max(3, round(0.007 * max(h, w))) | 1                                              # a little more than the drawn outline
+    hide = cv2.dilate(hide, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n_, n_)))
+    pic = paint(fill(raw, ((hide > 0) * 255).astype(np.uint8)) if hide.any() else raw)            # coat with the mouth of the picture
     both = np.maximum(hide, face)
-    fur = fill(raw, ((both > 0) * 255).astype(np.uint8)) if face.any() else pic
-    if "eyes" in sp:
-        ey = np.array([[*[v * sp.get("f", 1) for v in sp["eyes"][s][:4]], math.radians(sp["eyes"][s][4] if len(sp["eyes"][s]) > 4 else 0)] for s in ("-1", "1")])
-    extra = dict(**(dict(eyes=ey) if "eyes" in sp else {}), pic=pack(pic), bare=cv2.imencode(".png", polys(sp.get("bare", []), im.shape))[1])
+    r_ = max(3, round(0.012 * max(h, w)))                                                # where the picture really shows this friend's coat
+    know = cv2.dilate((a > 128).astype(np.uint8), np.ones((r_, r_), np.uint8))
+    know[(cut > 0) | (hide > 0)] = 0
+    for q in sp.get("paint", []):
+        know[polys([q["shape"]], im.shape) > 0] = 1
+    know = cv2.GaussianBlur(know * 255, (0, 0), 0.0015 * max(h, w) + 0.5)
+    fur = paint(fill(raw, ((both > 0) * 255).astype(np.uint8))) if face.any() else pic
+    if sp.get("eyes"):
+        ey = np.array([[*sp["eyes"][s][:4], math.radians(sp["eyes"][s][4] if len(sp["eyes"][s]) > 4 else 0)] for s in ("-1", "1")])
+    bare = sp.get("bare", []) + ([sp["relief"]["muzzle"]["shape"][0]] if "muzzle" in sp.get("relief", {}) else [])
+    extra = dict(know=cv2.imencode(".png", know)[1], **(dict(eyes=ey) if sp.get("eyes") else {}), pic=pack(pic), bare=cv2.imencode(".png", polys(bare, im.shape))[1])
     for key, sh in sp.get("relief", {}).items():
         al, x0, y0 = segment(im, sh if isinstance(sh, dict) else dict(shape=sh))
-        al = (al.astype(np.float32) * np.clip(a[y0:y0 + al.shape[0], x0:x0 + al.shape[1]] / 235.0, 0, 1)).astype(np.uint8)
+        if not (isinstance(sh, dict) and sh.get("own")):
+          al = (al.astype(np.float32) * np.clip(a[y0:y0 + al.shape[0], x0:x0 + al.shape[1]] / 235.0, 0, 1)).astype(np.uint8)
+        if isinstance(sh, dict) and sh.get("own"):                       # not part of the cut-out: colours come from inside its own outline only
+            h2, w2 = al.shape
+            L, T, R_, B_ = (round(v * sp.get("f", 1)) for v in sp.get("pad", (0, 0, 0, 0)))
+            ok = np.zeros(im.shape[:2], np.uint8)
+            ok[T:h - B_, L:w - R_] = 1
+            ok[:] = 1 if sp.get("reflect") else ok                          # cropped cloth goes on with its own pattern
+            ok = ok * (cut == 0)
+            sub = to_lin(im[y0:y0 + h2, x0:x0 + w2] / 255.0).astype(np.float32)
+            good = (cv2.erode((al > 200).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & (ok[y0:y0 + h2, x0:x0 + w2] > 0)
+            extra["relc_" + key] = pack(fill(sub, ((~good) * 255).astype(np.uint8)))
         extra["rel_" + key], extra["rel_" + key + "_at"] = cv2.imencode(".png", al)[1], np.array([x0, y0])
     old = os.path.join(FIT, c + ".npz")
     gain = np.ones((64, max(8, round(64 * w / h)), 3), np.float32)
     if os.path.exists(old) and not sp.get("fresh"):
         g = np.load(old)["gain"]
         gain = g if g.shape == gain.shape else gain
-    np.savez_compressed(old, yaw=vw["yaw"], pitch=vw["pitch"], center=np.array(vw["center"]), lo=lo, step=step, field=F.astype(np.float32), scale=k, origin=o, f=sp.get("f", 1.0),
+    np.savez_compressed(old, yaw=vw["yaw"], pitch=vw["pitch"], center=np.array(vw["center"]), lo=lo, step=step, field=F.astype(np.float32), scale=k, origin=o, f=sp.get("f", 1.0), off=np.array(sp.get("off", [0, 0]), float),
                         fur=pack(fur), raw=pack(raw), gain=gain, alpha=cv2.imencode(".png", a)[1],
                         **extra, hide=cv2.imencode(".png", cv2.resize(cv2.dilate(hide, np.ones((3, 3), np.uint8)), (w // 2, h // 2)))[1])
     print("   ->", os.path.relpath(old, ROOT), os.path.getsize(old) // 1024, "KB")
 
 
-def aligned(c, res):
+def aligned(c, res, zoom=1.0):
     """The picture resampled into the camera of the model: (linear rgb, alpha)."""
     d = np.load(os.path.join(FIT, c + ".npz"))
     vw = json.load(open(os.path.join(TMP, c + "_view.json")))
     im, _, _ = picture(c)
-    s = vw["size"] / res
+    s = vw["size"] * zoom / res
     y, x = np.mgrid[0:res, 0:res]
     U, W = (x + 0.5 - res / 2) * s, -(y + 0.5 - res / 2) * s
     k, o = float(d["scale"]), d["origin"]
@@ -387,7 +443,7 @@ def tone(c, p, sig=0.030, k=0.85):
     A, B = b(I) / den, b(R) / den
     lum = np.array([0.2126, 0.7152, 0.0722], np.float32)
     la, lb = (A @ lum)[..., None] + 0.004, (B @ lum)[..., None] + 0.004
-    q = np.clip(la / lb, 0.5, 2.0) ** k * np.clip((A + 0.004) / la / ((B + 0.004) / lb), 0.75, 1.33) ** (k * 0.6)       # mostly brightness, gently hue
+    q = np.clip(la / lb, 0.5, 2.0) ** k * np.clip((A + 0.020) / (la + 0.016) / ((B + 0.020) / (lb + 0.016)), 0.75, 1.33) ** (k * 0.75)       # mostly brightness, gently hue
     q = fill(q, ((cv2.GaussianBlur(m, (0, 0), s * 0.5) < 0.12) * 255).astype(np.uint8))
     d = dict(np.load(os.path.join(FIT, c + ".npz")))
     vw = json.load(open(os.path.join(TMP, c + "_view.json")))
@@ -421,10 +477,42 @@ def final(c, res=900, spp=64, hs=1.0):
     U.lights(bd.center, **R.light(mod))
     bpy.context.view_layer.update()
     cam = scene.camera(loc=(0, -10, 1), target=tuple(bd.center), lens=70)
-    scene.set_camera(cam, tuple(bd.center), 12, y, p, ortho_scale=size)
+    scene.set_camera(cam, tuple(bd.center), 12, y, p, ortho_scale=size * ZOOM)
     RU.shot(os.path.join(TMP, c + "_final.png"), RB.emit_output(bpy.context.scene))
-    score(c, os.path.join(TMP, c + "_final.png"))
     compare(c)
+
+
+def blend(c, hs=0.30):
+    """Tidy .blend of the fitted friend: named parts, camera, studio, 30 % of the coat (full coat: hair_scale=1.0)."""
+    os.environ.pop("LUMI_NOFIT", None)
+    import bpy
+    import render_sets as RS
+    from lumi import creatures, refit as R, scene, ultra as U
+    R.MODE = "hero"
+    mod = creatures.load(c)
+    y, p, size = camera(c)
+    RS.setup(1024, 256)
+    bd = mod.build(pose="idle", hair_scale=hs)
+    U.lights(bd.center, **R.light(mod))
+    cam = scene.camera(loc=(0, -10, 1), target=tuple(bd.center), lens=70)
+    scene.set_camera(cam, tuple(bd.center), 12, y, p, ortho_scale=size * ZOOM)
+    for o in bpy.data.objects:                                   # only what the material reads
+        if o.type == "CURVES":
+            at = o.data.attributes
+            n = len(o.data.points)
+            v = np.empty(n * 4, np.float32)
+            at["pt_col"].data.foreach_get("color", v)
+            at.remove(at["pt_col"])
+            at.new("pt_col", "BYTE_COLOR", "POINT").data.foreach_set("color", v)
+            for k in ("root_col", "tip_col", "glow"):
+                if at.get(k):
+                    at.remove(at[k])
+    bpy.context.scene["about"] = f"LUMI {c}: idle pose, seen from the angle of the reference. Rebuild with art/pipeline/lumi/creatures/friends10/{c}.py; full coat = hair_scale 1.0"
+    bpy.ops.outliner.orphans_purge(do_recursive=True) if hasattr(bpy.ops.outliner, "orphans_purge") else None
+    path = os.path.join(ROOT, "art", "models", c + ".blend")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+    print("   ->", os.path.relpath(path, ROOT), round(os.path.getsize(path) / 1e6, 1), "MB")
 
 
 def compare(c):
@@ -436,7 +524,7 @@ def compare(c):
     im = Image.open(os.path.join(TMP, c + "_final.png")).convert("RGBA")
     em = Image.open(os.path.join(TMP, "emit_" + c + "_final.png")).convert("RGBA")
     n = im.width
-    I, ia = aligned(c, n)
+    I, ia = aligned(c, n, ZOOM)
     cut = Image.fromarray((np.dstack([to_srgb(np.clip(I, 0, 1)), ia]) * 255).clip(0, 255).astype(np.uint8), "RGBA")
     S, H = 760, 110
     W = Image.new("RGB", (S * 4 + 320, S + H + 60), (255, 248, 240))
@@ -535,6 +623,8 @@ if __name__ == "__main__":
             tone(c, p)
     elif job == "final":
         final(c, *(int(v) for v in sys.argv[3:5]))
+    elif job == "blend":
+        blend(c)
     elif job == "compare":
         compare(c)
     elif job == "turn":

@@ -293,7 +293,7 @@ def build(pose="idle", expr=None, seed=911, hair_scale=1.0, props=True):
         pf = math.exp(-(((abs(c.x) - 0.110) / 0.11) ** 2 + ((c.z + 0.47) / 0.11) ** 2)) if f else 0
         ck = math.exp(-((c.z + 0.34) / 0.38) ** 2)
         return (1 + 0.07 * ck, 1 + 0.13 * mz + 0.08 * pf + 0.05 * ck, 1)
-    head, face = rg.head(HEAD, R, shape, FACE, iris_size=0.985, iris_off=(0.0, 0.0), sclera="#C4AEE6", rim=("#45285E", 0.0036, 0, 360), ink="#5A3A6A", iris_glow=0.34, fibre=0.7,
+    head, face = rg.head(HEAD, R, shape, FACE, eye_pic=True, iris_size=0.985, iris_off=(0.0, 0.0), sclera="#C4AEE6", rim=("#45285E", 0.0036, 0, 360), ink="#5A3A6A", iris_glow=0.34, fibre=0.7,
                          lash=4, lash_w=0.0078, lash_len=0.28, mouth_map={"smile": "wcat", "cat": "wcat", "open": "cub", "grin": "cub"}, cub_w=0.55, o_scale=0.55,
                          mouth_in="#8A2E44", tongue="#F08A96", lip="#8A5068", nose_shape="tri")
 
@@ -337,14 +337,20 @@ def build(pose="idle", expr=None, seed=911, hair_scale=1.0, props=True):
     # ---------------------------------------------------------------- moons and jewel band
     SF = rg.surf(head)
     spark = K.mat("YulSpark", "#FFFFFF", emit=2.5)
-    rg.add("head", _bits(SF, rg.H, [((-0.60, -0.55, 0.40), "j", .036), ((-0.68, -0.50, 0.30), "f", .046), ((-0.52, -0.58, 0.34), "g", .050), ((-0.74, -0.44, 0.40), "f", .040), ((-0.66, -0.52, 0.18), "l", .060), ((-0.46, -0.60, 0.38), "f", .034),
+    bits = _bits(SF, rg.H, [((-0.60, -0.55, 0.40), "j", .036), ((-0.68, -0.50, 0.30), "f", .046), ((-0.52, -0.58, 0.34), "g", .050), ((-0.74, -0.44, 0.40), "f", .040), ((-0.66, -0.52, 0.18), "l", .060), ((-0.46, -0.60, 0.38), "f", .034),
                                     ((-0.78, -0.40, 0.24), "l", .055), ((-0.30, -0.62, 0.62), "j", .018), ((-0.22, -0.62, 0.66), "f", .026), ((-0.10, -0.60, 0.74), "l", .045),
                                     ((0.02, -0.56, 0.80), "l", .050), ((0.14, -0.56, 0.78), "g", .040), ((0.28, -0.56, 0.72), "j", .034), ((0.40, -0.54, 0.64), "f", .046), ((0.50, -0.52, 0.56), "g", .046), ((0.58, -0.50, 0.46), "f", .044),
-                                    ((0.64, -0.48, 0.36), "j", .024), ((0.46, -0.54, 0.62), "l", .055), ((0.66, -0.46, 0.26), "f", .036), ((0.60, -0.48, 0.40), "l", .055), ((0.34, -0.56, 0.68), "f", .036)]))
+                                    ((0.64, -0.48, 0.36), "j", .024), ((0.46, -0.54, 0.62), "l", .055), ((0.66, -0.46, 0.26), "f", .036), ((0.60, -0.48, 0.40), "l", .055), ((0.34, -0.56, 0.68), "f", .036)])
+    rg.add("head", bits)
     q, n = SF.cast(rg.H, (-0.42, -0.60, 0.52))
-    rg.add("head", K.put(_crescent("YulMoonA", 0.150, spark), K.frame(q + n * 0.105, (n * 0.35 + Vector((-0.02, -1, 0.05))).normalized(), roll=math.radians(-28))))
+    ma = K.put(_crescent("YulMoonA", 0.150, spark), K.frame(q + n * 0.105, (n * 0.35 + Vector((-0.02, -1, 0.05))).normalized(), roll=math.radians(-28)))
+    rg.add("head", rg.place(ma, at=(225, 111, 43)))
     q, n = SF.cast(rg.H, (-0.10, -0.34, 0.95))
-    rg.add("head", K.put(_crescent("YulMoonB", 0.165, spark), K.frame(q + n * 0.185, (0.0, -1, 0.12), roll=math.radians(-14))))
+    mb = K.put(_crescent("YulMoonB", 0.165, spark), K.frame(q + n * 0.185, (0.0, -1, 0.12), roll=math.radians(-14)))
+    rg.add("head", rg.place(mb, at=(246, 49, 43)))
+    rg.relief("moonA", "head", ma, bits, lift=0.03, bulge=0.05, group=U.RIM_GROUP)
+    rg.relief("moonB", "head", mb, lift=0.0, bulge=0.05, group=U.RIM_GROUP)
+    rg.relief("jewels", "head", lift=0.02, bulge=0.04)
 
     # ---------------------------------------------------------------- sitting body
     body = U.ellipsoid("YulBody", (0, 0.05, 0.420), (0.420, 0.400, 0.420), lambda c: (1 - 0.20 * max(0, c.z) + 0.03 * max(0, -c.z), 1 - 0.14 * max(0, c.z), 1))
@@ -377,13 +383,18 @@ def build(pose="idle", expr=None, seed=911, hair_scale=1.0, props=True):
             return K.vary(r, t, rng, 0.05)
         af = rg.coat(arm, f"ArmFur{s}", acol, lambda p, n, d=dv: np.tile(d, (len(p), 1)), 0.070, under=64000, locks=480, strands=42, spread=0.017, lift=0.28)
         hd = K.paw(f"YulHand{s}", at, aim, bk, 0.080, 4, pink, long=0.48, fan=0.28, curl=0.55 if s < 0 else 0.95, thick=0.72)
-        rg.joint(f"Arm{s}", pts[0], [arm] + af + hd + K.fuzz(rg, hd, U.cols("#F4E4E4", "#FFFCFA"), length=0.009), "body", "x", 5.0)
+        fz = K.fuzz(rg, hd, U.cols("#F4E4E4", "#FFFCFA"), length=0.009)
+        rg.joint(f"Arm{s}", pts[0], [arm] + af + hd + fz, "body", "x", 5.0)
+        rg.relief("handL" if s < 0 else "handR", f"Arm{s}", hd, fz, lift=0.02, bulge=0.05, **({} if s < 0 else dict(depth=0.66)))
         hx = s * 0.290
         leg = K.limb(f"YulLeg{s}", [(hx * 0.9, 0.00, 0.21), (hx, -0.20, 0.155), (hx, -0.33, 0.090)], [0.180, 0.158, 0.092], U.velvet("YulLegSkin", LA, grain=0.2))
         lf = rg.coat(leg, f"LegFur{s}", lambda p, n, rng: K.vary(*K.tint(*K.fullc(p, "#BFAED6", "#F0E8F8"), fur.smoothstep(-0.18, -0.32, p[:, 1]), "#EFDDE4", "#FFFAFA"), rng, 0.05), lambda p, n: np.tile(np.array([0, -1.0, -0.35]), (len(p), 1)),
                      0.070, under=64000, locks=460, strands=42, spread=0.017, lift=0.27, density=lambda p, n: fur.smoothstep(0.004, 0.03, p[:, 2]))
         ft = K.paw(f"YulFoot{s}", (hx, -0.390, 0.068), (s * 0.08, -1, -0.05), (0, 0, 1), 0.092, 4, pink, long=0.46, fan=0.30, curl=0.18, thick=0.74)
-        rg.joint(f"Foot{s}", (hx, -0.10, 0.18), [leg] + lf + ft + K.fuzz(rg, ft, U.cols("#F2DCE0", "#FFFAF8"), length=0.009), "feet")
+        fz = K.fuzz(rg, ft, U.cols("#F2DCE0", "#FFFAF8"), length=0.009)
+        rg.joint(f"Foot{s}", (hx, -0.10, 0.18), [leg] + lf + ft + fz, "feet")
+        if s < 0:
+            rg.relief("foot", "Foot-1", ft, fz, lift=0.02, bulge=0.05)
 
     sp = [(-0.10, 0.42, 0.16), (-0.36, 0.58, 0.20), (-0.56, 0.62, 0.42), (-0.66, 0.62, 0.70), (-0.76, 0.60, 0.92), (-0.91, 0.58, 0.97), (-1.00, 0.56, 0.84), (-0.96, 0.55, 0.72)]
     tc, tcomb = K.plume("YulTail", sp, [0.090, 0.120, 0.140, 0.140, 0.125, 0.105, 0.080, 0.045], U.velvet("YulTailSkin", LA, grain=0.2), res=0.022)
@@ -408,9 +419,14 @@ def build(pose="idle", expr=None, seed=911, hair_scale=1.0, props=True):
         rg.joint("Wand", tuple(G), K.put(rod, WM), "body")
         cw = WM @ c
         rg.joint("Star", tuple(cw), K.put(star, Matrix.Translation(cw) @ Matrix.Rotation(math.radians(14), 4, "Y") @ Matrix.Translation(-c)), "body", "y", 7.0)
+        rg.relief("star", "Star", star, lift=0.0, bulge=0.06, depth=0.50, glow=1.0, group=U.RIM_GROUP)
+        rg.relief("rod", "Wand", rod, lift=0.0, bulge=0.02, depth=0.60)
         walk = pose == "walk"                                   # on the move the basket hangs from the arm
         BM = Matrix.Translation((0.470, -0.330, 0.345) if walk else (0.600, -0.420, 0.0)) @ Matrix.Rotation(math.radians(12), 4, "Z") @ Matrix.Scale(0.56 if walk else 1.0, 4)
-        rg.joint("Basket", tuple(BM.translation + Vector((0, 0, 0.30 if walk else 0))), K.put(_basket(rg), BM), "body" if walk else "root")
+        bk = K.put(_basket(rg), BM)
+        rg.joint("Basket", tuple(BM.translation + Vector((0, 0, 0.30 if walk else 0))), bk, "body" if walk else "root")
+        if not walk:
+            rg.relief("basket", "Basket", bk, lift=0.0, bulge=0.12, depth=0.62)
     return rg.finish((0, -0.05, 0.84), center=(-0.04, 0.05, 1.06))
 
 

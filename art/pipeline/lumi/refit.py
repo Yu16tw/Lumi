@@ -25,6 +25,8 @@ from mathutils import Matrix, Vector
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 
+from . import face as F
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 DIR = os.path.join(ROOT, "art", "references", "creatures_v2", "fit")
@@ -100,9 +102,13 @@ class Refit:
         self.gain = d["gain"].astype(np.float32)
         self.a = cv2.imdecode(d["alpha"], 0).astype(np.float32) / 255.0
         self.shape, self.colour = shape, colour
+        self.off = d["off"].astype(float) if "off" in d.files else np.zeros(2)
         self.f = float(d["f"]) if "f" in d.files else 1.0                                  # upscale factor of the stored picture
         self.places, self.reliefs = [], []
         self.dd = {"eyes": d["eyes"]} if "eyes" in d.files else {}
+        self.know = cv2.imdecode(d["know"], 0).astype(np.float32) / 255 if "know" in d.files else None
+        self.dd.update({k: d[k] for k in d.files if k.startswith("relc_")})
+        self.lut = lut
         self.mode, self.face_pic = MODE, False
         self.d = {k: d[k] for k in d.files if k.startswith("rel_")}
         self.pic = lut[cv2.imdecode(d["pic"], 1)[..., ::-1]] if "pic" in d.files else self.img     # coat with the mouth of the picture
@@ -156,7 +162,7 @@ class Refit:
                 else:                                                    # exact spot and width in the picture
                     x, y, width = spec[:3]
                     f = self.f
-                    t = self.c + (x * f - self.o[0]) * self.k * self.r - (y * f - self.o[1]) * self.k * self.u
+                    t = self.c + (x * f + self.off[0] - self.o[0]) * self.k * self.r - (y * f + self.off[1] - self.o[1]) * self.k * self.u
                     sh = (t - pc) - ((t - pc) @ self.b) * self.b
                     k = width * f * self.k / (U.max() - U.min()) if width else 1.0
                     if len(spec) > 3:                                    # width and height
@@ -200,6 +206,7 @@ class Refit:
         self.cell = 0.016
         n = int(5.0 / self.cell)
         z = np.full(n * n, -9.0)
+        self.zh = np.full(n * n, -9.0)                             # with the coat, for things that lie on the fur
         pos, nrm = [], []
         for o in objs:
             if o.type not in ("MESH", "CURVES") or "Halo" in o.name or "Dust" in o.name:
@@ -209,6 +216,7 @@ class Refit:
                 continue
             U, V, D = self.uvw(P)
             i = np.clip(((U + 2.5) / self.cell).astype(int), 0, n - 1) + n * np.clip(((V + 2.5) / self.cell).astype(int), 0, n - 1)
+            np.maximum.at(self.zh, i, D)
             if o.type == "MESH" and len(P) > 400:
                 np.maximum.at(z, i, D)
                 nn = np.empty(len(P) * 3)
@@ -242,11 +250,25 @@ class Refit:
         U, V, _ = self.uvw(P)
         w = np.repeat(self.seen(R0, N), k)[:, None]
         c = self.paint(U, V, raw)
+        if raw:
+            w = w * ss(0.35, 0.75, self.sample(self.a, U, V))[:, None]
+        if self.know is not None and not raw:                     # neighbours and ornaments in front: that colour is not this coat's
+            w = w * self.sample(self.know, U, V)[:, None]
         M = self.mirror(o)
         Pm, Rm, Nm = (P @ M[:3, :3].T + M[:3, 3]), (R0 @ M[:3, :3].T + M[:3, 3]), N @ M[:3, :3].T
         Um, Vm, _ = self.uvw(Pm)
         wm = np.repeat(self.seen(Rm, Nm), k)[:, None]
         cm = self.paint(Um, Vm, raw)
+        if raw:
+            wm = wm * ss(0.35, 0.75, self.sample(self.a, Um, Vm))[:, None]
+        if self.know is not None and not raw:
+            wm = wm * self.sample(self.know, Um, Vm)[:, None]
+        if o.get("strict"):                                       # limb of one colour: ignore pixels that belong to something else
+            L_ = np.array([0.2126, 0.7152, 0.0722])
+            ref = math.log(float((proc @ L_).mean()) + 0.01)
+            med = math.log(float(np.median((c @ L_)[w[:, 0] > 0.6])) + 0.01) if (w > 0.6).sum() > 50 else ref
+            ok_ = lambda q: ss(1.0, 0.6, np.abs(np.log(q @ L_ + 0.01) - med))[:, None]
+            w, wm = w * ok_(c), wm * ok_(cm)
         if self.mode != "hero":                                   # take the one-sided sunlight out: both sides get the same broad tone
             c, cm = self.even(P, R0, Rm, M, c, w, cm, wm, k)
         # tone of the hidden coat follows the visible coat of the same part
@@ -257,7 +279,7 @@ class Refit:
             g = np.clip(((c * w + cm * wm * (1 - w)).sum(0) / s) / ((proc * tot).sum(0) / s + 1e-4), 0.45, 2.2)
         proc = proc * g
         # hidden parts next to visible ones continue their colour (3D in-paint), further away the own coat takes over
-        wr = tot[::k, 0]
+        wr = tot.reshape(len(R0), k).mean(1)
         near = np.zeros((len(R0), 1))
         fillc = np.zeros((len(R0), 3))
         ok = np.flatnonzero(wr > 0.6)
@@ -317,7 +339,7 @@ class Refit:
             put(Q.reshape(-1, 3))
 
     # ---- ornaments lifted straight out of the picture
-    def relief(self, key, lift=0.03, bulge=0.05, glow=0.62, group=None, depth=None, step=2.2):
+    def relief(self, key, lift=0.03, bulge=0.05, glow=0.84, group=None, depth=None, step=2.2, skins=None):
         """Raised, softly rounded copy of an ornament of the picture. Returns the object."""
         x0, y0 = self.d[f"rel_{key}_at"]
         al = cv2.imdecode(self.d[f"rel_{key}"], 0).astype(np.float32) / 255
@@ -330,15 +352,38 @@ class Refit:
         hgt = np.sqrt(map_coordinates(dist / (dist.max() + 1e-6), [gy.ravel(), gx.ravel()], order=1))
         X, Y = x0 + gx.ravel(), y0 + gy.ravel()
         U, V = (X - self.o[0]) * self.k, -(Y - self.o[1]) * self.k
-        c = np.clip(self.sample(self.raw, U, V), 0, 1)
-        if depth is None:                                          # rests on whatever is behind it
+        if f"relc_{key}" in self.dd:
+            s_ = self.lut[cv2.imdecode(self.dd[f"relc_{key}"], 1)[..., ::-1]]
+            c = np.stack([map_coordinates(s_[..., i], [gy.ravel(), gx.ravel()], order=1) for i in range(3)], -1)
+        else:
+            c = np.clip(self.sample(self.raw, U, V), 0, 1)
+        if skins:                                                  # follows the skin: muzzle, brow
+            from mathutils.bvhtree import BVHTree
+            vs, fs, n0 = [], [], 0
+            for o in skins:
+                q = world_points(o)[0]
+                vs += q.tolist()
+                fs += [tuple(i + n0 for i in f.vertices) for f in o.data.polygons]
+                n0 += len(q)
+            T = BVHTree.FromPolygons(vs, fs)
+            q = self.c + U[:, None] * self.r + V[:, None] * self.u + 6 * self.b
+            z = np.full(len(U), np.nan)
+            for i in np.flatnonzero(a > 0.005):
+                h = T.ray_cast(Vector(q[i]), Vector(-self.b))
+                if h[0] is not None:
+                    z[i] = (np.array(h[0]) - self.c) @ self.b
+            bad = np.isnan(z)
+            if bad.any() and not bad.all():                          # beyond the modelled part: continue its edge
+                z[bad] = z[~bad][cKDTree(np.c_[U, V][~bad]).query(np.c_[U, V][bad])[1]]
+            hgt = hgt * np.clip(a * 1.3, 0, 1)
+        elif depth is None:                                          # rests on whatever is behind it
             i = np.clip(((U + 2.5) / self.cell).astype(int), 0, self.n - 1) + self.n * np.clip(((V + 2.5) / self.cell).astype(int), 0, self.n - 1)
-            z = self.z[i]
+            z = self.zh[i]
             ok = (a > 0.4) & (z > -5)
             A = np.c_[U, V, np.ones(len(U))]
             s = np.linalg.lstsq(A[ok], z[ok], rcond=None)[0] if ok.sum() > 30 else np.array([0, 0, 0.5])
             s[:2] = np.clip(s[:2], -1.2, 1.2)
-            z = A @ s + max(0.0, float(np.percentile((z - A @ s)[ok], 80)) if ok.sum() > 30 else 0.0)
+            z = A @ s + max(0.0, float(np.percentile((z - A @ s)[ok], 72)) if ok.sum() > 30 else 0.0)
         else:
             z = np.full(len(U), depth)
         P = self.c + U[:, None] * self.r + V[:, None] * self.u + (z + lift + bulge * hgt)[:, None] * self.b
@@ -359,22 +404,42 @@ class Refit:
         nt.links.new(ac.outputs["Color"], b.inputs["Emission Color"])
         dim = nt.nodes.new("ShaderNodeMix")
         dim.data_type, dim.blend_type = "RGBA", "MULTIPLY"
-        dim.inputs["Factor"].default_value, dim.inputs["B"].default_value = 1.0, (0.36, 0.36, 0.36, 1)
+        dim.inputs["Factor"].default_value, dim.inputs["B"].default_value = 1.0, (0.20, 0.20, 0.20, 1)
         nt.links.new(ac.outputs["Color"], dim.inputs["A"])
         nt.links.new(dim.outputs["Result"], b.inputs["Base Color"])
         b.inputs["Emission Strength"].default_value = glow
         b.inputs["Roughness"].default_value = 0.55
         b.inputs["Specular IOR Level"].default_value = 0.2
         ramp = nt.nodes.new("ShaderNodeMapRange")
-        ramp.inputs["From Min"].default_value, ramp.inputs["From Max"].default_value = 0.25, 0.75
+        soft = float((al[al > 0.02] < 0.9).mean()) > 0.35                # faces melt into the coat, ornaments have a clean edge
+        ramp.inputs["From Min"].default_value, ramp.inputs["From Max"].default_value = (0.02, 0.92) if soft else (0.25, 0.75)
         nt.links.new(aw.outputs["Fac"], ramp.inputs["Value"])
         nt.links.new(ramp.outputs[0], b.inputs["Alpha"])
         me.materials.append(m)
         o = bpy.data.objects.new("Rel_" + key, me)
         bpy.context.scene.collection.objects.link(o)
-        if group:
-            o.lightgroup = group
-        return o
+        if not group:
+            return [o]
+        # night: only the bright, magical part of the ornament shines. It is a second
+        # skin just above the first one, in the light group of the emissive layer.
+        lum = c @ np.array([0.2126, 0.7152, 0.0722])
+        m_ = ss(float(np.percentile(lum[a > 0.5], 35)), float(np.percentile(lum[a > 0.5], 80)), lum) * a
+        me2 = me.copy()
+        me2.name = "RelGlow_" + key
+        q2 = P + 0.0015 * self.b
+        me2.vertices.foreach_set("co", q2.ravel())
+        me2.color_attributes["ref_w"].data.foreach_set("color", np.c_[m_, m_, m_, np.ones(len(P))].astype(np.float32).ravel())
+        m2 = m.copy()
+        r_ = next(n for n in m2.node_tree.nodes if n.type == "MAP_RANGE")
+        r_.inputs["From Min"].default_value, r_.inputs["From Max"].default_value = 0.0, 1.0
+        me2.materials.clear()
+        me2.materials.append(m2)
+        o2 = bpy.data.objects.new("RelGlow_" + key, me2)
+        bpy.context.scene.collection.objects.link(o2)
+        o2.lightgroup = group
+        o2["pulse"] = key
+        F._camera_only(o2)
+        return [o, o2]
 
     def paint_hair(self, o):
         cv = o.data
@@ -409,7 +474,16 @@ class Refit:
         N = nn.reshape(-1, 3) @ np.linalg.inv(np.array(o.matrix_world)[:3, :3])
         N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
         c = self.colours(o, P, N, a.reshape(-1, 4)[:, :3].astype(float))
-        at.data.foreach_set("color", np.c_[c * 0.92, np.ones(n)].astype(np.float32).ravel())
+        at.data.foreach_set("color", np.c_[c, np.ones(n)].astype(np.float32).ravel())
+        for s in o.material_slots:                                # skin between short hairs is as bright as the hair
+            nt = s.material.node_tree
+            b = next((x for x in nt.nodes if x.type == "BSDF_PRINCIPLED"), None)
+            if b and not s.material.get("fitted"):
+                a_ = nt.nodes.new("ShaderNodeAttribute")
+                a_.attribute_name = "skin_col"
+                nt.links.new(a_.outputs["Color"], b.inputs["Emission Color"])
+                b.inputs["Emission Strength"].default_value = 0.42 if self.mode == "hero" else 0.26
+                s.material["fitted"] = True
 
     # ---- ornaments: the picture itself projected onto the visible side
     def decal(self, o, strength=1.0, facing=(0.05, 0.30), tol=0.05):
@@ -460,7 +534,7 @@ class Refit:
                     nt.links.new(st.links[0].from_socket, mx.inputs[2])
                 else:
                     mx.inputs[2].default_value = st.default_value
-                mx.inputs[3].default_value = 0.66
+                mx.inputs[3].default_value = 0.84
                 nt.links.new(fw.outputs["Fac"], mx.inputs[0])
                 nt.links.new(mx.outputs[0], st)
                 for sock in ("Base Color", "Emission Color"):
@@ -476,7 +550,7 @@ class Refit:
                     dim = nt.nodes.new("ShaderNodeMix")
                     dim.data_type, dim.blend_type = "RGBA", "MULTIPLY"
                     dim.inputs["Factor"].default_value = 1.0
-                    dim.inputs["B"].default_value = (0.40, 0.40, 0.40, 1) if sock == "Base Color" else (1, 1, 1, 1)
+                    dim.inputs["B"].default_value = (0.22, 0.22, 0.22, 1) if sock == "Base Color" else (1, 1, 1, 1)
                     nt.links.new(ac.outputs["Color"], dim.inputs["A"])
                     nt.links.new(dim.outputs["Result"], mix.inputs["B"])
                     nt.links.new(aw.outputs["Fac"], mix.inputs["Factor"])
