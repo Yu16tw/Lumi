@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../core/blueprints.dart';
 import '../core/cues.dart';
+import '../core/demo_layouts.dart';
 import '../core/economy/live.dart';
 import '../core/island.dart';
 import '../data.dart';
+import '../widgets/demo_section.dart';
 import '../widgets/minimap.dart' show Minimap, paintGroundMap;
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
@@ -81,7 +83,10 @@ class BlueprintScreen extends StatefulWidget {
 
 class _BlueprintScreenState extends State<BlueprintScreen> {
   late final repo = BlueprintRepo(widget.life.repo);
+  late final demos = DemoRepo(repo);
   Map<int, Blueprint>? _plans;
+  Map<String, int> _owned = const {};
+  Set<String> _frames = const {};
   bool _changed = false, _busy = false;
   BuildingCatalog get catalog => widget.life.repo.catalog;
 
@@ -93,7 +98,29 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
 
   Future<void> _load() async {
     final p = await repo.all();
-    if (mounted) setState(() => _plans = p);
+    final fresh = await demos.award();
+    final frames = await demos.earned(), owned = await demos.ownedIn(repo.db);
+    if (!mounted) return;
+    setState(() {
+      _plans = p;
+      _owned = owned;
+      _frames = frames;
+    });
+    if (fresh.isNotEmpty) _say('收到收藏相框：${fresh.map((f) => f.name).join('、')}');
+  }
+
+  Future<void> _preview(DemoLayout demo) async {
+    final zones = widget.unlocked.toList()..sort();
+    final zone = await showDialog<String>(
+        context: context, builder: (_) => DemoPreviewDialog(demo: demo, catalog: catalog, zones: zones, plan: (z) => demos.plan(demo, z)));
+    if (zone == null) return;
+    await _do(() async {
+      await demos.build(demo, zone);
+      _changed = true;
+      cue(Cue.place);
+      await widget.life.refresh();
+      if (mounted) _say('「${demo.name}」擺好了');
+    });
   }
 
   void _say(String text, {bool warn = false}) => ScaffoldMessenger.of(context)
@@ -199,6 +226,30 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
               else ...[
                 for (var s = 1; s <= kBlueprintSlots; s++) _card(s, plans[s]),
                 if (undo != null) _undo(undo),
+                const SizedBox(height: 8),
+                const Text('示範小區', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                const SizedBox(height: 8),
+                for (final d in demoLayouts)
+                  DemoCard(
+                      demo: d,
+                      catalog: catalog,
+                      owned: _owned,
+                      done: _frames.contains('frame_demo_${d.id}'),
+                      onPreview: _busy || widget.unlocked.isEmpty ? null : () => _preview(d)),
+                const SizedBox(height: 4),
+                Text('收藏相框 ${allFrames.where((f) => _frames.contains(f.key)).length}/${allFrames.length}',
+                    key: const Key('frame-count'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                Text('湊齊一個系列的每一種建築，或完成一個示範小區，就能在明信片上用它的相框。',
+                    style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final f in allFrames)
+                    Chip(
+                      backgroundColor: _frames.contains(f.key) ? f.series.color.withValues(alpha: 0.35) : Lumi.cream,
+                      avatar: Icon(_frames.contains(f.key) ? Icons.filter_frames_rounded : Icons.lock_outline_rounded, size: 16, color: Lumi.inkSoft),
+                      label: Text(f.name, style: const TextStyle(fontSize: 11.5, color: Lumi.ink)),
+                    ),
+                ]),
                 const SizedBox(height: 6),
                 const HintBubble(text: '切換只會搬動建築。擁有的數量和等級都不變，已經成熟的產物會先收成。'),
               ],

@@ -70,7 +70,7 @@ class BlueprintRepo {
     return String.fromCharCodes(t.runes.take(kBlueprintNameLength));
   }
 
-  Future<void> _write(DatabaseExecutor t, int slot, String name, List<Placement> layout) async => t.insert('island_blueprints', {
+  Future<void> writeSlot(DatabaseExecutor t, int slot, String name, List<Placement> layout) async => t.insert('island_blueprints', {
     'slot': slot,
     'name': name,
     'layout_json': jsonEncode([for (final p in layout) BlueprintItem(p.defId, p.x, p.y, p.flipped, p.level).toJson()]),
@@ -89,7 +89,7 @@ class BlueprintRepo {
     _checkSlot(slot);
     final now = await _layout(t);
     if (now.isEmpty) throw IslandError('島上還沒有建築，先擺一棟再存藍圖吧');
-    await _write(t, slot, cleanName(name, slot), now);
+    await writeSlot(t, slot, cleanName(name, slot), now);
     return now.length;
   });
 
@@ -188,7 +188,7 @@ class BlueprintRepo {
         'level': use == null ? 1 : use['level'], 'last_collected_at': at, 'theme_series': eco.catalog[i.defId]!.series,
       });
     }
-    await _write(t, kUndoSlot, '切換前的擺設', now); // with the ground of before
+    await writeSlot(t, kUndoSlot, '切換前的擺設', now); // with the ground of before
     if (plan.ground != null) await ground.save(t, at);
 
     // the promise of this feature, checked before anything becomes permanent
