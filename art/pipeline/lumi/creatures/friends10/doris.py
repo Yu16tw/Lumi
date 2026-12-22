@@ -14,7 +14,7 @@ from ... import ultra as U
 from ...ultra import lin
 from .. import base as B
 
-CR, CRT, TAN, TANT = "#D9B690", "#FFF0D8", "#9C7050", "#DBB284"
+CR, CRT, TAN, TANT = "#E0C2A0", "#FFF6E6", "#9C7050", "#DBB284"
 HEAD, R = (0, -0.25, 1.215), (0.505, 0.470, 0.440)
 FACE = dict(
     eye_sep=0.232, eye_y=0.006, eye_r=0.092, eye_sx=0.97, eye_sy=1.04, eye_depth=0.62, eye_embed=0.26, eye_toe=0.42,
@@ -260,7 +260,7 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
         at = Vector(at)
         w = at - Vector(aim).normalized() * 0.085
         arm = K.limb(f"DorArm{s}", [(s * 0.40, -0.12, 0.76), (s * 0.44, -0.36, 0.64), tuple(w)], [0.120, 0.118, 0.080], U.velvet("DorArmSkin", CR, grain=0.2))
-        af = rg.coat(arm, f"ArmFur{s}", lcol, lambda p, n, a=Vector(aim): np.tile(np.array(a), (len(p), 1)), 0.075, under=52000, locks=420, strands=42, spread=0.017, lift=0.30, density=lambda p, n: fur.smoothstep(-0.30, -0.40, p[:, 1]))
+        af = rg.coat(arm, f"ArmFur{s}", lcol, lambda p, n, a=Vector(aim): np.tile(np.array(a), (len(p), 1)), 0.075, under=52000, locks=420, strands=42, spread=0.017, lift=0.30, density=lambda p, n: fur.smoothstep(-0.42, -0.50, p[:, 1]))
         hd = K.paw(f"DorHand{s}", at, aim, back, 0.066, 4, pink, long=0.62, fan=0.34, curl=0.55)
         rg.joint(f"Arm{s}", (s * 0.40, -0.10, 0.76), [arm] + af + hd, "body", "x", 6.0)
         ft = K.paw(f"DorFoot{s}", (s * 0.255, -0.415, 0.052), (s * 0.20, -1, -0.06), (0, 0, 1), 0.082, 4, pink, long=0.60, fan=0.40, curl=0.10, thick=0.60)

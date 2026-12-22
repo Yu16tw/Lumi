@@ -18,7 +18,7 @@ BL, BLT, WH, WHT = "#6A80A4", "#B4C4DA", "#D9D6DE", "#FFFDFC"
 HEAD, R = (0, -0.16, 1.150), (0.545, 0.475, 0.445)
 FACE = dict(
     eye_sep=0.232, eye_y=-0.095, eye_r=0.098, eye_sx=1.02, eye_sy=0.98, eye_depth=0.62, eye_embed=0.24, eye_toe=0.42, eye_tilt=2.0,
-    pupil_r=0.60, iris_r=1.0, highlights=((-0.12, 0.10, 0.16, 1.0), (0.24, -0.02, 0.07, 1.0), (-0.20, -0.50, 0.06, 1.0)),
+    pupil_r=0.68, iris_r=1.0, highlights=((-0.12, 0.10, 0.16, 1.0), (0.24, -0.02, 0.07, 1.0), (-0.20, -0.50, 0.06, 1.0)),
     nose_y=-0.180, nose_size=0.034, mouth_y=-0.252, mouth_w=0.092, mouth_h=0.55, teeth=False, brows=False, lashes=False,
     cheek_x=0.30, cheek_y=-0.19, cheek_r=0.10, plate_a=0.44, plate_b=0.34, plate_cy=-0.10, plate_edge=0.30, plate_soft=1.0,
     iris="#33425E", iris_light="#8FB0D2", ring="#1E2434", pupil="#0A0D16", skin="#E8DAE0", lid_col="#D3CCD8", nose_col="#EE9A96", line_w=0.0044)
@@ -29,7 +29,7 @@ POSES = {
     "interact": dict(h=0.0, tilt=(-3, 0, 0), head=(-6, -10, -4), sq=(1, 1, 1)),
 }
 EXPR_DEFAULT = {"idle": "noah_drowsy", "happy": "joy", "sleep": "sleep", "interact": "love"}
-F.EXPRESSIONS.setdefault("noah_drowsy", dict(eyes="open", lid=0.20, lid_tilt=-3, mouth="smile", brows="none", blush=0.7))
+F.EXPRESSIONS.setdefault("noah_drowsy", dict(eyes="open", lid=0.16, lid_tilt=-3, mouth="smile", brows="none", blush=0.7))
 CLOSEUP = (1.30, 1.95)
 SHOT = dict(yaw=20, pitch=5, size=2.66, crop=None)
 LIGHT = dict(key=370, fill=85, rim=1250, top=340, world=0.40, key_col="#FFF0E0", fill_col="#DCE8FF",
@@ -281,7 +281,7 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
     cloth = U.velvet("NoaCape", "#5D7299", attr="skin_col", grain=0.5, scale=130, sss=0.08, sheen=0.5, sheen_tint="#DCE6FF", rough=0.74, bump=0.006)
 
     def cape(u, v):
-        a = math.radians(-78) + math.radians(336) * u
+        a = math.radians(-85) + math.radians(350) * u
         g = math.exp(-(((a + math.pi / 2) % (2 * math.pi) - 0) / 0.5) ** 2)
         rr = 0.300 + 0.175 * v ** 0.8 + 0.012 * math.sin(16 * a) * (0.6 + 0.4 * v)
         z = 0.800 + 0.030 * math.sin(a) - 0.225 * v + 0.008 * v * math.sin(8 * a + 1)
