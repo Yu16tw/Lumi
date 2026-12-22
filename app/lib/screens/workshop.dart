@@ -11,6 +11,7 @@ import '../core/island.dart' show IslandError;
 import '../data.dart';
 import '../widgets/fx.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/minigame_frame.dart' show PetalAmount;
 import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
@@ -225,6 +226,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
       const SectionTitle('配方'),
       const SizedBox(height: 6),
       for (final r in recipes) _recipe(r),
+      if ((life.snap.goods[kPetal] ?? 0) > 0) _petals(life.snap.goods[kPetal]!),
     ]);
   }
 
@@ -258,6 +260,35 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
       ]),
     );
   }
+
+  /// Moon petals from the greenhouse game.
+  Widget _petals(int have) => Container(
+        key: const Key('petal-trade'),
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        decoration: BoxDecoration(color: const Color(0xFFE9EFFD), borderRadius: BorderRadius.circular(20)),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              PetalAmount(have, need: kPetalTrade),
+              const SizedBox(height: 4),
+              const BundleRow(petalTrade, size: 12),
+            ]),
+          ),
+          FilledButton(
+            key: const Key('trade-petals'),
+            style: FilledButton.styleFrom(
+                backgroundColor: have >= kPetalTrade ? const Color(0xFF8FA8E8) : const Color(0xFFCDD5E8),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                minimumSize: const Size(0, 40)),
+            onPressed: () async {
+              final got = await _trade((x) => x.tradePetals(), Cue.craftDone);
+              if (got != null && mounted) _say('花瓣換成了碎片，亮晶晶的');
+            },
+            child: const Text('交換', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ]),
+      );
 
   Widget _recipe(Recipe r) {
     final open = r.level <= life.level;

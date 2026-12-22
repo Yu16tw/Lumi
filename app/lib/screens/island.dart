@@ -10,16 +10,25 @@ import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
 import '../core/island.dart';
 import '../core/lore.dart';
+import '../core/prefs.dart';
 import '../core/services.dart';
 import '../core/store.dart';
 import '../data.dart';
 import '../island/island_game.dart';
+import '../widgets/minimap.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
+import '../widgets/tour_card.dart';
 import '../widgets/ui.dart';
+import 'achievements.dart';
+import 'blueprints.dart';
 import 'codex.dart' show RoundBack;
+import 'island_camera.dart';
 import 'island_panels.dart';
 import 'mailbox.dart';
+import 'minigame_greenhouse.dart';
+import 'minigame_stargaze.dart';
+import 'notes.dart';
 import 'notice.dart';
 import 'workshop.dart';
 
@@ -65,6 +74,12 @@ class _IslandScreenState extends State<IslandScreen> {
   _Shelf _shelf = _Shelf.owned;
   String _shopCategory = 'cloud_homes';
   String _time = 'auto';
+  bool _photo = false;
+  int _tour = Prefs.tourDone;
+
+  /// Is the welcome gift still waiting? Null until the database has answered.
+  bool? _welcome;
+  final _view = GlobalKey();
 
   // gesture state
   double _zoomAtStart = 1;
@@ -77,6 +92,7 @@ class _IslandScreenState extends State<IslandScreen> {
   void initState() {
     super.initState();
     _time = store.prefs.islandTime;
+    _tour = store.prefs.tourStep;
     _load();
   }
 
@@ -101,7 +117,8 @@ class _IslandScreenState extends State<IslandScreen> {
         ..forcedPhase = _phaseOf(_time)
         ..saver = store.prefs.qualityMode == 'saver'
         ..farLowFps = store.prefs.farLowFps
-        ..particleDensity = store.prefs.particles / 100;
+        ..calm = store.prefs.reducedMotion
+        ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1);
       unawaited(Services.audio?.scene(game.phase.name));
       // the fountain, the greenhouse and the cloud sea get louder when the camera is close
       _ears = Timer.periodic(const Duration(milliseconds: 700), (_) {
@@ -119,6 +136,14 @@ class _IslandScreenState extends State<IslandScreen> {
         _life = IslandLife(EconomyRepo(store.db, catalog, clock: store.clock), store.prefs)..addListener(_onLife);
       });
       await _arrive(greet: true);
+      final welcome = await _life!.repo.welcomeWaiting;
+      if (!mounted) return;
+      setState(() => _welcome = welcome);
+      if (_tour == 0 && snap.placements.isNotEmpty) {
+        // someone who has long moved in needs no guide, but does get the gift
+        _setTour(Prefs.tourDone);
+        if (welcome) await _claimWelcome();
+      }
       _tick = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_arrive()));
       try {
         _lore = await Lore.load();
@@ -133,6 +158,9 @@ class _IslandScreenState extends State<IslandScreen> {
   void _onGameChange() {
     if (mounted) setState(() {});
   }
+
+  @visibleForTesting
+  IslandGame get gameForTest => _game!;
 
   // ------------------------------------------------------------ light management
 
@@ -243,8 +271,128 @@ class _IslandScreenState extends State<IslandScreen> {
     _toast(working ? '$name 開心地去幫忙了' : '$name 去散步了，想牠幫忙再叫牠就好');
   }
 
+  // ------------------------------------------------------------ first visit
+  bool get _touring => _tour < Prefs.tourDone;
+
+  /// Moves the guide on when the thing it talks about has happened.
+  void _tourDid(int step) {
+    if (_tour != step) return;
+    _setTour(step + 1);
+    cue(step + 1 == Prefs.tourDone ? Cue.levelUp : Cue.craftDone);
+    if (step + 1 == Prefs.tourDone) _toast('引導完成！這座島是你的了，慢慢玩就好');
+  }
+
+  void _setTour(int step) {
+    unawaited(store.prefs.setTourStep(step));
+    setState(() => _tour = step);
+  }
+
+  Future<void> _claimWelcome() async {
+    final b = await _trade((r) => r.claimWelcome());
+    if (!mounted) return;
+    setState(() => _welcome = false);
+    if (b != null && !b.isEmpty) {
+      cue(Cue.gift);
+      _toast('收下見面禮：${_plus(b)}');
+    }
+    _tourDid(0);
+  }
+
+  void _visitFriend() {
+    final g = _game!, c = worldToGrid(g.cam);
+    final near = g.actors.toList()
+      ..sort((a, b) => ((a.x - c.$1).abs() + (a.y - c.$2).abs()).compareTo((b.x - c.$1).abs() + (b.y - c.$2).abs()));
+    if (near.isNotEmpty) g.flyTo(near.first.x, near.first.y);
+  }
+
+  Widget _tourCard() => TourCard(
+        step: _tour,
+        gift: _tour == 0 && _welcome == true,
+        onSkip: () {
+          cue(Cue.closeSheet);
+          _setTour(Prefs.tourDone);
+          _toast('好的，想再看一次可以到「設定」重播引導');
+        },
+        actions: switch (_tour) {
+          0 => [(_welcome == true ? '收下見面禮' : '開始逛逛', const Key('tour-claim'), () => unawaited(_claimWelcome()))],
+          1 => [('帶我去擺放', const Key('tour-build'), () => _setBuild(true))],
+          2 => [('帶我去找牠', const Key('tour-friend'), _visitFriend)],
+          _ => [
+              ('手札', const Key('tour-notes'), () => unawaited(_openNotes())),
+              ('訂單板', const Key('tour-orders'), () => unawaited(_openWorkshop(tab: 1))),
+            ],
+        },
+      );
+
+  Future<void> _openNotes() async {
+    _tourDid(3);
+    await Navigator.of(context).push(fadeRoute(const NotesScreen()));
+  }
+
+  // ------------------------------------------------------------ more to do
+  Future<void> _play(Minigame g) async {
+    cue(Cue.openSheet);
+    await Navigator.of(context).push(fadeRoute(g == Minigame.stargaze ? StargazeScreen(life: _life!) : GreenhouseScreen(life: _life!)));
+    if (mounted) _syncGame();
+  }
+
+  Future<void> _openBlueprints() async {
+    cue(Cue.openSheet);
+    if (_build) _setBuild(false);
+    final changed = await Navigator.of(context).push<bool>(fadeRoute(BlueprintScreen(life: _life!, unlocked: {..._game!.grid.unlocked})));
+    if (changed != true || !mounted) return;
+    final snap = await _repo!.load();
+    if (!mounted) return;
+    _game!.rebuild(snap.placements);
+    setState(() => _inv = {...snap.inventory});
+    await _life!.refresh();
+  }
+
+  void _openCamera() {
+    cue(Cue.openSheet);
+    if (_build) _setBuild(false);
+    final g = _game!;
+    g
+      ..following = false
+      ..selectedPlacement = null
+      ..photoMode = true;
+    setState(() {
+      _selected = null;
+      _photo = true;
+    });
+  }
+
+  void _closeCamera() {
+    cue(Cue.closeSheet);
+    _game!
+      ..posing(null)
+      ..photoMode = false
+      ..forcedPhase = _phaseOf(_time);
+    setState(() => _photo = false);
+  }
+
+  Future<void> _more() async {
+    cue(Cue.openSheet);
+    final pick = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      backgroundColor: Lumi.cream,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+      builder: (c) => MoreSheet(entries: [
+        MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF9C84D6), () => unawaited(_play(Minigame.stargaze))),
+        MoreEntry('play-greenhouse', '晨露澆水', '約一分鐘・星露與花瓣', Icons.local_florist_rounded, const Color(0xFF6CB394), () => unawaited(_play(Minigame.greenhouse))),
+        MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF7FA8DE), () => unawaited(_openBlueprints())),
+        MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFE59BBE), _openCamera),
+        MoreEntry('open-achievements', '成就牆', '一起走過的里程碑', Icons.emoji_events_rounded, const Color(0xFFE0A33E),
+            () => unawaited(Navigator.of(context).push(fadeRoute(const AchievementScreen())))),
+      ]),
+    );
+    if (mounted) pick?.call();
+  }
+
   Future<void> _openWorkshop({int tab = 0}) async {
     cue(Cue.openSheet);
+    if (tab == 1) _tourDid(3);
     await Navigator.of(context).push(fadeRoute(WorkshopScreen(life: _life!, tab: tab)));
     if (mounted) _syncGame();
   }
@@ -295,6 +443,7 @@ class _IslandScreenState extends State<IslandScreen> {
     switch (kind) {
       case 'pet':
         voiceCue(id, 'pet');
+        _tourDid(2);
       case 'snack':
         cue(Cue.feedToss);
         cue(Cue.feedEat);
@@ -322,6 +471,8 @@ class _IslandScreenState extends State<IslandScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         behavior: SnackBarBehavior.floating,
+        // never on top of the guide and its buttons
+        margin: _touring ? EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.sizeOf(context).height * 0.42 + 24) : null,
         backgroundColor: warn ? const Color(0xFFF59AB5) : Lumi.deepLavender,
         content: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
         duration: const Duration(seconds: 2),
@@ -462,6 +613,11 @@ class _IslandScreenState extends State<IslandScreen> {
       g.setGhost(null);
       g.selectedPlacement = null;
       cue(Cue.place);
+      if (moving == null && _tour == 1) {
+        // back to the island, where the next step of the guide waits
+        _setBuild(false);
+        _tourDid(1);
+      }
       await _life?.refresh();
       if (mounted) setState(() {});
     } on IslandError catch (e) {
@@ -526,6 +682,7 @@ class _IslandScreenState extends State<IslandScreen> {
   }
 
   void _onTap(TapUpDetails d) {
+    if (_photo) return;
     final g = _game!;
     final p = d.localPosition;
     if (_build) {
@@ -588,7 +745,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   void _onLongPressStart(LongPressStartDetails d) {
     final g = _game!;
-    if (_build) return;
+    if (_build || _photo) return;
     final a = g.creatureAt(d.localPosition);
     if (a == null) return;
     if (store.prefs.haptics) HapticFeedback.selectionClick();
@@ -619,7 +776,7 @@ class _IslandScreenState extends State<IslandScreen> {
       body: game == null
           ? _loadingOrError()
           : Stack(fit: StackFit.expand, children: [
-              GameWidget(game: game),
+              RepaintBoundary(key: _view, child: GameWidget(game: game)),
               GestureDetector(
                 key: const Key('island-surface'),
                 behavior: HitTestBehavior.opaque,
@@ -631,15 +788,37 @@ class _IslandScreenState extends State<IslandScreen> {
                 onLongPressMoveUpdate: _onLongPressMove,
                 onLongPressEnd: _onLongPressEnd,
               ),
-              SafeArea(
-                child: Column(children: [
-                  _topBar(game),
-                  Expanded(
-                    child: Align(alignment: Alignment.topRight, child: _build || _drawerOpen(game) ? null : _shortcuts()),
-                  ),
-                  _bottom(game),
-                ]),
-              ),
+              if (_photo)
+                IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera)
+              else
+                SafeArea(
+                  child: Column(children: [
+                    _topBar(game),
+                    Expanded(
+                      child: Stack(children: [
+                        if (!_drawerOpen(game))
+                          Align(
+                            alignment: Alignment.topLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 10, 0, 0),
+                              child: Minimap(
+                                game: game,
+                                open: store.prefs.minimapOpen,
+                                onToggle: () {
+                                  cue(Cue.toggle);
+                                  unawaited(store.prefs.setMinimapOpen(!store.prefs.minimapOpen));
+                                  setState(() {});
+                                },
+                                onFly: game.flyTo,
+                              ),
+                            ),
+                          ),
+                        if (!_build && !_drawerOpen(game)) Align(alignment: Alignment.topRight, child: _shortcuts()),
+                      ]),
+                    ),
+                    _bottom(game),
+                  ]),
+                ),
             ]),
     );
   }
@@ -699,6 +878,7 @@ class _IslandScreenState extends State<IslandScreen> {
               badge: l.snap.newLetters + l.snap.gifts.length,
               color: const Color(0xFFE59BBE),
               onTap: _openMailbox),
+          IslandButton(key: const Key('open-more'), icon: Icons.apps_rounded, label: '更多', color: const Color(0xFF8E7BB5), onTap: _more),
         ]),
       ),
     );
@@ -789,6 +969,7 @@ class _IslandScreenState extends State<IslandScreen> {
     if (_drawerOpen(game)) return _placementPanel(game);
     final a = _selected == null ? null : game.actor(_selected!);
     if (a != null) return _creaturePanel(game, a);
+    if (_touring && _welcome != null) return _tourCard();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: HintBubble(
@@ -948,6 +1129,11 @@ class _IslandScreenState extends State<IslandScreen> {
             setState(() {});
           },
           onStore: () => unawaited(_storePlacement(p.id)),
+          onPlay: switch (d.category) {
+            'observatory' => () => unawaited(_play(Minigame.stargaze)),
+            'garden' => () => unawaited(_play(Minigame.greenhouse)),
+            _ => null,
+          },
         ),
       ),
     );

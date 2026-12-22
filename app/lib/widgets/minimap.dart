@@ -1,0 +1,217 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../core/economy/rules.dart' show Res;
+import '../core/island.dart';
+import '../data.dart';
+import '../island/island_game.dart';
+import 'res_ui.dart' show resColors;
+
+/// The whole 48 x 48 island at a glance: opened zones, where the buildings
+/// stand close together, the friends, everything that glows, and what the
+/// camera sees. A touch flies there.
+class Minimap extends StatefulWidget {
+  final IslandGame game;
+  final bool open;
+  final VoidCallback onToggle;
+  final void Function(double gx, double gy) onFly;
+  const Minimap({super.key, required this.game, required this.open, required this.onToggle, required this.onFly});
+
+  static const size = Size(164, 92);
+
+  /// Grid cell -> point on the map. Same directions as the island itself.
+  static Offset toMap(double gx, double gy, Size s) => Offset((gx - gy) / kGrid * s.width / 2 + s.width / 2, (gx + gy) / kGrid * s.height / 2);
+
+  static (double, double) toGrid(Offset p, Size s) {
+    final a = (p.dx - s.width / 2) / (s.width / 2) * kGrid, b = p.dy / (s.height / 2) * kGrid;
+    return ((a + b) / 2, (b - a) / 2);
+  }
+
+  @override
+  State<Minimap> createState() => _MinimapState();
+}
+
+class _MinimapState extends State<Minimap> {
+  final _beat = ValueNotifier<int>(0);
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // four times a second is plenty for walking friends and costs almost nothing
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (widget.open) _beat.value++;
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _beat.dispose();
+    super.dispose();
+  }
+
+  void _touch(Offset p) {
+    final (x, y) = Minimap.toGrid(p, Minimap.size);
+    widget.onFly(x.clamp(0, kGrid - 0.01).toDouble(), y.clamp(0, kGrid - 0.01).toDouble());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.open) {
+      return Material(
+        color: Colors.white.withValues(alpha: 0.9),
+        shape: const CircleBorder(side: BorderSide(color: Color(0xFFC9DDEB), width: 2)),
+        child: InkWell(
+          key: const Key('minimap-open'),
+          customBorder: const CircleBorder(),
+          onTap: widget.onToggle,
+          child: const Tooltip(message: '打開地圖', child: Padding(padding: EdgeInsets.all(11), child: Icon(Icons.map_rounded, size: 22, color: Color(0xFF7FA8DE)))),
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white, width: 2),
+        boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 12, offset: Offset(0, 4))],
+      ),
+      child: SizedBox(
+        width: Minimap.size.width,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            key: const Key('minimap-close'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: widget.onToggle,
+            child: const Row(children: [
+              Icon(Icons.map_rounded, size: 14, color: Color(0xFF7FA8DE)),
+              SizedBox(width: 4),
+              Expanded(child: Text('空島地圖', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Lumi.inkSoft))),
+              Icon(Icons.expand_less_rounded, size: 18, color: Lumi.inkSoft),
+            ]),
+          ),
+          const SizedBox(height: 3),
+          Semantics(
+            label: '空島地圖，點一下移動鏡頭',
+            child: GestureDetector(
+              key: const Key('minimap'),
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (d) => _touch(d.localPosition),
+              onPanUpdate: (d) => _touch(d.localPosition),
+              child: RepaintBoundary(
+                child: CustomPaint(size: Minimap.size, painter: MinimapPainter(widget.game, _beat, calm: MediaQuery.disableAnimationsOf(context))),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class MinimapPainter extends CustomPainter {
+  final IslandGame game;
+  final ValueNotifier<int> beat;
+  final bool calm;
+  MinimapPainter(this.game, this.beat, {this.calm = false}) : super(repaint: beat);
+
+  static const _block = 4;
+
+  /// Occupied cells per 4 x 4 block, 0..1: how closely the island is built up.
+  static Map<int, double> density(IslandGrid grid) {
+    final out = <int, double>{};
+    const n = kGrid ~/ _block;
+    for (final p in grid.placements.values) {
+      final d = grid.catalog[p.defId];
+      if (d == null) continue;
+      for (final c in grid.footprint(d, p.x, p.y)) {
+        final k = c.y ~/ _block * n + c.x ~/ _block;
+        out[k] = math.min(1, (out[k] ?? 0) + 1 / (_block * _block));
+      }
+    }
+    return out;
+  }
+
+  Path _tile(double x, double y, double n, Size s) => Path()
+    ..addPolygon([Minimap.toMap(x, y, s), Minimap.toMap(x + n, y, s), Minimap.toMap(x + n, y + n, s), Minimap.toMap(x, y + n, s)], true);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final edge = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    for (var zy = 0; zy < kZonesPerSide; zy++) {
+      for (var zx = 0; zx < kZonesPerSide; zx++) {
+        final open = game.grid.unlocked.contains(zoneId(zx, zy));
+        final t = _tile(zx * kZoneCells.toDouble(), zy * kZoneCells.toDouble(), kZoneCells.toDouble(), size);
+        canvas
+          ..drawPath(t, Paint()..color = open ? const Color(0xFFBFE3B4) : const Color(0xFFDCD5EC))
+          ..drawPath(t, edge);
+      }
+    }
+    const n = kGrid ~/ _block;
+    density(game.grid).forEach((k, v) {
+      canvas.drawPath(_tile(k % n * _block.toDouble(), k ~/ n * _block.toDouble(), _block.toDouble(), size),
+          Paint()..color = const Color(0xFF9C84D6).withValues(alpha: 0.18 + 0.55 * v));
+    });
+    for (final p in game.grid.placements.values) {
+      final d = game.catalog[p.defId];
+      if (d == null) continue;
+      canvas.drawCircle(Minimap.toMap(p.x + d.w / 2, p.y + d.h / 2, size), 1.3 + 0.35 * d.w, Paint()..color = const Color(0xFF7A5FB8));
+    }
+
+    // what the camera sees
+    final v = game.size;
+    if (v.x > 0) {
+      final corners = [
+        for (final c in [Offset.zero, Offset(v.x, 0), Offset(v.x, v.y), Offset(0, v.y)])
+          () {
+            final (x, y) = game.screenToGrid(c);
+            return Minimap.toMap(x, y, size);
+          }(),
+      ];
+      canvas
+        ..save()
+        ..clipRect(Offset.zero & size)
+        ..drawPath(Path()..addPolygon(corners, true), Paint()..color = Colors.white.withValues(alpha: 0.28))
+        ..drawPath(
+            Path()..addPolygon(corners, true),
+            Paint()
+              ..color = const Color(0xFF5B4560).withValues(alpha: 0.65)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4)
+        ..restore();
+    }
+
+    // things that glow: finds on the grass and buildings with a harvest
+    final pulse = calm ? 1.0 : 0.75 + 0.25 * math.sin(beat.value * 0.9);
+    void glow(Offset at, Color c) {
+      canvas
+        ..drawCircle(at, 4.6 * pulse, Paint()..color = c.withValues(alpha: 0.45))
+        ..drawCircle(at, 2.1, Paint()..color = Colors.white)
+        ..drawCircle(at, 1.5, Paint()..color = c);
+    }
+
+    for (final f in game.finds) {
+      glow(Minimap.toMap(f.x + 0.5, f.y + 0.5, size), resColors[f.res]!);
+    }
+    for (final id in game.harvests.keys) {
+      final p = game.grid.placements[id], d = p == null ? null : game.catalog[p.defId];
+      if (d != null) glow(Minimap.toMap(p!.x + d.w / 2, p.y + d.h / 2, size), resColors[Res.starlight]!);
+    }
+    for (final a in game.actors) {
+      final at = Minimap.toMap(a.x, a.y, size);
+      canvas
+        ..drawCircle(at, 3.7, Paint()..color = Colors.white)
+        ..drawCircle(at, 2.7, Paint()..color = a.creature.deep);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant MinimapPainter old) => old.game != game || old.calm != calm;
+}
