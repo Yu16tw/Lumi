@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// User preferences (SharedPreferences), versioned like the database: a newer
 /// app only ever adds missing defaults and never resets a value the user set.
 class Prefs {
-  static const version = 2;
+  static const version = 3;
   static const _exportable = <String>{
     'nickname',
     'default_companion',
@@ -22,6 +22,11 @@ class Prefs {
     'far_low_fps',
     'particles',
     'haptics',
+    'reduced_motion',
+    'high_contrast',
+    'minimap_open',
+    'tour_step',
+    'med_notice_seen',
   };
 
   final SharedPreferences sp;
@@ -57,7 +62,15 @@ class Prefs {
       await def('particles', 100);
       await def('haptics', true);
     }
-    // Future versions: `if (v < 3) { ... }`: add, never clear.
+    if (v < 3) {
+      // 1.4.0, second part: comfort, map, island guide, medicine notice
+      await def('reduced_motion', false);
+      await def('high_contrast', false);
+      await def('minimap_open', true);
+      await def('tour_step', 0);
+      await def('med_notice_seen', false);
+    }
+    // Future versions: `if (v < 4) { ... }`: add, never clear.
     if (v != version) await sp.setInt('prefs_version', version);
   }
 
@@ -110,6 +123,24 @@ class Prefs {
   Future<void> setParticles(int v) => sp.setInt('particles', v);
   bool get haptics => sp.getBool('haptics') ?? true;
   Future<void> setHaptics(bool v) => sp.setBool('haptics', v);
+
+  /// Comfort: fewer moving things, and a soft but stronger contrast.
+  bool get reducedMotion => sp.getBool('reduced_motion') ?? false;
+  Future<void> setReducedMotion(bool v) => sp.setBool('reduced_motion', v);
+  bool get highContrast => sp.getBool('high_contrast') ?? false;
+  Future<void> setHighContrast(bool v) => sp.setBool('high_contrast', v);
+
+  bool get minimapOpen => sp.getBool('minimap_open') ?? true;
+  Future<void> setMinimapOpen(bool v) => sp.setBool('minimap_open', v);
+
+  /// Step of the island guide, 0..3; [tourDone] when finished or skipped.
+  static const tourDone = 4;
+  int get tourStep => sp.getInt('tour_step') ?? 0;
+  Future<void> setTourStep(int v) => sp.setInt('tour_step', v);
+
+  /// "Only a personal record, no medical advice" has been read.
+  bool get medNoticeSeen => sp.getBool('med_notice_seen') ?? false;
+  Future<void> setMedNoticeSeen(bool v) => sp.setBool('med_notice_seen', v);
 
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);

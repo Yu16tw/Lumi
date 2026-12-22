@@ -473,3 +473,48 @@ bool bandOpen(PriceBand band, Set<String> unlockedZones) => switch (band) {
   PriceBand.large => unlockedZones.any((z) => zoneTier(z) != ZoneTier.start),
   PriceBand.legend => unlockedZones.any((z) => zoneTier(z) == ZoneTier.corner),
 };
+
+// ---------------------------------------------------------------- mini-games
+
+/// Two quiet one-minute games. There is no energy, no losing and no limit; the
+/// first few rounds of a day simply bring a bigger thank-you.
+enum Minigame { stargaze, greenhouse }
+
+const minigameNames = <Minigame, String>{Minigame.stargaze: '接流星・連星座', Minigame.greenhouse: '晨露澆水趣'};
+const kBigRewards = 3;
+
+/// Moon petals are kept with the workshop goods.
+const kPetal = 'moon_petal';
+const kPetalTrade = 5;
+const petalTrade = Bundle({Res.shard: 2, Res.starlight: 20});
+
+class RoundReward {
+  final Bundle bundle;
+  final int petals;
+
+  /// One of the [kBigRewards] generous rounds of the day.
+  final bool big;
+  const RoundReward(this.bundle, this.petals, this.big);
+}
+
+/// [score]: caught shooting stars, or harvested flowers. [special]: finished
+/// constellations, or moonflowers. [before]: rounds already played today.
+RoundReward rewardFor(Minigame g, int score, int special, int before) {
+  final big = before < kBigRewards;
+  score = score.clamp(0, 60);
+  special = special.clamp(0, 6);
+  return switch (g) {
+    Minigame.stargaze => RoundReward(
+      Bundle({
+        Res.starlight: big ? 8 + score + 6 * special : 5 + score ~/ 4,
+        if (big && special > 0) Res.shard: 1 + (special >= 3 ? 1 : 0),
+      }),
+      0,
+      big,
+    ),
+    Minigame.greenhouse => RoundReward(Bundle({Res.dew: big ? 2 + math.min(10, score ~/ 3) : 1 + math.min(3, score ~/ 10)}), big ? math.min(2, special) : 0, big),
+  };
+}
+
+/// Starlight and a little of everything for the very first visit.
+const welcomeGift = Bundle({Res.starlight: 120, Res.dew: 3, Res.cloud: 3});

@@ -35,6 +35,8 @@ const backupTables = [
   'letters',
   'stations',
   'economy_state',
+  'island_blueprints',
+  'minigame_records',
 ];
 
 class BackupError implements Exception {

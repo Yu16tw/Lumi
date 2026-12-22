@@ -72,6 +72,9 @@ bool canUnlockZone(String id, Set<String> unlocked) =>
 
 // ---------------------------------------------------------------- buildings
 
+/// Size of the whole collection.
+const kBuildingCount = 100;
+
 class BuildingDef {
   final String id, nameZh, category, categoryZh, baseMesh, unlockZone, palette, accent;
   final int w, h, res, cost, frames, fps;
@@ -408,9 +411,11 @@ class IslandRepo {
         (st['camera_y'] as num).toDouble(), (st['camera_zoom'] as num).toDouble(), inv, pl, cr, await starlightOf(db));
   }
 
-  Future<Set<String>> _unlocked(DatabaseExecutor txn) async {
+  Future<Set<String>> _unlocked(DatabaseExecutor txn) => unlockedZonesIn(txn);
+
+  static Future<Set<String>> unlockedZonesIn(DatabaseExecutor txn) async {
     final r = await txn.query('island_state', columns: ['unlocked_zones_json'], where: 'id = ?', whereArgs: [1]);
-    return {...(jsonDecode(r.first['unlocked_zones_json'] as String) as List).cast<String>(), ...kStartZones};
+    return {if (r.isNotEmpty) ...(jsonDecode(r.first['unlocked_zones_json'] as String) as List).cast<String>(), ...kStartZones};
   }
 
   /// Unlocks a zone and grants its building. Returns the granted building id.
