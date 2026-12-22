@@ -117,6 +117,22 @@ CREATURES = {
     },
 }
 
+# Extended colours of the ten friends (creatures_v2). Measured from the owner's reference
+# pictures with the neighbours cut away: k-means in Lab, eight colours, largest area first.
+# They include the light of the picture. "glow" is the colour of the parts that shine at night.
+FRIENDS10 = {
+    "lumia": {"coat": ["#623C1C", "#8C6446", "#E5AD78", "#FADAB6", "#AE6E3B", "#BA947A", "#331F0F", "#DA88A5"], "glow": "#FFE7C4", "glow_parts": "珍珠光球"},
+    "puffy": {"coat": ["#AF907F", "#211816", "#8B6C58", "#3E2F29", "#C2ACA7", "#644E3A", "#EBCCB5", "#727589"], "glow": "#FFD98A", "glow_parts": "金星吊飾（微光）"},
+    "fiona": {"coat": ["#99705E", "#9A5B38", "#C89F8B", "#F6DDC4", "#E29E69", "#502F23", "#B39CB3", "#6F6392"], "glow": "#8FC4FF", "glow_parts": "項鍊水晶、額花、耳墜、尾花"},
+    "noah": {"coat": ["#727691", "#5F5A69", "#9E9099", "#76574D", "#3B3745", "#B28776", "#E0C6BF", "#4F5891"], "glow": "#9FC2FF", "glow_parts": "法杖星、帽上星、翅膀"},
+    "milulu": {"coat": ["#C19676", "#F0CEB5", "#9E7E77", "#846785", "#C9A0A3", "#996449", "#705656", "#39211B"], "glow": "#8FC0FF", "glow_parts": "藍寶石、翅膀亮粉"},
+    "yulian": {"coat": ["#EFD4CC", "#896D8A", "#A68186", "#D0A694", "#BFA3B8", "#AB7362", "#6D5253", "#47304F"], "glow": "#FFE08C", "glow_parts": "星星棒、月牙、花籃"},
+    "nimo": {"coat": ["#B8B2AD", "#7D6F5E", "#8C908A", "#A79585", "#E5D3C2", "#4C453E", "#8E7085", "#AC8253"], "glow": "#FFD98A", "glow_parts": "蝴蝶結金星"},
+    "vera": {"coat": ["#A78A79", "#C0AEAC", "#755E51", "#ECD8CC", "#857D8E", "#D8A269", "#9B6B3D", "#30241F"], "glow": "#FFC46E", "glow_parts": "燈瓶燭火、鈴鐺"},
+    "doris": {"coat": ["#81505F", "#A57B69", "#7E533F", "#A35A39", "#D59365", "#F5CAAD", "#4E2A1B", "#A07590"], "glow": "#FFC46E", "glow_parts": "提燈、斗篷星屑"},
+    "chichiro": {"coat": ["#AD8165", "#CDA993", "#875B44", "#9D8A87", "#6B5F54", "#F9DCBC", "#463123", "#A0C0DE"], "glow": "#9FD0FF", "glow_parts": "蝴蝶、背包花"},
+}
+
 # Mushie cap variants (collectable colourways)
 MUSHIE_CAPS = {
     "peach": {"cap": "#F2A99A", "cap_dark": "#DE8A7E", "cap_spot": "#FFF4E8"},
