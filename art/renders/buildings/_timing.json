@@ -598,5 +598,13 @@
   "build_s": 0.6,
   "frame_s": 38.5,
   "total_s": 616.6
+ },
+ "water_wheel": {
+  "res": 768,
+  "spp": 192,
+  "frames": 16,
+  "build_s": 0.7,
+  "frame_s": 94.5,
+  "total_s": 1513.5
  }
 }
