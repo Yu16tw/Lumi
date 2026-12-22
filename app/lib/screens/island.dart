@@ -34,6 +34,8 @@ import 'achievements.dart';
 import 'blueprints.dart';
 import 'codex.dart' show RoundBack;
 import 'ground_shelf.dart';
+import '../core/blueprints.dart';
+import '../core/demo_layouts.dart';
 import 'island_camera.dart';
 import 'island_panels.dart';
 import 'mailbox.dart';
@@ -423,6 +425,19 @@ class _IslandScreenState extends State<IslandScreen> {
       _selected = null;
       _photo = true;
     });
+  }
+
+  /// Frames collected so far; anyone who already earned one gets it here too.
+  Future<List<Frame>> _myFrames() async {
+    final life = _life;
+    if (life == null) return const [];
+    final demos = DemoRepo(BlueprintRepo(life.repo));
+    await demos.award();
+    final mine = await demos.earned();
+    return [
+      for (final f in allFrames)
+        if (mine.contains(f.key)) f,
+    ];
   }
 
   void _closeCamera() {
@@ -977,7 +992,7 @@ class _IslandScreenState extends State<IslandScreen> {
                 ),
               ),
               if (_photo)
-                IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera)
+                IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera, frames: _myFrames)
               else
                 SafeArea(
                   child: Column(children: [

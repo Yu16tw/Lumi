@@ -99,6 +99,35 @@ void main() {
     expect(opened, ['notes', 'notice']);
   });
 
+  test('the 完成 button goes through the app, once; medicine is asked first', () async {
+    final w = await add('喝水', [600, 900]);
+    String nextOf(Map<String, Object> p) => (p['days']! as Map).cast<String, Map<String, String>>()['2026-12-30']!['next'] ?? '';
+    final first = nextOf(await HomeWidget.payloadOf(store));
+    expect(first, 'done:${w.id}|2026-12-30T10:00');
+    Future<int> stardust() async => ((await store.db.query('progress', where: "key = 'stardust'")).firstOrNull?['value'] as int?) ?? 0;
+
+    expect((await HomeWidget.complete(store, first)).$1, WidgetDone.done);
+    final earned = await stardust();
+    expect((await HomeWidget.complete(store, first)).$1, WidgetDone.already);
+    expect(await stardust(), earned, reason: 'never twice');
+    expect((await store.db.query('reminder_logs')).single['status'], 'done');
+    expect(nextOf(await HomeWidget.payloadOf(store)), 'done:${w.id}|2026-12-30T15:00');
+
+    for (final bad in ['done:999|2026-12-30T10:00', 'done:x', 'done:${w.id}|2026-12-29T10:00']) {
+      expect((await HomeWidget.complete(store, bad)).$1, WidgetDone.nothing, reason: bad);
+    }
+
+    final m = await add('吃藥', [700], cat: 'med', med: const MedInfo(name: '某某錠', dosage: '1', unit: '顆'));
+    expect((await HomeWidget.complete(store, 'done:${m.id}|2026-12-30T11:40')).$1, WidgetDone.ask);
+    expect(await store.db.query('med_intakes'), isEmpty);
+  });
+
+  test('another friend on another day, the same all day', () {
+    final week = [for (var i = 0; i < 10; i++) HomeWidget.friendOf(DateTime(2026, 12, 20 + i)).id];
+    expect(week.toSet().length, greaterThan(4));
+    expect(HomeWidget.friendOf(DateTime(2026, 12, 22, 1)).id, HomeWidget.friendOf(DateTime(2026, 12, 22, 23)).id);
+  });
+
   group('android side', () {
     const main = 'android/app/src/main';
     String read(String p) => File('$main/$p').readAsStringSync();
@@ -140,7 +169,7 @@ void main() {
       for (final r in ['ScheduledNotificationReceiver', 'ScheduledNotificationBootReceiver', 'ActionBroadcastReceiver']) {
         expect(manifest, contains(r));
       }
-      expect(RegExp('FLAG_IMMUTABLE').allMatches(kt).length, 2);
+      expect(RegExp('FLAG_IMMUTABLE').allMatches(kt).length, 2, reason: 'the one open() and the midnight alarm');
     });
 
     test('channel names agree on both sides', () {

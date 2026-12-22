@@ -92,10 +92,37 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
     if (a != null) unawaited(a.setActive(false).then((_) => a.setActive(true)));
   }
 
+  Future<void> _doneFromWidget(String target) async {
+    final store = _boot!.store!;
+    final (result, o) = await HomeWidget.complete(store, target);
+    final nav = navKey.currentState;
+    if (nav == null || !nav.mounted) return;
+    if (result == WidgetDone.ask) {
+      nav.popUntil((r) => r.isFirst);
+      nav.push(fadeRoute(const StarryNoticeScreen()));
+    }
+    final text = switch (result) {
+      WidgetDone.done => '「${o!.reminder.title}」記好了',
+      WidgetDone.already => '「${o!.reminder.title}」之前就記好了',
+      WidgetDone.ask => '這件是用藥，請看一眼再按完成',
+      WidgetDone.nothing => null,
+    };
+    if (text == null) return;
+    ScaffoldMessenger.maybeOf(nav.overlay!.context)?.showSnackBar(SnackBar(
+          content: Text(text),
+          behavior: SnackBarBehavior.floating,
+          action: result == WidgetDone.done ? SnackBarAction(label: '復原', onPressed: () => unawaited(store.undo(o!.reminder, o.at))) : null,
+        ));
+  }
+
   /// A button of the home screen widget.
   void _fromWidget(String target) {
     final nav = navKey.currentState;
     if (nav == null || _boot?.store == null) return;
+    if (target.startsWith(HomeWidget.kDone)) {
+      unawaited(_doneFromWidget(target));
+      return;
+    }
     final page = switch (target) { 'notes' => const NotesScreen(), 'notice' => const StarryNoticeScreen(), _ => null };
     if (page == null) return; // "home": the app is open, that is all
     nav.popUntil((r) => r.isFirst);

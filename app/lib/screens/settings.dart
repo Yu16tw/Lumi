@@ -229,6 +229,14 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                             '請每週匯出一次備份存到「檔案」；換手機或改裝 App 時可以匯入。',
                     style: const TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5),
                   ),
+                  if (kWebApp) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      '網頁版沒有桌面小工具。想一點就打開 LUMI，可以在 Safari 按「分享」再選「加入主畫面」。',
+                      key: Key('web-widget-note'),
+                      style: TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(children: [
                     Expanded(
