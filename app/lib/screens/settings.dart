@@ -12,14 +12,18 @@ import '../core/host.dart' show kWebApp;
 import '../core/db.dart';
 import '../core/festival.dart';
 import '../core/models.dart';
+import '../core/prefs.dart';
 import '../core/services.dart';
 import '../core/store.dart';
 import '../core/version.dart';
 import '../core/weather.dart';
 import '../data.dart';
 import '../widgets/book_button.dart';
+import '../widgets/comfort.dart';
 import '../widgets/med_notice.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/status_mark.dart';
+import '../widgets/study.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'festival_preview.dart';
@@ -474,11 +478,57 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       _card([
         _switch('減少動態', '飄浮的光點、循環動畫和鏡頭滑動會停下來，按了才動的動作照常', p.reducedMotion, p.setReducedMotion, key: const Key('reduced-motion')),
         _switch('高對比柔和模式', '文字和圖示更深、更清楚，仍然是柔和的色調', p.highContrast, p.setHighContrast, key: const Key('high-contrast')),
-        _switch('震動回饋', '抱起朋友、擺放建築、升級時輕輕震一下', p.haptics, p.setHaptics, key: const Key('haptics')),
+        _switch('震動回饋', '擺放建築、收下星光、摸摸朋友、完成提醒時輕輕震一下', p.haptics, p.setHaptics, key: const Key('haptics')),
+        if (kWebApp && defaultTargetPlatform == TargetPlatform.iOS)
+          const Text('這台裝置的瀏覽器不支援震動。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
         const SizedBox(height: 4),
-        const Text('文字大小跟著手機的「字型大小」設定。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+        _switch('色弱友善標記', '提醒狀態一直用形狀加文字區分；打開後標記更大、輪廓更深', p.boldMarks, p.setBoldMarks, key: const Key('bold-marks')),
+        const Wrap(spacing: 6, runSpacing: 6, children: [
+          StatusChip(OccStatus.pending),
+          StatusChip(OccStatus.done),
+          StatusChip(OccStatus.snoozed),
+          StatusChip(OccStatus.skipped),
+          StatusChip(OccStatus.unconfirmed),
+          MedMark(),
+        ]),
+        const SizedBox(height: 14),
+        const Text('字體大小', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+        const SizedBox(height: 6),
+        _textSizes(),
+        const SizedBox(height: 4),
+        const Text('會再乘上手機的「字型大小」設定。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
       ]),
     ];
+  }
+
+  /// Each choice shows a letter at the very size it gives.
+  Widget _textSizes() {
+    final phone = MediaQueryData.fromView(View.of(context)).textScaler;
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final size in Prefs.textSizes)
+        Semantics(
+          button: true,
+          selected: store.prefs.textSize == size,
+          label: '字體 $size%',
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: Key('text-size-$size'),
+            onTap: () => store.prefs.setTextSize(size).then((_) => store.touch()),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 80, minHeight: 72),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: studyPaper(
+                  color: store.prefs.textSize == size ? Lumi.lavender : Wood.paper,
+                  edge: store.prefs.textSize == size ? Wood.walnutDeep : Wood.line,
+                  inner: false),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('字', textScaler: Comfort.scaled(phone, size), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                Text('$size%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Lumi.inkSoft)),
+              ]),
+            ),
+          ),
+        ),
+    ]);
   }
 
   List<Widget> _qualitySection() {

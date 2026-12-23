@@ -89,7 +89,7 @@ class FriendStoryList extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12, height: 1.3, color: Lumi.inkSoft)),
                       const SizedBox(height: 5),
-                      Row(children: [
+                      Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                         const Icon(Icons.favorite_rounded, size: 14, color: Color(0xFFC0746A)),
                         Text(' ${_bond(f.id)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Lumi.ink)),
                         const SizedBox(width: 12),

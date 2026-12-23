@@ -11,11 +11,11 @@ Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
       reverseTransitionDuration: const Duration(milliseconds: 350),
       pageBuilder: (_, _, _) => page,
       transitionsBuilder: (context, a, _, child) {
-        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+        final c = CurvedAnimation(parent: a, curve: Curves.easeInOutCubic, reverseCurve: Curves.easeInOutCubic);
         if (MediaQuery.disableAnimationsOf(context)) return FadeTransition(opacity: c, child: child);
         return FadeTransition(
           opacity: c,
-          child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(c), child: child),
+          child: ScaleTransition(scale: Tween(begin: 0.98, end: 1.0).animate(c), child: child),
         );
       },
     );

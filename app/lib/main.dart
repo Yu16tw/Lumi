@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/cues.dart';
 import 'core/home_widget.dart';
 import 'core/services.dart';
 import 'data.dart';
@@ -95,6 +96,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
   Future<void> _doneFromWidget(String target) async {
     final store = _boot!.store!;
     final (result, o) = await HomeWidget.complete(store, target);
+    if (result == WidgetDone.done) touch(Feel.medium);
     final nav = navKey.currentState;
     if (nav == null || !nav.mounted) return;
     if (result == WidgetDone.ask) {

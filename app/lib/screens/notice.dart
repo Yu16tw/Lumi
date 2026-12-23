@@ -8,6 +8,7 @@ import '../core/store.dart';
 import '../data.dart';
 import '../widgets/fx.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/status_mark.dart';
 import '../widgets/sprite.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
@@ -340,6 +341,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
             Row(children: [
               CompanionFace(creature: r.companion, size: 22),
               const SizedBox(width: 6),
+              if (r.med != null) ...[const MedMark(), const SizedBox(width: 4)],
               Flexible(
                 child: Text(
                   r.med != null ? r.med!.summary : cat.name,
@@ -441,7 +443,10 @@ class _OccurrenceCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
               const SizedBox(height: 4),
-              StatusChip(st, text: chipText),
+              Wrap(spacing: 6, runSpacing: 4, children: [
+                if (r.med != null) const MedMark(),
+                StatusChip(st, text: chipText),
+              ]),
             ]),
           ),
           CompanionFace(
@@ -455,20 +460,20 @@ class _OccurrenceCard extends StatelessWidget {
               }),
         ]),
         const SizedBox(height: 8),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          if (open) ...[
-            _SmallButton(label: '稍後', icon: Icons.hourglass_top_rounded, onTap: () => onAct(o, OccStatus.snoozed)),
-            const SizedBox(width: 6),
-            _SmallButton(label: '略過', icon: Icons.redo_rounded, onTap: () => onAct(o, OccStatus.skipped)),
-            const SizedBox(width: 6),
-            _SmallButton(
-                label: '完成', icon: Icons.check_rounded, filled: true, onTap: () => onAct(o, OccStatus.done)),
-          ] else
-            TextButton(
-              onPressed: () => store.undo(r, o.at),
-              child: const Text('復原', style: TextStyle(color: Lumi.inkSoft)),
-            ),
-        ]),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, children: [
+            if (open) ...[
+              _SmallButton(label: '稍後', icon: Icons.hourglass_top_rounded, onTap: () => onAct(o, OccStatus.snoozed)),
+              _SmallButton(label: '略過', icon: Icons.redo_rounded, onTap: () => onAct(o, OccStatus.skipped)),
+              _SmallButton(label: '完成', icon: Icons.check_rounded, filled: true, onTap: () => onAct(o, OccStatus.done)),
+            ] else
+              TextButton(
+                onPressed: () => store.undo(r, o.at),
+                child: const Text('復原', style: TextStyle(color: Lumi.inkSoft)),
+              ),
+          ]),
+        ),
       ]),
     );
   }
@@ -519,6 +524,9 @@ Future<void> showReminderMoment(BuildContext context, Occurrence o,
   return showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
+    // tall enough for large letters; scrolls when even that is not
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) => Container(
       margin: const EdgeInsets.all(12),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
@@ -529,7 +537,7 @@ Future<void> showReminderMoment(BuildContext context, Occurrence o,
       ),
       child: SafeArea(
         top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(height: 150, child: SpriteAnimation(frames: c.frames(clips[0]), fps: 10, loop: true)),
           Text('${c.zh}送來一封星光信', style: const TextStyle(color: Lumi.inkSoft, fontSize: 13)),
           const SizedBox(height: 6),
@@ -543,6 +551,7 @@ Future<void> showReminderMoment(BuildContext context, Occurrence o,
             ),
           ]),
           const SizedBox(height: 4),
+          if (r.med != null) const Padding(padding: EdgeInsets.only(bottom: 4), child: MedMark()),
           Text(
             [
               hm(o.at.hour * 60 + o.at.minute),
@@ -585,7 +594,7 @@ Future<void> showReminderMoment(BuildContext context, Occurrence o,
               ),
             ),
           ]),
-        ]),
+        ])),
       ),
     ),
   );

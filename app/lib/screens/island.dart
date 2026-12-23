@@ -5,7 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../core/perf.dart';
 import '../core/cues.dart';
@@ -160,7 +160,9 @@ class _IslandScreenState extends State<IslandScreen> {
         ..weatherShown = store.prefs.weatherShown
         ..festival = store.prefs.festivalOn ? festivalAt(store.clock()) : null
         ..season = store.prefs.festivalOn ? seasonOf(store.clock()) : null
-        ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1);
+        ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1)
+        ..textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      game.arrive();
       final seed = await _weatherSeed();
       if (!mounted) return;
       game.weatherOf = (forced) => weatherAt(store.clock(), seed, choice: weatherChoiceOf(store.prefs.weatherMode), forced: forced);
@@ -1014,7 +1016,9 @@ class _IslandScreenState extends State<IslandScreen> {
   // ------------------------------------------------------------ gestures
 
   void _onScaleStart(ScaleStartDetails d) {
-    final g = _game!..stopSkit();
+    final g = _game!
+      ..stopSkit()
+      ..stopGlide();
     _zoomAtStart = g.zoom;
     _lastFocal = d.localFocalPoint;
     _draggingGhost = false;
@@ -1107,6 +1111,7 @@ class _IslandScreenState extends State<IslandScreen> {
     }
     final a = g.creatureAt(p);
     if (a != null) {
+      touch(Feel.light);
       unawaited(g.pet(a));
       g.selectedPlacement = null;
       setState(() => _selected = a.id);
@@ -1151,7 +1156,7 @@ class _IslandScreenState extends State<IslandScreen> {
     if (_build || _photo) return;
     final a = g.creatureAt(d.localPosition);
     if (a == null) return;
-    if (store.prefs.haptics) HapticFeedback.selectionClick();
+    touch();
     _held = a;
     voiceCue(a.id, 'pickup');
     g.pickUp(a, d.localPosition);
@@ -1173,7 +1178,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final game = _game;
+    final game = _game?..textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return Scaffold(
       backgroundColor: const Color(0xFFCFE6F5),
       body: game == null
@@ -1450,7 +1455,10 @@ class _IslandScreenState extends State<IslandScreen> {
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-          _action('摸摸', Icons.back_hand_rounded, () => game.pet(a), key: const Key('act-pet')),
+          _action('摸摸', Icons.back_hand_rounded, () {
+            touch(Feel.light);
+            game.pet(a);
+          }, key: const Key('act-pet')),
           _action('餵點心', Icons.cake_rounded, () => game.feed(a), key: const Key('act-feed')),
           _action(isCompanion ? '停止散步' : '一起散步', Icons.directions_walk_rounded, () async {
             if (isCompanion) {

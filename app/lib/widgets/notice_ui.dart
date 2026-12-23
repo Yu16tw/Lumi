@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/models.dart';
 import '../data.dart';
+import 'status_mark.dart';
 import 'study.dart';
 
 /// Small icons a reminder can wear. Keys are stored in the database.
@@ -95,14 +96,6 @@ const statusColors = <OccStatus, Color>{
   OccStatus.unconfirmed: Color(0xFFF6DCE4),
 };
 
-const statusIcons = <OccStatus, IconData>{
-  OccStatus.pending: Icons.mail_outline_rounded,
-  OccStatus.done: Icons.check_circle_rounded,
-  OccStatus.snoozed: Icons.hourglass_top_rounded,
-  OccStatus.skipped: Icons.redo_rounded,
-  OccStatus.unconfirmed: Icons.help_outline_rounded,
-};
-
 class StatusChip extends StatelessWidget {
   final OccStatus status;
   final String? text;
@@ -111,11 +104,12 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = statusColors[status]!;
+    final bold = boldMarks;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: ShapeDecoration(color: c, shape: StudyBorder(cut: 4, inner: false, side: BorderSide(color: deepen(c, 0.3), width: 0.8))),
+      decoration: ShapeDecoration(color: c, shape: StudyBorder(cut: 4, inner: false, side: BorderSide(color: deepen(c, bold ? 0.7 : 0.3), width: bold ? 1.6 : 0.8))),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(statusIcons[status], size: 14, color: deepen(c, 0.6)),
+        StatusMark(status, color: deepen(c, bold ? 0.85 : 0.6)),
         const SizedBox(width: 4),
         Flexible(
           child: Text(text ?? statusLabels[status]!,

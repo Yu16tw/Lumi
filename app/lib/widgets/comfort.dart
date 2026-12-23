@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/services.dart';
@@ -27,6 +29,15 @@ class Comfort extends StatelessWidget {
     return Color.from(alpha: c.a, red: f(c.r), green: f(c.g), blue: f(c.b));
   }
 
+  /// The phone's font size times LUMI's own, never above [kMaxText] and never
+  /// below what the phone asks for.
+  static const kMaxText = 2.0;
+  static TextScaler scaled(TextScaler phone, int percent) {
+    if (percent == 100) return phone;
+    final own = phone.scale(14) / 14;
+    return TextScaler.linear(math.max(own, math.min(own * percent / 100, kMaxText)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = store ?? (Services.ready ? Services.store : null);
@@ -38,7 +49,7 @@ class Comfort extends StatelessWidget {
         final still = mq.disableAnimations || p.reducedMotion;
         // the filter always stays in the tree, so switching it never loses a page
         return MediaQuery(
-          data: mq.copyWith(disableAnimations: still, highContrast: mq.highContrast || p.highContrast),
+          data: mq.copyWith(textScaler: scaled(mq.textScaler, p.textSize), disableAnimations: still, highContrast: mq.highContrast || p.highContrast),
           child: ColorFiltered(
             colorFilter: p.highContrast ? const ColorFilter.matrix(matrix) : const ColorFilter.mode(Color(0x00000000), BlendMode.dst),
             child: child,

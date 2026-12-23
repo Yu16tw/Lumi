@@ -5,6 +5,7 @@ import '../core/services.dart';
 import '../core/store.dart';
 import '../data.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/status_mark.dart';
 import '../widgets/ui.dart';
 import '../widgets/study.dart';
 
@@ -200,9 +201,11 @@ class _RecordsViewState extends State<RecordsView> {
             if (o.reminder.med != null)
               Text(o.reminder.med!.summary,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+            const SizedBox(height: 4),
+            // under the name, so large letters never push it off the card
+            Wrap(spacing: 6, runSpacing: 4, children: [if (o.reminder.med != null) const MedMark(), StatusChip(st)]),
           ]),
         ),
-        StatusChip(st),
       ]),
     );
   }
@@ -252,6 +255,7 @@ class _StatCard extends StatelessWidget {
             ),
           ),
         ]),
+        const Text('長條裡的深色框＝完成', style: TextStyle(fontSize: 11, color: Lumi.inkSoft)),
         const SizedBox(height: 10),
         SizedBox(
           height: 60 + textRoom(context, 10.5),
@@ -268,8 +272,11 @@ class _StatCard extends StatelessWidget {
                     child: FractionallySizedBox(
                       heightFactor: (d.due + d.pending) == 0 ? 0 : d.done / (d.due + d.pending),
                       child: Container(
+                        // the dark rim tells "done" from the rest without colour
                         decoration: BoxDecoration(
-                            color: const Color(0xFF9FD0AA), borderRadius: BorderRadius.circular(6)),
+                            color: const Color(0xFF9FD0AA),
+                            border: Border.all(color: const Color(0xFF34573F), width: 1.4),
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                   ),

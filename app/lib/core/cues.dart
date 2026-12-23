@@ -44,14 +44,42 @@ enum Cue {
 
 void cue(Cue c) {
   unawaited(Services.audio?.play(c.sound));
-  if (_felt.contains(c)) touch();
+  final f = feelOf(c);
+  if (f != null) touch(f);
 }
 
-/// Moments that can also be felt, as long as the switch in the settings is on.
-const _felt = {Cue.place, Cue.zone, Cue.upgrade, Cue.levelUp, Cue.constellation, Cue.shutter, Cue.craftDone};
+/// The three strengths of a vibration.
+enum Feel { tick, light, medium }
 
-void touch() {
-  if (Services.ready && Services.store.prefs.haptics) unawaited(HapticFeedback.selectionClick());
+/// What a moment feels like; null stays still (mistakes, skipping, putting off).
+Feel? feelOf(Cue c) => switch (c) {
+      Cue.flip => Feel.tick,
+      // putting something down, picking something up, collecting
+      Cue.place || Cue.harvest || Cue.find || Cue.catchStar || Cue.gift || Cue.craftDone || Cue.shutter => Feel.light,
+      // a reminder done, an order delivered, something grew
+      Cue.noticeDone || Cue.medTaken || Cue.deliver || Cue.upgrade || Cue.levelUp || Cue.zone || Cue.constellation => Feel.medium,
+      _ => null,
+    };
+
+/// Two vibrations are never closer together than this.
+const kHapticGap = Duration(milliseconds: 80);
+
+DateTime _felt = DateTime.fromMillisecondsSinceEpoch(0);
+
+/// The time used to space vibrations; tests move it by hand.
+DateTime Function() hapticClock = DateTime.now;
+
+/// The only place that vibrates, and only while the switch in the settings is on.
+void touch([Feel feel = Feel.tick]) {
+  if (!Services.ready || !Services.store.prefs.haptics) return;
+  final now = hapticClock();
+  if (now.difference(_felt).abs() < kHapticGap) return;
+  _felt = now;
+  unawaited(switch (feel) {
+    Feel.tick => HapticFeedback.selectionClick(),
+    Feel.light => HapticFeedback.lightImpact(),
+    Feel.medium => HapticFeedback.mediumImpact(),
+  });
 }
 
 /// Voice of a friend ('pet', 'happy', 'pickup', 'sleep'), or a soft greeting

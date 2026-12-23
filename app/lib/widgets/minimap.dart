@@ -212,27 +212,37 @@ class MinimapPainter extends CustomPainter {
 
     // things that glow: finds on the grass and buildings with a harvest
     final pulse = calm ? 1.0 : 0.75 + 0.25 * math.sin(beat.value * 0.9);
-    void glow(Offset at, Color c) {
+    final rim = Paint()..color = Colors.white;
+    // finds are diamonds, harvests are drops, friends are dots: told apart without colour
+    void glow(Offset at, Color c, Path Function(Offset, double) shape) {
       canvas
-        ..drawCircle(at, 4.6 * pulse, Paint()..color = c.withValues(alpha: 0.45))
-        ..drawCircle(at, 2.1, Paint()..color = Colors.white)
-        ..drawCircle(at, 1.5, Paint()..color = c);
+        ..drawCircle(at, 5.2 * pulse, Paint()..color = c.withValues(alpha: 0.35))
+        ..drawPath(shape(at, 4.4), rim)
+        ..drawPath(shape(at, 3.2), Paint()..color = Color.lerp(c, Lumi.ink, 0.25)!);
     }
 
     for (final f in game.finds) {
-      glow(Minimap.toMap(f.x + 0.5, f.y + 0.5, size), resColors[f.res]!);
+      glow(Minimap.toMap(f.x + 0.5, f.y + 0.5, size), resColors[f.res]!, diamondMark);
     }
     for (final id in game.harvests.keys) {
       final p = game.grid.placements[id], d = p == null ? null : game.catalog[p.defId];
-      if (d != null) glow(Minimap.toMap(p!.x + d.w / 2, p.y + d.h / 2, size), resColors[Res.starlight]!);
+      if (d != null) glow(Minimap.toMap(p!.x + d.w / 2, p.y + d.h / 2, size), resColors[Res.starlight]!, dropMark);
     }
     for (final a in game.actors) {
       final at = Minimap.toMap(a.x, a.y, size);
       canvas
-        ..drawCircle(at, 3.7, Paint()..color = Colors.white)
+        ..drawCircle(at, 3.7, rim)
         ..drawCircle(at, 2.7, Paint()..color = a.creature.deep);
     }
   }
+
+  static Path diamondMark(Offset at, double r) => Path()..addPolygon([at + Offset(0, -r), at + Offset(r, 0), at + Offset(0, r), at + Offset(-r, 0)], true);
+
+  static Path dropMark(Offset at, double r) => Path()
+    ..moveTo(at.dx, at.dy - r * 1.35)
+    ..lineTo(at.dx + r * 0.82, at.dy)
+    ..arcToPoint(Offset(at.dx - r * 0.82, at.dy), radius: Radius.circular(r * 0.82), largeArc: true)
+    ..close();
 
   @override
   bool shouldRepaint(covariant MinimapPainter old) => old.game != game || old.calm != calm;

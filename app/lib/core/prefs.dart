@@ -35,12 +35,13 @@ class Prefs {
     'ambience_on',
     'festival_on',
     'text_size',
+    'bold_marks',
   };
 
   static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step', 'text_size'};
   static const _switches = {
     'onboarded', 'audio_muted', 'island_notices', 'far_low_fps', 'haptics', 'reduced_motion', 'high_contrast', //
-    'minimap_open', 'book_tour_seen', 'med_notice_seen', 'ambience_on', 'festival_on', 'weather_show',
+    'minimap_open', 'book_tour_seen', 'med_notice_seen', 'ambience_on', 'festival_on', 'weather_show', 'bold_marks',
   };
 
   final SharedPreferences sp;
@@ -85,11 +86,12 @@ class Prefs {
       await def('med_notice_seen', false);
     }
     if (v < 4) {
-      // 1.5.0: weather, its sound, festivals and text size
+      // 1.5.0: weather, its sound, festivals and comfort
       await def('weather_mode', 'auto');
       await def('ambience_on', true);
       await def('festival_on', true);
       await def('text_size', 100);
+      await def('bold_marks', false);
     }
     // Future versions: `if (v < 5) { ... }`: add, never clear.
     if (v != version) await sp.setInt('prefs_version', version);
@@ -159,6 +161,10 @@ class Prefs {
   Future<void> setReducedMotion(bool v) => sp.setBool('reduced_motion', v);
   bool get highContrast => sp.getBool('high_contrast') ?? false;
   Future<void> setHighContrast(bool v) => sp.setBool('high_contrast', v);
+
+  /// Larger, darker status marks. Their shapes tell them apart either way.
+  bool get boldMarks => sp.getBool('bold_marks') ?? false;
+  Future<void> setBoldMarks(bool v) => sp.setBool('bold_marks', v);
 
   bool get minimapOpen => sp.getBool('minimap_open') ?? true;
   Future<void> setMinimapOpen(bool v) => sp.setBool('minimap_open', v);

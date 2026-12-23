@@ -31,6 +31,7 @@ import 'festival_paint.dart';
 import 'moods.dart';
 import 'roaming.dart';
 import 'scenery.dart';
+import 'camera_glide.dart';
 import 'weather_paint.dart';
 
 export 'day_phase.dart';
@@ -492,7 +493,28 @@ class IslandGame extends FlameGame {
   double _liftOf(int x, int y) => kRise * grid.ground.heightAt(x, y);
   Offset _middleOf(Placement p, BuildingDef d) => gridToWorld(p.x + d.w / 2, p.y + d.h / 2) - Offset(0, _liftOf(p.x, p.y));
 
-  Offset? _camGoal;
+  CameraGlide? _glide;
+  double _glideT = 0;
+
+  /// The app's font size, for the words drawn on the island itself.
+  double textScale = 1;
+
+  void _glideTo(Offset to, {double? toZoom}) {
+    _glide = CameraGlide(from: cam, to: to, fromZoom: zoom, toZoom: toZoom ?? zoom);
+    _glideT = 0;
+  }
+
+  /// A finger on the island takes over from wherever the camera is now.
+  void stopGlide() => _glide = null;
+
+  /// Walking in: from a little further out to where the player left off.
+  void arrive() {
+    if (calm) return;
+    final z = zoom;
+    zoom = (z * 0.9).clamp(kMinZoom, kMaxZoom);
+    _glide = CameraGlide(from: cam, to: cam, fromZoom: zoom, toZoom: z, seconds: 0.6);
+    _glideT = 0;
+  }
 
   /// Glides until a building stands in the upper part of the screen, so the
   /// drawer below never hides it. Any drag of the player takes over.
@@ -500,11 +522,11 @@ class IslandGame extends FlameGame {
     final p = grid.placements[id];
     if (p == null || size.y <= 0) return;
     final d = catalog[p.defId]!;
-    _camGoal = _middleOf(p, d) + Offset(0, size.y * 0.20 / zoom);
+    _glideTo(_middleOf(p, d) + Offset(0, size.y * 0.20 / zoom));
   }
 
   /// Glides to a place on the island (map, guide).
-  void flyTo(double gx, double gy) => _camGoal = gridToWorld(gx, gy);
+  void flyTo(double gx, double gy) => _glideTo(gridToWorld(gx, gy));
 
   // ---- postcard camera
   /// Only the island itself: no bubbles, labels, finds or ranges.
@@ -577,7 +599,7 @@ class IslandGame extends FlameGame {
   }
 
   void panBy(Offset screenDelta) {
-    _camGoal = null;
+    stopGlide();
     cam -= screenDelta / zoom;
     _keepInSight();
   }
@@ -589,6 +611,7 @@ class IslandGame extends FlameGame {
   }
 
   void zoomAt(double newZoom, Offset focal) {
+    stopGlide();
     final before = screenToWorld(focal);
     zoom = newZoom.clamp(kMinZoom, kMaxZoom);
     final after = screenToWorld(focal);
@@ -598,7 +621,8 @@ class IslandGame extends FlameGame {
 
   void persistCamera() {
     final g = worldToGrid(cam);
-    onPersistCamera(g.$1, g.$2, zoom);
+    // leaving while still gliding in keeps the zoom the player chose
+    onPersistCamera(g.$1, g.$2, _glide?.toZoom ?? zoom);
   }
 
   /// Visible cell range (+2-cell buffer): the only cells, buildings and
@@ -652,10 +676,13 @@ class IslandGame extends FlameGame {
       p.update(dt);
     }
     _particles.removeWhere((p) => p.shouldRemove);
-    final goal = _camGoal;
-    if (goal != null) {
-      cam = calm ? goal : Offset.lerp(cam, goal, 1 - math.exp(-5.5 * dt))!;
-      if ((cam - goal).distance < 0.5) _camGoal = null;
+    final glide = _glide;
+    if (glide != null) {
+      _glideT += dt;
+      final (at, z) = glide.at(calm ? glide.seconds : _glideT);
+      cam = at;
+      zoom = z;
+      if (calm || _glideT >= glide.seconds) _glide = null;
     }
     for (final p in _pops) {
       p.age += dt;
@@ -1658,6 +1685,7 @@ class IslandGame extends FlameGame {
             text: p.text,
             style: TextStyle(color: Lumi.ink.withValues(alpha: fade), fontSize: 14, fontWeight: FontWeight.w800)),
         textDirection: TextDirection.ltr,
+        textScaler: TextScaler.linear(textScale),
       )..layout();
       final r = Rect.fromCenter(center: at, width: tp.width + 22, height: tp.height + 10);
       canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(14)),
@@ -1851,6 +1879,7 @@ class IslandGame extends FlameGame {
           style: TextStyle(color: color, fontSize: big ? 26 : 22, fontWeight: FontWeight.w800, height: 1.25)),
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
+      textScaler: TextScaler.linear(textScale),
     )..layout();
     final r = Rect.fromCenter(center: c, width: tp.width + 36, height: tp.height + 18);
     canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(22)),
@@ -2471,8 +2500,22 @@ class IslandGame extends FlameGame {
               ..color = c
               ..style = PaintingStyle.stroke
               ..strokeWidth = 2.2 / zoom);
+        if (bad && color != const Color(0xFFFFE9A8)) _cross(canvas, cx, cy);
       }
     }
+  }
+
+  /// "Not here" as a shape too, not only as pink: a dark cross on the cell.
+  void _cross(Canvas canvas, int x, int y) {
+    final at = _cellPath(x, y).getBounds();
+    final r = Rect.fromCenter(center: at.center, width: at.width * 0.36, height: at.height * 0.36);
+    final line = Paint()
+      ..color = const Color(0xFF5B2A44)
+      ..strokeWidth = 3 / zoom
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawLine(r.topLeft, r.bottomRight, line)
+      ..drawLine(r.topRight, r.bottomLeft, line);
   }
 
   void _drawBubbles(Canvas canvas) {
@@ -2494,9 +2537,10 @@ class IslandGame extends FlameGame {
       final tp = TextPainter(
         text: TextSpan(text: b, style: const TextStyle(color: Lumi.ink, fontSize: 13, height: 1.3)),
         textDirection: TextDirection.ltr,
+        textScaler: TextScaler.linear(textScale),
         maxLines: 2,
         ellipsis: '…',
-      )..layout(maxWidth: 170);
+      )..layout(maxWidth: math.min(170 * textScale, size.x - 36));
       final top = feetScreen - Offset(0, 76 * zoom + 16 + tp.height);
       // the whole bubble stays on the screen, the tail points at the friend
       final wide = tp.width + 20;

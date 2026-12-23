@@ -88,10 +88,12 @@ void main() {
       final w = World();
       await w.open(tester, xp: xpForLevel(6));
       await furnish(tester, w);
-      for (final text in [1.3, 1.5]) {
+      // the phone's own font size, then LUMI's 130% on top of it
+      for (final (text, own) in [(1.3, 100), (1.5, 100), (1.0, 130), (1.5, 130)]) {
         tester.platformDispatcher.textScaleFactorTestValue = text;
+        await tester.runAsync(() => Services.store.prefs.setTextSize(own));
         await tester.pumpWidget(MaterialApp(
-          key: ValueKey(text),
+          key: ValueKey('$text/$own'),
           builder: (_, child) => Comfort(child: child!),
           home: e.value(w),
         ));
@@ -116,12 +118,62 @@ void main() {
             await tester.pump(const Duration(milliseconds: 80));
           }
         }
-        expect(tester.takeException(), isNull, reason: '${e.key} at $text');
+        expect(tester.takeException(), isNull, reason: '${e.key} at $text/$own');
       }
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       await w.close(tester);
     });
   }
+
+  testWidgets('the sheet of a reminder fits at 130% and more', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final w = World();
+    await w.open(tester);
+    await furnish(tester, w);
+    final pill = Services.store.reminders.firstWhere((r) => r.med != null);
+    for (final text in [1.0, 1.5]) {
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      await tester.runAsync(() => Services.store.prefs.setTextSize(130));
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(text),
+        builder: (_, child) => Comfort(child: child!),
+        home: Builder(
+            builder: (c) => TextButton(
+                onPressed: () => showReminderMoment(c, Occurrence(pill, atMinute(w.clock.now, 510), null), onAct: (_, _) async {}),
+                child: const Text('open'))),
+      ));
+      await tester.tap(find.text('open'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(tester.takeException(), isNull, reason: 'sheet at $text');
+    }
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await w.close(tester);
+  });
+
+  testWidgets('text size: a choice in the settings, at once, never above 2.0', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    for (final (phone, percent, want) in [(1.0, 100, 1.0), (1.0, 115, 1.15), (1.3, 130, 1.69), (1.5, 130, 1.95), (1.8, 130, 2.0), (2.4, 130, 2.4)]) {
+      expect(Comfort.scaled(TextScaler.linear(phone), percent).scale(100), closeTo(want * 100, 0.01), reason: '$phone x $percent');
+    }
+    final w = World();
+    await w.open(tester, tour: 4);
+    await tester.pumpWidget(MaterialApp(builder: (_, child) => Comfort(child: child!), home: const SettingsScreen()));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.scrollUntilVisible(k('text-size-130'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(k('text-size-130'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(k('text-size-130'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(Services.store.prefs.textSize, 130);
+    expect(MediaQuery.textScalerOf(tester.element(k('text-size-130'))).scale(10), closeTo(13, 0.01));
+    await w.close(tester);
+  });
 
   testWidgets('comfort switches work at once and everywhere', (tester) async {
     tester.view.physicalSize = const Size(1080, 2280);
