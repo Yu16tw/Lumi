@@ -1,5 +1,7 @@
 # 進度紀錄
 
+- 2026-12-23：地形美化計畫寫好了，見 [plan_terrain_polish.md](plan_terrain_polish.md)（只有規劃，尚未實作）。
+
 ## 晨間簡報（第二輪，2026-12-22）
 
 分支 `feat/v1.4-management`，已全部推上，**沒有併回主分支**，沒有打包 APK、沒有部署網頁。
