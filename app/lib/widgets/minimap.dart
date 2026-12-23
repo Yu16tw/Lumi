@@ -19,7 +19,10 @@ class Minimap extends StatefulWidget {
   final bool open;
   final VoidCallback onToggle;
   final void Function(double gx, double gy) onFly;
-  const Minimap({super.key, required this.game, required this.open, required this.onToggle, required this.onFly});
+
+  /// Opens 《雲海圖鑑》; no button without it (a friend's island has none).
+  final VoidCallback? onAtlas;
+  const Minimap({super.key, required this.game, required this.open, required this.onToggle, required this.onFly, this.onAtlas});
 
   static const size = Size(164, 92);
 
@@ -104,6 +107,20 @@ class _MinimapState extends State<Minimap> {
               ),
             ),
           ),
+          if (widget.onAtlas != null)
+            InkWell(
+              key: const Key('minimap-atlas'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: widget.onAtlas,
+              child: const Padding(
+                padding: EdgeInsets.only(top: 8, bottom: 2),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(Icons.public_rounded, size: 16, color: Color(0xFF6F869C)),
+                  SizedBox(width: 4),
+                  Flexible(child: Text('雲海圖鑑', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Lumi.ink))),
+                ]),
+              ),
+            ),
         ]),
       ),
     );

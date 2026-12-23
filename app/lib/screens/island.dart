@@ -34,6 +34,7 @@ import '../data.dart';
 import '../island/island_game.dart';
 import '../island/roaming.dart' show everyLine;
 import '../widgets/minimap.dart';
+import 'atlas.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
 import '../widgets/book_button.dart';
@@ -1273,6 +1274,7 @@ class _IslandScreenState extends State<IslandScreen> {
                                   setState(() {});
                                 },
                                 onFly: game.flyTo,
+                                onAtlas: () => AtlasScreen.open(context, unlocked: game.grid.unlocked, catalog: _catalog),
                               ),
                             ),
                           ),

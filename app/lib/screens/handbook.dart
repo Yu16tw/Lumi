@@ -16,6 +16,7 @@ import '../island/day_phase.dart';
 import '../island/roaming.dart';
 import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
+import 'atlas.dart';
 import 'codex.dart' show RoundBack;
 import 'friend_story.dart';
 import 'island_panels.dart' show BuildingThumb;
@@ -119,6 +120,12 @@ class _HandbookScreenState extends State<HandbookScreen> {
                 const Expanded(
                   child: Text('學院手冊',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                ),
+                IconButton(
+                  key: const Key('handbook-atlas'),
+                  tooltip: '雲海圖鑑',
+                  icon: const Icon(Icons.public_rounded, color: Lumi.ink),
+                  onPressed: () => AtlasScreen.open(context, catalog: widget.book?.catalog),
                 ),
                 IconButton(
                   key: const Key('handbook-toc'),
@@ -236,7 +243,7 @@ List<HandbookPage> handbookPages(StoryBook book, void Function(int chapter) goTo
       HandbookPage(
           0,
           '目錄',
-          (_) => _sheet('給新同學的一封信', [
+          (context) => _sheet('給新同學的一封信', [
                 _p('歡迎來到雲上的魔法學院。這本手冊不趕時間，好奇什麼，再翻到哪一章就好。'),
                 for (var i = 0; i < handbookChapters.length; i++)
                   ListTile(
@@ -247,6 +254,16 @@ List<HandbookPage> handbookPages(StoryBook book, void Function(int chapter) goTo
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => goTo(i + 1),
                   ),
+                const Divider(height: 12),
+                ListTile(
+                  key: const Key('handbook-toc-atlas'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CircleAvatar(backgroundColor: Lumi.lavender, child: Icon(Icons.public_rounded, color: Lumi.ink)),
+                  title: const Text('雲海圖鑑', style: TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
+                  subtitle: const Text('每一區的風土小故事', style: _soft),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => AtlasScreen.open(context, catalog: book.catalog),
+                ),
               ])),
       ..._chapter1(),
       ..._chapter2(book),
