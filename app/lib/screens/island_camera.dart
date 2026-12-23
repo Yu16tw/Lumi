@@ -73,7 +73,7 @@ class IslandCameraState extends State<IslandCamera> {
   }
 
   Frame? get _collected => _frames.where((f) => f.key == _look).firstOrNull;
-  Color? get _wood => _look == null || _look == 'instant' ? null : (_collected?.series.color ?? const Color(0xFFB08D57));
+  Color? get _wood => _look == null || _look == 'instant' ? null : (_collected?.color ?? const Color(0xFFB08D57));
 
   void _wear(String look) {
     cue(Cue.toggle);

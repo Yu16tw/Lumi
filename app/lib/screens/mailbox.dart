@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/bonds.dart';
 import '../core/cues.dart';
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
@@ -35,6 +36,7 @@ class MailboxScreen extends StatefulWidget {
 class _MailboxScreenState extends State<MailboxScreen> {
   int _tab = 0;
   Lore? _lore;
+  BondBook? _book;
   IslandLife get life => widget.life;
 
   @override
@@ -53,6 +55,11 @@ class _MailboxScreenState extends State<MailboxScreen> {
         debugPrint('lore: $e');
       }
     }
+    try {
+      _book = await BondBook.load();
+    } catch (e) {
+      debugPrint('bond book: $e');
+    }
     await life.arrive();
     if (mounted) setState(() {});
   }
@@ -68,6 +75,10 @@ class _MailboxScreenState extends State<MailboxScreen> {
   }
 
   LetterText? _text(LetterItem l) {
+    if (l.kind == MailKind.bond) {
+      final b = _book?.letter(l.letter);
+      return b == null ? null : LetterText(0, b.from, b.title, b.text);
+    }
     final all = _lore?.letters;
     return l.kind != MailKind.story || l.letter == null || all == null ? null : all[l.letter! % all.length];
   }
@@ -181,6 +192,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
           MailKind.story => (t?.title ?? '一封信', '${_lore?.nameOf(t?.from ?? 'lumia') ?? '朋友'}寄來的信', friendColors[t?.from] ?? Lumi.pink),
           MailKind.parcel => ('驚喜包裹', '綁著緞帶，搖起來沙沙響', Lumi.vanilla),
           MailKind.urgent => ('特別急件訂單', '蓋著亮晶晶的星星郵戳', const Color(0xFFF2B27C)),
+          MailKind.bond => (t?.title ?? '一封長信', '${friendSpecs[t?.from]?.nameZh ?? '朋友'}寫的長信', friendColors[t?.from] ?? Lumi.pink),
           MailKind.note => ('${_noteName(l)}的小紙條', '摺得小小的一張', friendColors[noteOf(l.letter ?? 0).friend] ?? Lumi.pink),
         };
         return NoteCard(
@@ -188,7 +200,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
           tint: color,
           onTap: () => _open(l),
           child: Row(children: [
-            if (l.kind == MailKind.story && t != null)
+            if (t != null)
               FriendFace(t.from, size: 46)
             else if (l.kind == MailKind.note)
               FriendFace(noteOf(l.letter ?? 0).friend, size: 46)
@@ -234,7 +246,27 @@ class _MailboxScreenState extends State<MailboxScreen> {
     final all = _lore?.letters ?? const <LetterText>[];
     if (all.isEmpty) return _empty('信件收藏暫時打不開，信都還在喔。');
     final notes = [for (final l in life.snap.letters) if (l.kind == MailKind.note && !l.isNew) l];
+    final long = [for (final l in life.snap.letters) if (l.kind == MailKind.bond && !l.isNew) l];
     return CustomScrollView(key: const Key('letter-collection'), slivers: [
+      if (long.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+          sliver: SliverList.list(children: [
+            const Text('朋友的長信', style: TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
+            const SizedBox(height: 6),
+            for (final n in long)
+              NoteCard(
+                key: Key('bond-letter-${n.id}'),
+                tint: friendColors[_text(n)?.from] ?? Lumi.pink,
+                onTap: () => _open(n),
+                child: Row(children: [
+                  FriendFace(_text(n)?.from ?? 'lumia', size: 36),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(_text(n)?.title ?? '一封長信', style: const TextStyle(fontSize: 13.5, color: Lumi.ink))),
+                ]),
+              ),
+          ]),
+        ),
       if (notes.isNotEmpty)
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
@@ -308,6 +340,7 @@ class _LetterDialog extends StatelessWidget {
       MailKind.parcel => '拆開緞帶，裡面塞得滿滿的，還有一張紙條：「剛好想到你。」',
       MailKind.urgent => '有人很想要你做的小禮物，報酬比平常更高。訂單已經貼到訂單板上了，想做再做就好。',
       MailKind.note => noteOf(item.letter ?? 0).text,
+      MailKind.bond => t?.text ?? '信紙上印著一朵小小的雲。',
     };
     final noteFrom = item.kind == MailKind.note ? noteOf(item.letter ?? 0).friend : null;
     return AlertDialog(

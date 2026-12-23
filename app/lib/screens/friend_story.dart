@@ -3,12 +3,14 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/bonds.dart';
 import '../core/cues.dart';
 import '../core/economy/rules.dart';
 import '../core/island.dart';
 import '../core/lore.dart';
 import '../core/services.dart';
 import '../data.dart';
+import '../widgets/bond_ui.dart';
 import '../widgets/fx.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
@@ -26,8 +28,14 @@ class StoryBook {
 
   static StoryBook? _kept;
   static StoryBook? get kept => _kept;
-  static Future<StoryBook> load() async =>
-      _kept ??= StoryBook(await Lore.load(), BuildingCatalog.parse(await rootBundle.loadString(kCatalogAsset, cache: false)));
+  static Future<StoryBook> load() async {
+    try {
+      await BondBook.load();
+    } catch (e) {
+      debugPrint('bond book: $e'); // the pages open without the reward names
+    }
+    return _kept ??= StoryBook(await Lore.load(), BuildingCatalog.parse(await rootBundle.loadString(kCatalogAsset, cache: false)));
+  }
 
   /// The three buildings a friend has its own lines for are its favourites.
   List<BuildingDef> favourites(String id) => [
@@ -161,6 +169,7 @@ class _FriendStoryScreenState extends State<FriendStoryScreen> {
                     Text('${f.skill}。活躍時段：${hoursText(f)}', style: const TextStyle(fontSize: 13, height: 1.5, color: Lumi.inkSoft)),
                   ]),
                 ),
+                BondRewardsPanel(id: f.id, margin: const EdgeInsets.only(top: 14)),
                 FriendLorePanel(id: f.id, margin: const EdgeInsets.only(top: 14)),
               ]),
             ),

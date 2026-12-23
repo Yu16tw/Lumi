@@ -18,6 +18,9 @@ import '../data.dart';
 import '../core/themes.dart';
 import '../core/theatre.dart';
 import '../core/weather.dart';
+import '../core/decor.dart';
+import 'decor_layer.dart';
+import 'friend_brain.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
 import 'day_phase.dart';
 import 'ground_paint.dart';
@@ -170,6 +173,7 @@ class CreatureActor {
   bool leftFoot = false;
   String? bubble;
   String? pendingFriend; // walking over to play with this creature
+  int strollsFirst = 0; // after the daily place, a couple of strolls
   int? sittingOn;
   Offset? heldAt; // screen position while picked up
   String moveKind = 'walk';
@@ -364,6 +368,9 @@ class IslandGame extends FlameGame {
 
   // light management: what the economy wants to show on the island
   List<FoundItem> finds = const [];
+
+  /// Keepsakes and souvenirs; a covered one is kept but not drawn.
+  List<DecorItem> decor = const [];
   Map<int, Bundle> harvests = const {};
 
   /// Cells around the selected building that count for the resonance.
@@ -741,7 +748,7 @@ class IslandGame extends FlameGame {
     if (actors.where((o) => o.mode == CreatureMode.walk).length >= kMostWalking) return;
     if (_raining && sheltersFromRain(a) && _seekShelter(a)) return;
     if (_canMove(a)) {
-      final s = nextStroll(id: a.id, from: a.cell, phase: phase, grid: grid, rng: _rng, reserved: _reserved(a));
+      final s = _routine(a) ?? nextStroll(id: a.id, from: a.cell, phase: phase, grid: grid, rng: _rng, reserved: _reserved(a));
       if (s != null) {
         a
           ..stroll = s
@@ -754,6 +761,28 @@ class IslandGame extends FlameGame {
       }
     }
     _chat(a);
+  }
+
+  /// A friend goes to the place of its day, stays a while, and takes a couple of
+  /// ordinary strolls before it goes there again.
+  Stroll? _routine(CreatureActor a) {
+    if (a.strollsFirst > 0) {
+      a.strollsFirst--;
+      return null;
+    }
+    final others = [for (final o in actors) if (o != a) o];
+    final walk = nextRoutine(
+      id: a.id,
+      from: a.cell,
+      slot: slotOf(phase, rain: weatherShown ? weather.rain : 0, mist: weatherShown ? weather.mist : 0),
+      grid: grid,
+      rng: _rng,
+      reserved: _reserved(a),
+      crowd: [for (final o in others) o.path.isEmpty ? o.cell : o.path.last],
+      at: [for (final o in others) if (o.stroll?.placement ?? o.visiting case final int p) p],
+    );
+    if (walk != null) a.strollsFirst = 2;
+    return walk;
   }
 
   void _face(CreatureActor a, double dx, double dy) =>
@@ -784,7 +813,14 @@ class IslandGame extends FlameGame {
     }
     if (s.stop == Stop.gaze && _rng.nextDouble() < 0.4) a.show(_rng.nextBool() ? Sign.note : Sign.spark);
     if (s.stop == Stop.nap) a.dir = 'fl';
-    if (_rng.nextDouble() < 0.6) _chat(a);
+    if (_rng.nextDouble() >= 0.6) return;
+    final daily = s.doing == null || photoMode ? const <String>[] : ownLines?.call(a.id, 'routine', s.doing) ?? const <String>[];
+    final line = daily.isEmpty ? null : bubbles.offer(a.id, daily);
+    if (line != null) {
+      _bubble(a, line, bubbles.left);
+    } else {
+      _chat(a);
+    }
   }
 
   /// Friends with a portrait hop or drift, the others have their own pictures.
@@ -973,6 +1009,17 @@ class IslandGame extends FlameGame {
     _burst(mid - const Offset(0, 40), const Color(0xFFF6A9BC), 8, heart: true);
     unawaited(onInteract(a.id, 'group'));
     unawaited(onInteract(b.id, 'group'));
+  }
+
+  // ------------------------------------------------------------ ornaments
+
+  bool shows(DecorItem d) => d.placed && decorFits(grid, d.x!, d.y!);
+
+  /// The ornament in the cell under the finger.
+  DecorItem? decorAt(Offset screen) {
+    final (gx, gy) = screenToGround(screen);
+    final x = gx.floor(), y = gy.floor();
+    return decor.where((d) => d.x == x && d.y == y && shows(d)).firstOrNull;
   }
 
   // ------------------------------------------------------------ interactions
@@ -1850,6 +1897,9 @@ class IslandGame extends FlameGame {
     final walkers = <DepthBox>[
       for (final (i, a) in actors.indexed)
         if (a.mode != CreatureMode.held && a.x >= v.x0 - 1 && a.x <= v.x1 + 1 && a.y >= v.y0 - 1 && a.y <= v.y1 + 1) DepthBox(a, i, a.x - 0.28, a.y - 0.28, a.x + 0.28, a.y + 0.28, layer: 2),
+      for (final (i, d) in decor.indexed)
+        if (shows(d) && d.x! >= v.x0 && d.x! <= v.x1 && d.y! >= v.y0 && d.y! <= v.y1)
+          DepthBox(d, 2000 + i, d.x! + 0.2, d.y! + 0.2, d.x! + 0.8, d.y! + 0.8, layer: 2),
       if (!photoMode)
         for (final f in finds)
           if (f.x >= v.x0 && f.x <= v.x1 && f.y >= v.y0 && f.y <= v.y1) DepthBox(f, 1000 + f.id, f.x + 0.3, f.y + 0.3, f.x + 0.7, f.y + 0.7, layer: 2),
@@ -1889,6 +1939,8 @@ class IslandGame extends FlameGame {
             final d = catalog[p.defId]!, at = _middleOf(p, d) + Offset(d.w * kTileW * 0.3, 4);
             paintOrnament(canvas, festival!, at, time, p.id, calm: calm || saver || lowDetail, night: l.night);
           }
+        case final DecorItem d:
+          paintDecor(canvas, d, groundToWorld(grid, d.x! + 0.5, d.y! + 0.5));
         case final CreatureActor a:
           _drawCreature(canvas, a, l);
         case final FoundItem f:

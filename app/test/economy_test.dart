@@ -244,7 +244,7 @@ void main() {
         }
         kinds.add(rollMail(rng, nextLetter: i, academyLevel: 3).kind);
       }
-      expect(kinds, containsAll([Res.starlight, Res.dew, Res.cloud, Res.shard, ...GiftKind.values, ...MailKind.values.where((k) => k != MailKind.note)]));
+      expect(kinds, containsAll([Res.starlight, Res.dew, Res.cloud, Res.shard, ...GiftKind.values, ...MailKind.values.where((k) => k != MailKind.note && k != MailKind.bond)]));
       expect(kinds, isNot(contains(MailKind.note)), reason: 'notes are not rolled, they have their own slow clock');
       int many(Crew c) => [for (var i = 0; i < 4000; i++) ...rollGifts(Random(i), crew: c, hour: 12)].length;
       expect(many(const Crew({'milulu'})), greaterThan(many(Crew.nobody)));

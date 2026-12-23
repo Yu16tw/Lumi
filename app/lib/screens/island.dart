@@ -15,7 +15,10 @@ import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
 import '../core/festival.dart';
 import '../core/island.dart';
+import '../core/bonds.dart';
+import '../core/decor.dart';
 import '../core/lore.dart';
+import '../widgets/bond_ui.dart';
 import '../core/models.dart' show OccStatus;
 import '../core/prefs.dart';
 import '../core/services.dart';
@@ -87,6 +90,10 @@ class _IslandScreenState extends State<IslandScreen> {
   int _starlight = 0;
   IslandLife? _life;
   Lore? _lore;
+  BondBook? _bondBook;
+  Set<String> _confidants = const {};
+  DecorItem? _carrying;
+  bool _revealing = false;
   Timer? _tick, _ears;
   String? _error;
   String? _selected; // selected creature id
@@ -143,7 +150,7 @@ class _IslandScreenState extends State<IslandScreen> {
         onCreatureMoved: (id, x, y) => unawaited(repo.moveCreature(id, x, y)),
         onInteract: _interact,
         contextLines: _contextLines(),
-        ownLines: (id, group, [key]) => _lore?.linesOf(id, group, key) ?? const [],
+        ownLines: _ownLines,
       )
         ..pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3
         ..forcedPhase = _phaseOf(_time)
@@ -180,6 +187,11 @@ class _IslandScreenState extends State<IslandScreen> {
           ..whereabouts = (() => {for (final a in game.actors) a.id: math.Point(a.x.floor(), a.y.floor())})
           ..addListener(_onLife);
       });
+      try {
+        _bondBook = await BondBook.load();
+      } catch (e) {
+        debugPrint('bond book: $e');
+      }
       await _arrive(greet: true);
       final welcome = await _life!.repo.welcomeWaiting;
       if (!mounted) return;
@@ -199,6 +211,90 @@ class _IslandScreenState extends State<IslandScreen> {
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
+  }
+
+  /// A friend's words: its lore, its daily round, and for close friends the
+  /// hidden lines mixed into everyday talk.
+  List<String> _ownLines(String id, String group, [String? key]) {
+    if (group == 'routine') return _bondBook?.routine(id, key ?? '') ?? const [];
+    return [
+      ...?_lore?.linesOf(id, group, key),
+      if ((group == 'time' || group == 'touch') && _confidants.contains(id)) ...?_bondBook?.secrets(id),
+    ];
+  }
+
+  /// Hands out due rewards and puts the ornaments on the island.
+  Future<void> _syncBonds() async {
+    final repo = BondRepo(store.db, clock: store.clock);
+    await repo.award();
+    final confidants = await repo.confidants(), decor = await DecorRepo(store.db).load();
+    if (!mounted) return;
+    _confidants = confidants;
+    _game?.decor = decor;
+    final book = _bondBook, fresh = await repo.unseen();
+    // the card waits for a quiet moment: not over a photo, a build or another page
+    if (book == null || fresh.isEmpty || _revealing || !mounted || _photo || _build || _tour < Prefs.tourDone) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _revealing = true;
+    await repo.markSeen();
+    if (mounted) await showBondRewards(context, fresh, book);
+    _revealing = false;
+  }
+
+  String _decorName(DecorItem d) => d.source == DecorSource.keepsake
+      ? _bondBook?.keepsakeName(d.owner) ?? '小擺飾'
+      : Festival.values.asNameMap()[d.owner]?.souvenirZh ?? '節慶紀念';
+
+  /// Everything collected, to set out near the middle of the view or to put away.
+  Future<void> _openShelf() async {
+    await _syncBonds();
+    if (!mounted) return;
+    final g = _game!;
+    await showDecorShelf(context, items: () => g.decor, nameOf: _decorName, toggle: (d) async {
+      final repo = DecorRepo(store.db);
+      if (d.placed) {
+        await repo.putAway(d);
+      } else {
+        final c = worldToGrid(g.cam);
+        final spot = decorSpot(g.grid, math.Point(c.$1.floor(), c.$2.floor()), g.decor);
+        if (spot == null) {
+          _toast('島上暫時沒有空格子，先收著', warn: true);
+          return;
+        }
+        cue(Cue.toggle);
+        await repo.place(d, spot.x, spot.y);
+      }
+      await _syncBonds();
+    });
+  }
+
+  Future<void> _tapDecor(DecorItem d) async {
+    final action = await showDecorSheet(context, d, _decorName(d));
+    if (action == null || !mounted) return;
+    final repo = DecorRepo(store.db);
+    switch (action) {
+      case DecorAction.flip:
+        await repo.place(d, d.x!, d.y!, flipped: !d.flipped);
+      case DecorAction.putAway:
+        await repo.putAway(d);
+      case DecorAction.move:
+        _carrying = d;
+        _toast('點一下想放的空格子');
+        return;
+    }
+    await _syncBonds();
+  }
+
+  Future<void> _setDown(DecorItem d, Offset at) async {
+    _carrying = null;
+    final g = _game!, c = g.cellAt(at);
+    if (c == null || !decorFits(g.grid, c.x, c.y) || g.decor.any((o) => o.id != d.id && o.x == c.x && o.y == c.y)) {
+      _toast('這裡放不下，先留在原處', warn: true);
+      return;
+    }
+    cue(Cue.toggle);
+    await DecorRepo(store.db).place(d, c.x, c.y);
+    await _syncBonds();
   }
 
   /// The island's own seed, so that its weather is the same after a restart.
@@ -275,6 +371,7 @@ class _IslandScreenState extends State<IslandScreen> {
         if (r.letters > 0) '${r.letters} 封漂浮信件',
       ];
       if (news.isNotEmpty) _toast('雲海飄來了${news.join('、')}');
+      await _syncBonds();
       if (greet) await showLevelUp(context, l);
     } catch (e) {
       debugPrint('island: $e');
@@ -491,6 +588,7 @@ class _IslandScreenState extends State<IslandScreen> {
         MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFB0705F), _openCamera),
         MoreEntry('toggle-ambience', '環境音', store.prefs.ambienceOn ? '風聲雨聲・點一下關掉' : '已關掉・點一下打開',
             store.prefs.ambienceOn ? Icons.graphic_eq_rounded : Icons.volume_off_rounded, const Color(0xFF6F869C), _toggleAmbience),
+        MoreEntry('decor-shelf', '小擺飾櫃', '夥伴與節慶的紀念', Icons.inventory_2_outlined, const Color(0xFF8A6242), () => unawaited(_openShelf())),
         MoreEntry('share-island', '分享我的空島', '產生觀光分享碼', Icons.ios_share_rounded, const Color(0xFF6F869C), () => unawaited(_shareIsland())),
         MoreEntry('visit-island', '拜訪朋友的島', '貼上分享碼去逛逛', Icons.travel_explore_rounded, const Color(0xFF6CB394), () => unawaited(_visitIsland())),
         MoreEntry('visit-book', '來訪紀念簿', '收下朋友的回饋碼', Icons.favorite_rounded, const Color(0xFFC9788F), () => unawaited(_visitBook())),
@@ -997,6 +1095,11 @@ class _IslandScreenState extends State<IslandScreen> {
       setState(() {});
       return;
     }
+    final carrying = _carrying;
+    if (carrying != null) {
+      unawaited(_setDown(carrying, p));
+      return;
+    }
     final f = g.findAt(p);
     if (f != null) {
       unawaited(_pickFind(f));
@@ -1007,6 +1110,11 @@ class _IslandScreenState extends State<IslandScreen> {
       unawaited(g.pet(a));
       g.selectedPlacement = null;
       setState(() => _selected = a.id);
+      return;
+    }
+    final ornament = g.decorAt(p);
+    if (ornament != null && !g.following) {
+      unawaited(_tapDecor(ornament));
       return;
     }
     final pid = g.placementAt(p);

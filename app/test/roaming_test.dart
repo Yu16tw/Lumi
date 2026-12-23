@@ -1,3 +1,4 @@
+import 'package:lumi/island/day_phase.dart';
 // Who covers whom, what is under the finger, and what ten friends do all day.
 
 import 'dart:io';
@@ -216,7 +217,8 @@ void main() {
 
   group('ten friends', () {
     test('ten minutes: everybody goes out, on allowed ground, without a parade', () {
-      final g = town();
+      // by day: at night and at dawn the floating friends sleep in the cloud homes
+      final g = town()..forcedPhase = DayPhase.day;
       for (final (i, a) in g.actors.indexed) {
         final c = g.grid.nearestFree(15 + i * 2, 25)!;
         (a..x = c.x + 0.5).y = c.y + 0.5;

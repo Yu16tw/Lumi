@@ -5,6 +5,10 @@
 // of before goes into the undo slot of the blueprints.
 
 import 'festival.dart';
+import 'dart:ui' show Color;
+import 'bonds.dart';
+import 'economy/rules.dart' show friendSpecs;
+import '../widgets/res_ui.dart' show friendColors;
 import 'dart:math' as math;
 
 import 'package:sqflite/sqflite.dart';
@@ -195,7 +199,11 @@ DemoPlan? _at(DemoLayout demo, int ox, int oy, IslandGrid grid, Map<String, int>
 class Frame {
   final String key, name;
   final ThemeSeries series;
-  const Frame(this.key, this.name, this.series);
+
+  /// A colour of its own, instead of the series colour.
+  final Color? tint;
+  const Frame(this.key, this.name, this.series, [this.tint]);
+  Color get color => tint ?? series.color;
 }
 
 final allFrames = <Frame>[
@@ -203,6 +211,7 @@ final allFrames = <Frame>[
   for (final d in demoLayouts) Frame('frame_demo_${d.id}', '${d.name}紀念框', d.series),
   for (final f in Festival.values)
     Frame(f.frameKey, '${f.nameZh}紀念框', const [ThemeSeries.spring, ThemeSeries.summer, ThemeSeries.autumn, ThemeSeries.winter][f.index]),
+  for (final id in kBondFriends) Frame(friendFrameKey(id), '${friendSpecs[id]!.nameZh}相框', ThemeSeries.academy, friendColors[id]),
 ];
 
 /// Demos whose pieces all stand together in one zone right now.

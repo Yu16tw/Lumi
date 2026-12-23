@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/bonds.dart';
+import '../island/friend_brain.dart';
 import '../core/cues.dart';
 import '../core/economy/drops.dart';
 import '../core/festival.dart';
@@ -287,6 +289,8 @@ List<HandbookPage> _chapter2(StoryBook book) => [
           '十位夥伴',
           (_) => _sheet('十位夥伴', kicker: '第二章｜十位夥伴圖鑑', [
                 _p('每位朋友都有一個喜歡的崗位。請牠駐點，牠會幫上一點忙；不請也沒關係，沒有誰是「必選」。'),
+                _p('朋友們照著自己的一天過日子：清晨、白天、黃昏、星空，下雨和起霧時又不一樣。島上沒有牠想去的地方也沒關係，牠會自己找地方散步。'),
+                _p('好感慢慢累積，牠們會想給你看東西：${BondKind.values.map((k) => '${k.affinity} ${k.nameZh}').join('、')}。給了就是你的，不會收回。'),
                 _p('往後翻，一頁認識一位。'),
                 for (final f in friendSpecs.values) _row(f.nameZh, postNames[f.post]!, leading: FriendFace(f.id, size: 40)),
               ])),
@@ -313,6 +317,11 @@ Widget _friend(BuildContext context, StoryBook book, FriendSpec f) {
     _row('最有精神的時段', '${hoursText(f)}（加成 ${_percent(f.best)}${f.best == f.normal ? '' : '，其他時間 ${_percent(f.normal)}'}）'),
     _row('掉落物', fav == Res.starlight ? '總是掉下${resNames[fav]}' : '多半是${resNames[fav]}，偶爾帶來別的'),
     _row('散步時愛去', '白天：${series(DayPhase.day)}\n黃昏：${series(DayPhase.dusk)}\n夜晚：${series(DayPhase.night)}'),
+    _h('一天的作息'),
+    for (final s in RoutineSlot.values) _row(s.nameZh, routineLabel(f.id, s)),
+    _h('好感的紀念'),
+    _row('小擺飾', '${BondBook.kept?.keepsakeName(f.id) ?? BondKind.keepsake.nameZh}（好感 ${BondKind.keepsake.affinity}）'),
+    for (final k in BondKind.values.skip(1)) _row(k.nameZh, '好感 ${k.affinity}'),
     if (habit.ground.isNotEmpty) _row('喜歡的地面', habit.ground.map((t) => t.nameZh).join('、')),
     if (favourites.isNotEmpty) _row('最喜歡的建築', favourites.map((d) => d.nameZh).join('、')),
     Align(

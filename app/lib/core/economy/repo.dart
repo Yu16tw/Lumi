@@ -442,7 +442,7 @@ class EconomyRepo {
     // --- floating mailbox
     final m = await beats(Beat.mail);
     if (m.n > 0) {
-      var unopened = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM letters WHERE opened_at IS NULL AND kind != \'note\'')) ?? 0;
+      var unopened = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM letters WHERE opened_at IS NULL AND kind NOT IN (\'note\', \'bond\')')) ?? 0;
       for (var i = 0; i < m.n && unopened < kMaxLetters; i++) {
         final next = await _get(t, 'next_letter');
         final mail = rollMail(

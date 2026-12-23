@@ -76,7 +76,10 @@ class Stroll {
 
   /// The building it came for.
   final int? placement;
-  const Stroll(this.way, this.stop, this.seconds, this.placement);
+
+  /// The slot of the daily routine that sent it here, if one did.
+  final String? doing;
+  const Stroll(this.way, this.stop, this.seconds, this.placement, {this.doing});
 }
 
 /// The next little walk of a friend, or null when there is nowhere to go.
