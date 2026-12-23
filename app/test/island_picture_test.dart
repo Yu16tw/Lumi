@@ -203,6 +203,9 @@ void main() {
       final g = gameOf(IslandSnapshot(kMiddle, s.companion, 36, 36, 1, s.inventory, placed, s.creatures, 0), budget: 96 << 20)
         ..forcedPhase = DayPhase.night
         ..photoMode = true
+        // a still gradient cannot flicker, but it dims the lit clouds that this
+        // measure counts together with the lamps
+        ..cinema = false
         ..cam = gridToWorld(29 + n * 1.3, 35);
       for (final a in g.actors) {
         a.x = a.y = 46.5; // out of the picture: only the lights are measured

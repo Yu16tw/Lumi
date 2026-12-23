@@ -165,11 +165,20 @@ class Scenery {
     }
   }
 
+  /// Height in its picture at which a tree or stone stands on the ground,
+  /// measured from the pictures: trunks end at 0.81, a shrub spreads from 0.80
+  /// and a stone from 0.84.
+  static double propFoot(String name) => switch (name) {
+        'shrub' => 0.80,
+        'boulder' => 0.84,
+        _ => 0.81,
+      };
+
   void _prop(Canvas c, ShoreProp p, SceneLight l) {
     ContactShadow.prop(c, p.at, p.width, l.shade, l.shadeStrength);
     _sprite(c, p.name, p.at, p.width, Paint()
       ..colorFilter = l.filter
-      ..filterQuality = FilterQuality.medium, footAt: p.name.length > 4 && p.name != 'green' ? 0.68 : 0.90, flip: p.flip);
+      ..filterQuality = FilterQuality.medium, footAt: propFoot(p.name), flip: p.flip);
   }
 
   void _paintRim(Canvas c, SceneLight l) {
