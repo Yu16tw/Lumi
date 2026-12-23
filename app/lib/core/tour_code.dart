@@ -27,7 +27,7 @@ const kTourTerrain = ['grass', 'cloud', 'water', 'flowers', 'snow', 'plaza', 'mo
 const kTourPaths = ['stone', 'cobble', 'boardwalk', 'cloud_brick', 'stardust', 'moss', 'snow_pine', 'maple', 'sakura', 'glass'];
 const kTourFriends = ['lumia', 'puffy', 'fiona', 'noah', 'milulu', 'yulian', 'nimo', 'vera', 'doris', 'chichiro'];
 const kTourTimes = ['auto', 'dawn', 'day', 'dusk', 'night'];
-const kTourWeathers = ['auto', 'sunny', 'rain', 'mist'];
+const kTourWeathers = ['auto', 'clear', 'rain', 'mist'];
 const kTourBuildings = [
   'cream_cloud_house', 'strawberry_cloud_cottage', 'mint_puff_house', 'moonbeam_loft', 'teapot_house', 'shell_house', //
   'cloud_tent', 'twin_cloud_villa', 'treehouse_nest', 'starlight_dorm', 'bell_tower', 'library_rotunda', 'potion_lab',

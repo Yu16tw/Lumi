@@ -12,6 +12,7 @@ import 'package:lumi/core/backup_code.dart';
 import 'package:lumi/core/backup.dart';
 import 'package:lumi/core/island.dart';
 import 'package:lumi/core/tour_code.dart';
+import 'package:lumi/core/weather.dart';
 import 'package:lumi/data.dart';
 
 final catalog = BuildingCatalog.parse(File('assets/world/buildings_catalog.json').readAsStringSync());
@@ -138,6 +139,7 @@ void main() {
   test('frozen number tables: append only', () {
     expect(kTourTerrain.join(','), 'grass,cloud,water,flowers,snow,plaza,moss');
     expect(kTourPaths.join(','), 'stone,cobble,boardwalk,cloud_brick,stardust,moss,snow_pine,maple,sakura,glass');
+    expect(kTourWeathers, WeatherChoice.values.map((w) => w.name));
     expect(kTourFriends.join(','), 'lumia,puffy,fiona,noah,milulu,yulian,nimo,vera,doris,chichiro');
     expect(sha256.convert(utf8.encode(kTourBuildings.join(','))).toString(), '6bf5d97e59a9d14ad41ed5b6d892d2da50bbb445d37fff896ebb493a5532770e');
     // everything that exists has a number

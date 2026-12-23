@@ -8,6 +8,7 @@ import '../core/island.dart';
 import '../core/services.dart';
 import '../core/tour_code.dart';
 import '../core/visits.dart';
+import '../core/weather.dart';
 import '../data.dart';
 import '../island/island_game.dart';
 import '../widgets/minimap.dart';
@@ -17,9 +18,9 @@ import 'island_camera.dart';
 
 /// The picture settings of this phone; all a visit needs to know about it.
 class VisitPicture {
-  final bool saver, farLowFps, calm, minimapOpen;
+  final bool saver, farLowFps, calm, minimapOpen, weatherShown;
   final double particles;
-  const VisitPicture({this.saver = false, this.farLowFps = true, this.calm = false, this.minimapOpen = false, this.particles = 1});
+  const VisitPicture({this.saver = false, this.farLowFps = true, this.calm = false, this.minimapOpen = false, this.weatherShown = true, this.particles = 1});
 }
 
 /// The only things a visit may write, handed in from outside.
@@ -80,6 +81,10 @@ class VisitScreenState extends State<VisitScreen> {
     )
       ..sightseeing = true
       ..forcedPhase = _theirPhase
+      ..weatherShown = p.weatherShown
+      // their choice of sky; on "auto" each island has its own, from its number
+      ..weatherOf = ((forced) => weatherAt(DateTime.now(), int.parse(widget.island.uid.substring(0, 4), radix: 16),
+          choice: weatherChoiceOf(widget.island.weather), forced: forced))
       ..saver = p.saver
       ..farLowFps = p.farLowFps
       ..calm = p.calm

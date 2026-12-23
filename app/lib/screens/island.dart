@@ -521,6 +521,7 @@ class _IslandScreenState extends State<IslandScreen> {
           placements: g.grid.placements.values.toList(),
           friends: {for (final a in g.actors) a.id: math.Point(a.x.floor(), a.y.floor())},
           time: _time,
+          weather: store.prefs.weatherMode,
         )),
       ),
     );
@@ -561,6 +562,7 @@ class _IslandScreenState extends State<IslandScreen> {
           farLowFps: p.farLowFps,
           calm: p.reducedMotion,
           minimapOpen: p.minimapOpen,
+          weatherShown: p.weatherShown,
           particles: p.particles / 100 * (p.reducedMotion ? 0.15 : 1),
         ),
         home: (_) => IslandScreen(catalogJson: json),
