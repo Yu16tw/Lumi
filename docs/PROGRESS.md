@@ -4,7 +4,7 @@
   - DB v10 只新增 8 張表，prefs v4；v3／v9 升 v10 逐欄比對、逐表失敗退回都有測試。第一個 v10 的 APK 或網頁版交出去前仍可改，之後凍結。
   - 10 位夥伴依時段＋天氣有自己的去處（同一處最多 4 隻）；好感 20／50／100／180 解鎖小擺飾、相框、隱藏對話、長信；手冊第二章、信箱、夥伴故事頁、「小擺飾櫃」已接上。
   - 未做：實機與畫面目視、效能實測、10 件擺飾的正式圖（目前程式繪製）、10 封長信待你讀過。
-- 2026-12-23：v1.5 四季小節慶（F3，分支 `feat/v1.5-living-world`）：`core/festival.dart`（日期、8 個限定配方、訂單規則）、`core/economy/festival_repo.dart`、`island/festival_paint.dart`、設定頁開關與四個預覽（`screens/festival_preview.dart`，不寫資料庫）、手冊第六章。未做：紀念擺飾擺上空島（等小擺飾圖層 `decor_layer.dart`）、8 張成品與 4 張擺飾圖（暫用圖示）、實機效能未量。
+- 2026-12-23：v1.5 四季小節慶（F3，分支 `feat/v1.5-living-world`）：`core/festival.dart`（日期、8 個限定配方、訂單規則）、`core/economy/festival_repo.dart`、`island/festival_paint.dart`、設定頁開關與四個預覽（`screens/festival_preview.dart`，不寫資料庫）、手冊第六章。紀念擺飾已可從「小擺飾櫃」擺上空島（`4a9b23e`）。未做：8 張成品與 4 張擺飾圖（暫用圖示）、實機效能未量。
 - 2026-12-23：v1.5.0 F1「動態天氣＋環境音」完成（`feat/v1.5-living-world`）。晴光柔束、細雨（屋頂水光、一半夥伴躲屋簷、其餘撐小葉子）、清晨薄霧；雨聲與晨霧聲第四個循環槽交叉淡入淡出；設定有天氣開關、固定天氣預覽、環境音開關，相機與「更多」也有按鈕。天氣只由本機時間和島的 seed 推算，不動資料庫。分析 0 錯誤、386 項測試通過；省電、遠景、減少動態會降載。**未做：實機量測與試聽；打包 APK 前先跑 `python3 art/audio/compose_ambience.py`（需 numpy、ffmpeg）再跑 `sync_assets.py --audio`；網頁版聽不到；手冊章節未寫。**
 - 2026-12-23（v1.5 F4，分支 `feat/v1.5-living-world`）：分享碼訪島的第一段做好了。空島「更多」多了「分享我的空島」「拜訪朋友的島」；`core/tour_code.dart`（`LUMITOUR1.` 編解碼與校驗，不含任何私人資料）、`screens/visit.dart`（唯讀觀光、拍照、回自己的島）。`dart analyze lib test` 0 errors、`flutter test` 355 項全過；實機與手機網頁未測。
   - 第二段（v10 之後）：`core/visits.dart`。固定島嶼編號（可換）、每島每天一張貼紙、`LUMIHEART1.` 回饋碼、來訪紀念簿、收藏最多 12 座（滿了由玩家選）。不給任何獎勵。`flutter test` 377 項全過。
