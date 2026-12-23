@@ -16,7 +16,7 @@ import bpy
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import geo
+from . import candy, geo
 from . import palette as P
 
 
@@ -145,6 +145,8 @@ def strands(pos, nrm, g: Groom, rng):
 
 def grow(surface_ob, g: Groom, name, material, parent=None, extra_mask=None):
     """Grow fur on `surface_ob` (world space) and return the hair object."""
+    if candy.on():
+        g = candy.groom(g)
     rng = np.random.default_rng(g.seed)
     co, nrm, tri = geo.mesh_arrays(surface_ob, world=True)
     # oversample then reject by density mask
@@ -312,8 +314,9 @@ def fur_material(name, roughness=0.32, radial=0.75, coat=0.15, tip_power=0.8,
 
     # per-strand brightness variation
     rv = nt.nodes.new("ShaderNodeMapRange")
-    rv.inputs["To Min"].default_value = 0.92
-    rv.inputs["To Max"].default_value = 1.06
+    v0, v1 = candy.STRAND if candy.on() else (0.92, 1.06)
+    rv.inputs["To Min"].default_value = v0
+    rv.inputs["To Max"].default_value = v1
     nt.links.new(hi.outputs["Random"], rv.inputs["Value"])
     mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"
     mul.inputs["Factor"].default_value = 1.0

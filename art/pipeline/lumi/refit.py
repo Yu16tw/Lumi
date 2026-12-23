@@ -25,6 +25,7 @@ from mathutils import Matrix, Vector
 from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
 from scipy.spatial import cKDTree
 
+from . import candy
 from . import face as F
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +42,8 @@ def light(mod):
     if available(mod.__name__.split(".")[-1]) and MODE == "hero":
         for k, f in dict(rim=0.38, top=0.5, key=0.74, fill=0.74, world=0.74).items():      # the picture already carries its light
             L[k] = L[k] * f
+    if candy.on():
+        L.update(candy.LIGHT, soft=candy.LIGHT["key"] * 0.55)
     return L
 
 
@@ -119,8 +122,13 @@ class Refit:
         self.pic = lut[cv2.imdecode(d["pic"], 1)[..., ::-1]] if "pic" in d.files else self.img     # coat with the mouth of the picture
         self.bare = cv2.imdecode(d["bare"], 0).astype(np.float32) / 255 if "bare" in d.files else None
 
+        self.tone = None
+        if candy.on():
+            candy.load(self)
+            candy.finish.tone = self.tone
         for im in {id(q): q for q in (self.img, self.pic)}.values():
-            self.eyelid_fur(im)
+            if self.tone is None:                             # plush lids stay plain
+                self.eyelid_fur(im)
 
     def eyelid_fur(self, img):
         """Behind the painted-out eyes: the fur around each eye, mirrored inwards, on top of the
@@ -329,6 +337,8 @@ class Refit:
 
     def colours(self, o, P, N, proc, root=None, raw=False):
         """Colour of the points P (N,3). `proc` = the friend's own colours there."""
+        if self.tone is not None:
+            proc = self.tone.colour(proc)
         k = P.shape[0] // N.shape[0]
         R0 = P[::k] if root is None else root
         U, V, _ = self.uvw(P)
@@ -378,7 +388,7 @@ class Refit:
             fillc[un] = (mean[i] * q[..., None]).sum(1) / q.sum(1, keepdims=True)
             near[un, 0] = np.exp(-(d[:, 0] / 0.26) ** 2)
         near, fillc = np.repeat(near, k, 0), np.repeat(fillc, k, 0)
-        detail = np.clip(proc / (proc.mean(0) + 1e-4), 0.6, 1.5)                          # keeps the feather / patch pattern alive
+        detail = np.clip(proc / (proc.mean(0) + 1e-4), *((0.6, 1.5) if self.tone is None else (0.85, 1.15)))                          # keeps the feather / patch pattern alive
         cont = fillc * (1 - 0.45 + 0.45 * detail)
         if self.mode == "hero":                                   # hidden strands continue what is next to them
             rest = cont * near + (1 - near) * (cm * wm + (1 - wm) * proc)

@@ -333,7 +333,7 @@ def main():
     pitch0 = mod.SHOT["pitch"] if friend else SHOT_PITCH
     msize, mcenter = fr.get("move_size", size * 1.12), Vector(fr.get("move_center", list(center)))
     log = []
-    STUDIO = ("Key", "Fill", "RimL", "RimR", "Top")
+    STUDIO = ("Key", "Fill", "RimL", "RimR", "Top", "Soft")
 
     def turn_studio(deg):
         """Turn the studio lights only: the friend's own lamps (pearl, candle) stay where they are."""

@@ -1,0 +1,226 @@
+"""Plush look of the friends ("same gift box" as the buildings), docs/plan_art_unification_dreamy.md section 2.
+
+Off unless LUMI_CANDY names a strength (light, mid, strong); with it off, nothing in the
+pipeline changes. The skeleton, the shapes, the poses and the ornaments are never touched.
+
+The brown shadows of the old look are part of the reference picture that lumi/refit.py puts
+on every hair, so the colour is changed where that picture is loaded:
+    picture()   whole pictures: photo strands smoothed away, tones lifted, shadows mauve
+    colour()    single colours: the coat the picture does not show, beaks, claws, feathers
+The other functions scale the grooming, the fur material, the eyes and the studio.
+"""
+import os
+
+import cv2
+import numpy as np
+
+LEVELS = dict(
+    #            length  photo strands  tips gather  thin  wander  jitter  frizz  length_var  locks  spread  root     tip      flyaways
+    light=dict(length=0.85, keep=0.40, gather=0.70, thin=0.40, wander=0.60, jitter=0.45, frizz=0.045, length_var=0.28, locks=0.80, spread=1.20, root=1.25, tip=0.0006, fly=0.3),
+    mid=dict(length=0.72, keep=0.22, gather=0.55, thin=0.25, wander=0.40, jitter=0.25, frizz=0.020, length_var=0.15, locks=0.60, spread=1.50, root=1.53, tip=0.0009, fly=0.0),
+    strong=dict(length=0.60, keep=0.10, gather=0.42, thin=0.15, wander=0.25, jitter=0.12, frizz=0.010, length_var=0.10, locks=0.45, spread=1.75, root=1.80, tip=0.0012, fly=0.0),
+)
+LEVEL = os.environ.get("LUMI_CANDY", "")
+if LEVEL and LEVEL not in LEVELS:
+    raise SystemExit(f"LUMI_CANDY={LEVEL}: use one of {', '.join(LEVELS)}")
+
+# darkest tone (OKLab L) of a coat; panda patches and the starry hat may stay deeper
+FLOOR = dict(puffy=0.46, noah=0.52)
+# materials without fur that belong to the animal itself: soft clay in the colours of the coat
+CLAY = dict(lumia=("LumBeak", "LumClaw", "LumHand", "LumFeather", "LumArmSkin"))
+# parts of the picture that are the animal, not an ornament
+BODY = ("beak", "muzzle", "crest", "hand", "foot", "paw", "ear", "tail", "nose", "lid")
+HALF = ((-0.26, -0.18, 0.15, 0.9), (0.32, -0.52, 0.08, 1.0))             # under a half-closed lid
+HIGHLIGHTS = ((-0.30, 0.36, 0.25, 1.10), (0.34, -0.36, 0.11, 1.0))      # one big light upper left, a small one lower right
+
+TOP, GAMMA, CHROMA, LIMIT, TINT = 0.955, 0.90, 1.30, 0.115, 0.038
+_M1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]])
+_M2 = np.array([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]])
+_I1, _I2 = np.linalg.inv(_M1), np.linalg.inv(_M2)
+
+
+def on():
+    return LEVELS.get(LEVEL)
+
+
+# ---------------------------------------------------------------- colour
+def lab(rgb):
+    return np.cbrt(np.maximum(rgb, 0) @ _M1.T) @ _M2.T
+
+
+def unlab(o):
+    return np.clip(((o @ _I2.T) ** 3) @ _I1.T, 0, 1)
+
+
+def _guided(guide, p, m, r, eps):
+    """Edge-keeping blur of p inside the mask m."""
+    b = lambda x: cv2.blur(x, (2 * r + 1, 2 * r + 1))
+    n = b(m) + 1e-6
+    mg, mp = b(guide * m) / n, b(p * m) / n
+    a = (b(guide * p * m) / n - mg * mp) / (b(guide * guide * m) / n - mg * mg + eps)
+    return (b(a * m) * guide + b((mp - a * mg) * m)) / n
+
+
+class Tone:
+    """Tone curve of one friend: measured once on its coat, used for everything that belongs to it."""
+
+    def __init__(self, fid, coat, alpha):
+        L = lab(coat[alpha > 0.5].astype(np.float64))[:, 0]
+        self.lo, self.hi = np.percentile(L, 2), np.percentile(L, 98)
+        self.floor = FLOOR.get(fid, 0.56)
+
+    def curve(self, o):
+        t = np.clip((o[..., 0] - self.lo) / (self.hi - self.lo), 0, 1)
+        a, b = o[..., 1] * CHROMA, o[..., 2] * CHROMA
+        c = np.hypot(a, b)
+        k = LIMIT * np.tanh(c / LIMIT) / np.maximum(c, 1e-6)
+        s = (1 - t) ** 1.6 * TINT / 0.05                              # shadows drift to mauve and dusty rose
+        return np.stack([self.floor + (TOP - self.floor) * t ** GAMMA, a * k * (1 - 0.35 * s) + 0.030 * s, b * k * (1 - 0.75 * s) - 0.012 * s], -1)
+
+    def colour(self, rgb):
+        """Linear colours without neighbours (N,3)."""
+        return unlab(self.curve(lab(np.asarray(rgb, float))))
+
+    def picture(self, rgb, alpha):
+        """Linear picture (H,W,3): strands of the photo smoothed away, then the curve."""
+        o, m = lab(rgb.astype(np.float64)), (alpha > 0.02).astype(np.float64)
+        s, r = np.empty_like(o), max(2, rgb.shape[0] // 90)
+        for i in range(3):
+            base = _guided(o[..., 0], o[..., i], m, r, 0.004)
+            s[..., i] = base + on()["keep"] * (o[..., i] - base)
+        return unlab(self.curve(s))
+
+
+def ornament(rgb):
+    """Metal, petals and glass keep their depth; only the blackest tones are lifted."""
+    o = lab(rgb.astype(np.float64))
+    o[..., 0] = 0.30 + 0.68 * o[..., 0]
+    o[..., 1:] *= 1.15
+    return unlab(o)
+
+
+def eye(rgb, y):
+    """Iris of the picture, plum instead of black, with a lit crescent below. y: -1 top .. 1 bottom."""
+    o = lab(rgb.astype(np.float64))
+    dark = np.clip(1 - o[..., 0] / 0.45, 0, 1)
+    glow = np.clip((y - 0.15) / 0.55, 0, 1) * np.clip(np.hypot(o[..., 1], o[..., 2]) / 0.06, 0, 1)
+    o[..., 0] = 0.16 + 0.86 * o[..., 0] + 0.10 * glow
+    o[..., 1] = o[..., 1] * 1.15 + 0.020 * dark
+    o[..., 2] = o[..., 2] * 1.15 - 0.016 * dark
+    return unlab(o)
+
+
+def is_body(key):
+    return key.startswith(BODY)
+
+
+def load(fit):
+    """Regrades the pictures of a Refit right after they were read."""
+    h, w = fit.a.shape
+    size = lambda im, like: im if im.shape[:2] == like.shape[:2] else cv2.resize(im, like.shape[1::-1], interpolation=cv2.INTER_LINEAR)
+    fit.tone = Tone(fit.id, fit.img, size(fit.a, fit.img))
+    same = fit.pic is fit.img
+    fit.img = fit.tone.picture(fit.img, np.ones(fit.img.shape[:2])).astype(np.float32)
+    fit.pic = fit.img if same else fit.tone.picture(fit.pic, np.ones(fit.pic.shape[:2])).astype(np.float32)
+    # the picture itself: animal, ornaments and eyes each in their own way
+    raw = fit.raw
+    out = fit.tone.picture(raw, size(fit.a, raw))
+    sy, sx = raw.shape[0] / h, raw.shape[1] / w
+    orn = np.zeros((h, w), np.float32)
+    for k in [k for k in fit.d if k.startswith("rel_") and not k.endswith("_at")]:
+        if is_body(k[4:]) or k.startswith("rel_eye"):
+            continue
+        x, y = (int(v) for v in fit.d[k + "_at"])
+        al = cv2.imdecode(fit.d[k], 0).astype(np.float32) / 255
+        x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + al.shape[1], w), min(y + al.shape[0], h)
+        orn[y0:y1, x0:x1] = np.maximum(orn[y0:y1, x0:x1], al[y0 - y:y1 - y, x0 - x:x1 - x])
+    q = 0.7 * size(orn, raw)[..., None]
+    out = out * (1 - q) + ornament(raw) * q
+    Y, X = np.mgrid[:raw.shape[0], :raw.shape[1]].astype(np.float32)
+    for ex, ey, rx, ry, an in fit.dd.get("eyes", ()):
+        dx, dy = X / sx - ex, Y / sy - ey
+        u, v = (dx * np.cos(an) + dy * np.sin(an)) / rx, (-dx * np.sin(an) + dy * np.cos(an)) / ry
+        k = np.clip((1.10 - np.hypot(u, v)) / 0.14, 0, 1)[..., None]
+        if k.any():
+            out = out * (1 - k) + eye(raw, v) * k
+    fit.raw = out.astype(np.float32)
+    for k in [k for k in fit.dd if k.startswith("relc_")]:
+        c = fit.lut[cv2.imdecode(fit.dd[k], 1)[..., ::-1]]
+        name = k[5:]
+        yy = np.linspace(-1, 1, c.shape[0])[:, None] * np.ones((1, c.shape[1]))
+        g = eye(c, yy) if name.startswith("eye") else fit.tone.picture(c, np.ones(c.shape[:2])) if is_body(name) else 0.7 * ornament(c) + 0.3 * fit.tone.picture(c, np.ones(c.shape[:2]))
+        s = np.where(g <= 0.0031308, g * 12.92, 1.055 * np.maximum(g, 1e-9) ** (1 / 2.4) - 0.055)
+        fit.dd[k] = cv2.imencode(".png", (np.clip(s, 0, 1)[..., ::-1] * 255 + 0.5).astype(np.uint8))[1]
+    fit.gain = np.ones_like(fit.gain) * np.array(BALANCE, np.float32)                               # it matched the photo under the old studio; the new light does its own shading
+
+
+def shut_eyes(fit):
+    """A pose with closed eyes: the coat grows over the place where the picture shows open ones."""
+    if fit.bare is None:
+        return
+    Y, X = np.mgrid[:fit.bare.shape[0], :fit.bare.shape[1]].astype(np.float32)
+    sy, sx = fit.bare.shape[0] / fit.a.shape[0], fit.bare.shape[1] / fit.a.shape[1]
+    for ex, ey, rx, ry, _ in fit.dd.get("eyes", ()):
+        fit.bare[np.hypot((X / sx - ex) / rx, (Y / sy - ey) / ry) < 1.45] = 0
+
+
+# ---------------------------------------------------------------- grooming, materials, studio
+def tufts(kw):
+    """Arguments of ultra.tufts: fewer, wider, shorter locks with round ends."""
+    c = on()
+    kw["count"] = max(1, int(kw["count"] * c["locks"]))
+    kw["strands"] = int(round(kw["strands"] * c["spread"] ** 2 * 0.55))
+    kw["length"] *= c["length"]
+    kw["spread"] *= c["spread"]
+    kw["radius"] *= c["root"]
+    kw["tip_gather"] = min(kw["tip_gather"], c["gather"])
+    kw["thin"] = min(kw["thin"], c["thin"])
+    kw["wander"] *= c["wander"]
+    kw["jitter"] *= c["jitter"]
+    kw["curl"] *= 0.5
+    return kw
+
+
+def groom(g):
+    """Copy of a fur.Groom for the undercoat."""
+    from dataclasses import replace
+    c = on()
+    return replace(g, length=g.length * c["length"], length_var=min(g.length_var, c["length_var"]), frizz=min(g.frizz, c["frizz"]),
+                   radius_root=g.radius_root * c["root"], radius_tip=max(g.radius_tip, c["tip"]), curl_amp=g.curl_amp * 0.3)
+
+
+FUR = dict(sheen=0.85, roughness=0.55, radial=0.95, ambient=0.46, coat=0.0)
+STRAND = (0.98, 1.02)
+BALANCE = (0.79, 0.945, 1.03)      # the plush material under this light turns pastels salmon; measured on lumia, taken out of the picture
+LIGHT = dict(key=330, fill=300, world=1.15, key_col="#FFF0DC", fill_col="#DDD0F6", sky="#EFE6FA", ground="#F6E0EC", rim_l="#FFE6EE", rim_r="#F3E4FF", top_col="#FFF0F0")
+
+
+def finish(fid):
+    """Clay parts: colours through the friend's curve, matt and soft."""
+    import bpy
+    tone = finish.tone
+    if tone is None:
+        return
+    for m in bpy.data.materials:
+        if not m.use_nodes or not m.name.startswith(CLAY.get(fid, ("\0",))) or m.get("candy"):
+            continue
+        m["candy"] = True
+
+        def put(sock):
+            v = sock.default_value
+            v[:3] = tone.colour(np.array(v[:3])[None])[0]
+        for n in m.node_tree.nodes:
+            if n.type == "MIX" and n.data_type == "RGBA" and n.blend_type == "MIX":
+                for i in n.inputs:
+                    if i.type == "RGBA" and not i.links:
+                        put(i)
+            elif n.type == "BSDF_PRINCIPLED":
+                if not n.inputs["Base Color"].links:
+                    put(n.inputs["Base Color"])
+                if not n.inputs["Roughness"].links:
+                    n.inputs["Roughness"].default_value = max(0.55, n.inputs["Roughness"].default_value)
+                n.inputs["Coat Weight"].default_value = 0.0
+                n.inputs["Subsurface Weight"].default_value = max(0.35, n.inputs["Subsurface Weight"].default_value)
+
+
+finish.tone = None

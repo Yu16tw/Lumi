@@ -1,0 +1,367 @@
+"""Ground of the "same gift box" look: plush lawn, garden instead of the square slab, path stones.
+
+    python render_garden.py house strawberry_cloud_cottage --out DIR     body mask, shade, garden (sprite camera of the building)
+    python render_garden.py kit --out DIR                                stones, moss cushions, daisies (one atlas)
+    python render_garden.py lawn --out DIR [--cells 4.4 --size 2200 1800 --at 0.5 0.42]
+
+The pictures of the buildings are never rendered again: `mask.png` says which part of an
+existing frame is ground, `shade.png` adds contact shadow at the foot and under the eaves.
+See docs/plan_art_unification_dreamy.md, sections 3 to 5.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Vector  # noqa: E402
+from scipy.ndimage import gaussian_filter, map_coordinates  # noqa: E402
+from scipy.spatial import ConvexHull, cKDTree  # noqa: E402
+
+import buildings_catalog as CAT  # noqa: E402
+from lumi import bt_common as T  # noqa: E402
+from lumi import building_types as BT  # noqa: E402
+from lumi import buildings as K  # noqa: E402
+from lumi import fur, geo, palette as P  # noqa: E402
+
+GRASS = ("#A9D884", "#C2E699", "#E0EFAE", "#B2E0BC")          # deep, lime, butter, mint
+PASTEL = ("#FFF1E2", "#F5DDE2", "#E6DBF4", "#FAE6CB", "#DCE8F3", "#F6D6C6")
+S45 = math.sqrt(0.5)
+
+
+def lin(h):
+    return np.array(P.lin3(h))
+
+
+_noise = {}
+
+
+def field(x, y, size, seed):
+    """Smooth noise 0..1 that depends on the place on the island only."""
+    if seed not in _noise:
+        g = gaussian_filter(np.random.default_rng(seed).random((256, 256)), 1.1, mode="wrap")
+        _noise[seed] = (g - g.min()) / (g.max() - g.min())
+    return map_coordinates(_noise[seed], [np.ravel(y) / size + 128, np.ravel(x) / size + 128], order=3, mode="wrap").reshape(np.shape(x))
+
+
+def green(x, y):
+    """Colour of the lawn at a place: large patches that never stop at a zone border."""
+    ss = fur.smoothstep
+    c = np.tile(lin(GRASS[1]), (len(x), 1))
+    for hx, size, seed, k in ((GRASS[0], 0.55, 3, 0.75), (GRASS[2], 0.70, 4, 0.75), (GRASS[3], 0.80, 5, 0.70)):
+        w = (ss(0.50, 0.78, field(x, y, size, seed)) * k)[:, None]
+        c = c * (1 - w) + lin(hx) * w
+    return c
+
+
+def cushions(x, y):
+    """Gentle hand-made unevenness of the plush."""
+    return 0.030 * field(x, y, 0.16, 7) + 0.012 * field(x, y, 0.05, 8)
+
+
+def sheet(name, X, Y, Z, keep=None):
+    ny, nx = X.shape
+    i = np.arange(nx * ny).reshape(ny, nx)
+    q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+    if keep is not None:
+        q = q[keep.ravel()[q].all(1)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(np.c_[X.ravel(), Y.ravel(), Z.ravel()].tolist(), [], q.tolist())
+    me.polygons.foreach_set("use_smooth", [True] * len(q))
+    if me.polygons and me.polygons[0].normal.z < 0:
+        me.flip_normals()
+    ob = bpy.data.objects.new(name, me)
+    geo.link(ob)
+    return ob
+
+
+def plush(ob, density, length=0.040, seed=1, thin=None):
+    """Short, soft grass like the pile of a blanket."""
+    n = len(ob.data.vertices)
+    co = np.empty(n * 3)
+    ob.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    c = green(co[:, 0], co[:, 1])
+    at = ob.data.color_attributes.new("skin_col", "FLOAT_COLOR", "POINT")
+    at.data.foreach_set("color", np.c_[c * 0.80, np.ones(n)].astype(np.float32).ravel())
+    from lumi import ultra as U
+    ob.data.materials.append(U.velvet("LawnSkin", "#FFFFFF", attr="skin_col", grain=0.15, sss=0.1, rough=0.9))
+    area = sum(p.area for p in ob.data.polygons)
+
+    def col(p, nrm, rng):
+        g = green(p[:, 0], p[:, 1]) * (1 + rng.normal(0, 0.035, (len(p), 1)))
+        return g * 0.86, np.clip(g * 1.10, 0, 1)
+    swirl = lambda p, nrm: np.c_[np.cos(6.3 * field(p[:, 0], p[:, 1], 0.5, 9)), np.sin(6.3 * field(p[:, 0], p[:, 1], 0.5, 9)), np.zeros(len(p))]
+    mat = fur.fur_material("LawnPile", roughness=0.6, radial=0.95, coat=0.0, sheen=0.92, ambient=0.05)
+    g = fur.Groom(count=int(area * density), length=length, length_var=0.25, segments=4, radius_root=0.0046, radius_tip=0.0022, lift=0.62, bend=0.5, comb=swirl,
+                  frizz=0.05, clump=0.35, clump_size=0.045, clump2=0, color_fn=col, density=thin, seed=seed)
+    return fur.grow(ob, g, ob.name + "Pile", mat)
+
+
+def frame_camera(size, cells, at):
+    """Camera of the whole trial picture; the footprint centre of the house lies at `at`."""
+    cam, _ = K.iso_camera(1, 1000)
+    w, h = size
+    scn = bpy.context.scene
+    scn.render.resolution_x, scn.render.resolution_y = w, h
+    cam.data.sensor_fit = "HORIZONTAL"
+    cam.data.ortho_scale = cells * math.sqrt(2)
+    cam.data.shift_x, cam.data.shift_y = 0.5 - at[0], (at[1] - 0.5) * h / w
+    return cam
+
+
+def start(res, spp):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    K.reset()
+    K.setup_render(res, spp)
+    K.lights()
+    scn = bpy.context.scene
+    scn.cycles.max_bounces, scn.cycles.transparent_max_bounces = 6, 8
+    return scn
+
+
+def render(path):
+    t = time.time()
+    bpy.context.scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    print(f"  {os.path.basename(path)} {time.time() - t:.1f}s", flush=True)
+
+
+# ---------------------------------------------------------------- the house
+def outline(obs, z0):
+    """Where the building touches the ground: hull of everything near the foot."""
+    pts = []
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in obs:
+        if o.type != "MESH":
+            continue
+        e = o.evaluated_get(dg)
+        n = len(e.data.vertices)
+        if not n:
+            continue
+        v = np.empty(n * 3)
+        e.data.vertices.foreach_get("co", v)
+        v = v.reshape(-1, 3) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]
+        pts.append(v[(v[:, 2] < z0 + 0.10)][:, :2])
+    p = np.concatenate(pts)
+    h = p[ConvexHull(p).vertices]
+    return np.concatenate([a + (b - a) * np.linspace(0, 1, 24, endpoint=False)[:, None] for a, b in zip(h, np.roll(h, -1, 0))]), h
+
+
+def inside(h, x, y):
+    ok = np.ones(np.shape(x), bool)
+    for a, b in zip(h, np.roll(h, -1, 0)):
+        ok &= (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0
+    return ok
+
+
+def house(bid, out, spp):
+    spec = dict(next(s for s in CAT.entries() if s["id"] == bid))
+    n, res = spec["footprint_w"], 768
+    scn = start(res, spp)
+    cam, meta = K.iso_camera(n, res)
+    bd = BT.build(spec)
+    bd.animate(0.0)
+    bpy.context.view_layer.update()
+    ground = [o for o in bpy.data.objects if o.name.startswith(("Plinth", "Paver"))]
+    body = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE", "CURVES") and o not in ground and not o.hide_render and o.name in scn.objects
+            and not any(c.name.startswith("Scatter_") for c in o.users_collection)]
+    z0 = 0.12
+    ring, hull = outline([o for o in body if not o.name.startswith(("Smoke",))], z0)
+    # 1. which pixels are ground (and grew on it)
+    for o in ground:
+        o.is_holdout = True
+    scn.cycles.samples = 24
+    render(os.path.join(out, "mask.png"))
+    # 2. contact shadow: how much sky each spot of the body sees. Pictures of the body stay as they are
+    for o in ground:
+        o.is_holdout = False
+    clay = bpy.data.materials.new("AO")
+    clay.use_nodes = True
+    nt = clay.node_tree
+    nt.nodes.clear()
+    ao, em, ou = nt.nodes.new("ShaderNodeAmbientOcclusion"), nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
+    ao.samples, ao.inputs["Distance"].default_value = 16, 0.42
+    nt.links.new(ao.outputs["AO"], em.inputs["Strength"])
+    nt.links.new(em.outputs[0], ou.inputs["Surface"])
+    scn.view_layers[0].material_override = clay
+    vt, scn.view_settings.view_transform = scn.view_settings.view_transform, "Raw"
+    render(os.path.join(out, "shade.png"))
+    scn.view_layers[0].material_override, scn.view_settings.view_transform = None, vt
+    # 3. garden: a mound that carries the building and runs out into the lawn
+    for o in ground:
+        bpy.data.objects.remove(o)
+    tree = cKDTree(ring)
+    R = 1.55 * n / 2
+    g = np.arange(-R, R, 0.012)
+    X, Y = np.meshgrid(g, g)
+    d = tree.query(np.c_[X.ravel(), Y.ravel()])[0].reshape(X.shape)
+    d[inside(hull, X, Y)] = 0
+    a = np.arctan2(Y, X)
+    wide = 0.30 + 0.24 * (field(np.cos(a) * 1.1, np.sin(a) * 1.1, 0.5, 21) - 0.5) * 2
+    k = fur.smoothstep(1.0, 0.0, d / np.maximum(wide, 0.12))
+    Z = z0 * k + cushions(X, Y) - 0.012
+    mound = sheet("Mound", X, Y, Z, d < wide + 0.16)
+    edge = lambda p: tree.query(p[:, :2])[0] - (0.30 + 0.24 * (field(np.cos(np.arctan2(p[:, 1], p[:, 0])) * 1.1, np.sin(np.arctan2(p[:, 1], p[:, 0])) * 1.1, 0.5, 21) - 0.5) * 2)
+    plush(mound, 26000, seed=2)
+    rng = np.random.default_rng(spec["seed"] if "seed" in spec else 11)
+    door = np.array([S45, -S45])
+    top = lambda x, y: float(map_coordinates(Z, [[(y + R) / 0.012], [(x + R) / 0.012]], order=1, mode="nearest")[0])
+    # planting: full at the corners, thin at the sides, open at the door
+    c = hull.mean(0)
+    greens, balls = ("#A6D67F", "#BCE296", "#93CB7E", "#B4E0B4"), 0
+    for i in range(46):
+        th = math.tau * (i + rng.uniform(-0.3, 0.3)) / 46
+        u = np.array([math.cos(th), math.sin(th)])
+        front = float(u @ door)
+        if front > 0.955:
+            continue
+        full = 0.35 + 0.65 * max(0.0, math.sin(3 * th + 0.8)) ** 0.7
+        if rng.random() > 0.55 + 0.45 * full:
+            continue
+        j = np.argmax((ring - c) @ u / (np.linalg.norm(ring - c, axis=1) + 1e-9))
+        r = rng.uniform(0.045, 0.075) + 0.060 * full
+        p = ring[j] + u * (r * 0.75 + rng.uniform(0, 0.05))
+        z = top(*p)
+        bl = [((p[0], p[1], z + r * 0.55), r)]
+        for _ in range(4):
+            q = p + rng.normal(0, r * 0.75, 2)
+            rr = r * rng.uniform(0.45, 0.75)
+            bl.append(((q[0], q[1], z + rr * 0.6 + rng.uniform(0, r * 0.4)), rr))
+        T.leafy(f"Bush{i}", bl, hex_=greens[int(rng.integers(4))], flowers=int(130 + 160 * full), seed=i + 5, res=0.013)
+        balls += 1
+    K.scatter(mound, "flowers", density=34, seed=6, min_nz=0.6, noise_lo=0.56, noise_scale=1.7, scale=(0.55, 0.95))
+    for o in body:
+        o.visible_camera = False
+    scn.cycles.samples = spp
+    ortho = cam.data.ortho_scale
+    grow = 1.30                                                      # the garden may be wider than the picture of the building
+    cam.data.ortho_scale = ortho * grow
+    cam.data.shift_y /= grow
+    scn.render.resolution_x = scn.render.resolution_y = int(res * grow * 1.5)
+    render(os.path.join(out, "garden_under.png"))
+    for o in body:
+        o.visible_camera = True
+        o.is_holdout = True
+    render(os.path.join(out, "garden_front.png"))
+    side = scn.render.resolution_x
+    json.dump(dict(id=bid, footprint=[n, n], tile_w_px=meta["tile_w_px"] * 1.5, resolution_px=side,
+                   anchor_px=[side / 2, (0.5 + (meta["anchor_px"][1] / res - 0.5) / grow) * side], bushes=balls,
+                   door=[float(v) for v in door * (max((ring - c) @ door)) + c]), open(os.path.join(out, "garden.json"), "w"), indent=1)
+
+
+# ---------------------------------------------------------------- the path
+CELL = 0.62
+
+
+def pebble(name, r, hx, rng, thick):
+    """Rounded stone like a sugared almond."""
+    nth, nr = 56, 14
+    ph = rng.uniform(0, 6.3, 3)
+    ext = rng.uniform(0.78, 1.0)
+    v, f = [], []
+    for i in range(nr + 1):
+        t = i / nr * math.pi * 0.62
+        s, h = math.sin(min(t, math.pi / 2)) ** 0.62, math.cos(t)
+        for j in range(nth):
+            a = math.tau * j / nth
+            w = 1 + 0.07 * math.sin(2 * a + ph[0]) + 0.05 * math.sin(3 * a + ph[1]) + 0.02 * math.sin(5 * a + ph[2])
+            v.append((r * s * w * math.cos(a), r * s * w * ext * math.sin(a), thick * (0.55 + 0.45 * np.sign(h) * abs(h) ** 0.55 if h > 0 else 0.55 + 1.6 * h)))
+    for i in range(nr):
+        for j in range(nth):
+            q = (j + 1) % nth
+            f.append((i * nth + j, (i + 1) * nth + j, (i + 1) * nth + q, i * nth + q))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(v, [], f)
+    me.polygons.foreach_set("use_smooth", [True] * len(f))
+    ob = bpy.data.objects.new(name, me)
+    geo.link(ob)
+    ob.rotation_euler = (math.radians(rng.uniform(-2.5, 2.5)), math.radians(rng.uniform(-2.5, 2.5)), rng.uniform(0, 6.3))
+    ob.data.materials.append(K.stucco("Peb" + hx, hx, rough=0.62, var=0.10, bump=0.3, sheen=0.35, sss=0.10, shade_hex="#B79CCB"))
+    return ob
+
+
+def kit(out, spp):
+    """24 stones, 8 moss cushions and 6 flower clumps, each with its own shadow, in one picture."""
+    cols, rows = 8, 5
+    scn = start(100, spp)
+    rng = np.random.default_rng(42)
+    cam, _ = K.iso_camera(1, 1000)
+    ppu = 495 / math.sqrt(2)
+    items = [("stone", r) for r in [0.205] * 6 + [0.135] * 10 + [0.080] * 8] + [("moss", r) for r in (0.10, 0.085, 0.07, 0.06, 0.06, 0.05, 0.05, 0.04)] + [("bloom", 0.07)] * 6
+    right, down = np.array([S45, S45]), np.array([S45, -S45])          # screen axes on the ground
+    names = []
+    for i, (kind, r) in enumerate(items):
+        gx, gy = (i % cols - (cols - 1) / 2) * CELL, (i // cols - (rows - 1) / 2) * CELL * 1.5
+        at = right * gx + down * gy
+        moss_n = 0
+        if kind == "stone":
+            o = pebble(f"S{i}", r, PASTEL[i % 6], rng, 0.050 + 0.10 * r)
+            o.location = (at[0], at[1], 0)
+            moss_n = 7 if r > 0.15 else 5 if r > 0.1 else 3
+        elif kind == "moss":
+            bl = [((at[0], at[1], r * 0.30), r, (1, 1, 0.62))]
+            for _ in range(4):
+                q = at + rng.normal(0, r * 0.7, 2)
+                bl.append(((q[0], q[1], r * 0.22), r * rng.uniform(0.4, 0.7), (1, 1, 0.65)))
+            T.leafy(f"M{i}", bl, hex_=("#A6D67F", "#BCE296", "#93CB7E", "#B4E0B4")[i % 4], flowers=90 if i % 2 else 0, seed=i, res=0.012)
+        else:
+            base = K.blob(f"B{i}", [((at[0] + dx, at[1] + dy, 0.0), r * 0.8, (1, 1, 0.35)) for dx, dy in rng.normal(0, r * 0.7, (4, 2))], K.velvet("BloomTurf", "#ACDA86"), res=0.014, smooth=3)
+            K.scatter(base, "flowers", density=420, seed=i, min_nz=0.2, noise_lo=0.1, scale=(0.6, 1.0))
+        for m in range(moss_n):                                      # collar: the stone lies in the moss, not on it
+            a = rng.uniform(0, 6.3)
+            q = at + np.array([math.cos(a), math.sin(a)]) * r * 0.98
+            s = rng.uniform(0.018, 0.036)
+            K.blob(f"C{i}_{m}", [((q[0] + dx * s, q[1] + dy * s, s * 0.35), s * rng.uniform(0.6, 1.0), (1, 1, 0.7)) for dx, dy in rng.normal(0, 0.9, (3, 2))],
+                   K.velvet("Collar%d" % (m % 2), ("#A6D67F", "#BCE296")[m % 2]), res=0.010, smooth=2)
+        names.append(dict(kind=kind, r=r))
+    me = bpy.data.meshes.new("Catch")
+    me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)])
+    ob = bpy.data.objects.new("Catch", me)
+    geo.link(ob)
+    ob.is_shadow_catcher = True
+    cw, ch = int(CELL * ppu), int(CELL * 1.5 * ppu * math.sin(math.radians(30)))
+    scn.render.resolution_x, scn.render.resolution_y = cw * cols, ch * rows
+    cam.data.sensor_fit = "HORIZONTAL"
+    cam.data.ortho_scale, cam.data.shift_y = cw * cols / ppu, 0
+    render(os.path.join(out, "kit.png"))
+    json.dump(dict(cols=cols, rows=rows, cell=[cw, ch], tile_w_px=495, items=names), open(os.path.join(out, "kit.json"), "w"), indent=1)
+
+
+def lawn(out, spp, cells, size, at):
+    scn = start(100, spp)
+    frame_camera(size, cells, at)
+    w = cells * math.sqrt(2)
+    u = np.arange(-w * at[0] - 0.2, w * (1 - at[0]) + 0.2, 0.016)
+    h = w * size[1] / size[0] * 2
+    v = np.arange(-h * at[1] - 0.4, h * (1 - at[1]) + 0.4, 0.016)
+    U_, V_ = np.meshgrid(u, v)
+    X, Y = (U_ + V_) * S45, (U_ - V_) * S45
+    ob = sheet("Lawn", X, Y, cushions(X, Y) - 0.012)
+    plush(ob, 26000, seed=2)
+    render(os.path.join(out, "lawn.png"))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("what", choices=("house", "kit", "lawn"))
+    ap.add_argument("id", nargs="?")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--spp", type=int, default=64)
+    ap.add_argument("--cells", type=float, default=2200 / 495)
+    ap.add_argument("--size", type=int, nargs=2, default=(2200, 1800))
+    ap.add_argument("--at", type=float, nargs=2, default=(0.56, 0.44))
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    if a.what == "house":
+        house(a.id, a.out, a.spp)
+    elif a.what == "kit":
+        kit(a.out, a.spp)
+    else:
+        lawn(a.out, a.spp, a.cells, a.size, a.at)

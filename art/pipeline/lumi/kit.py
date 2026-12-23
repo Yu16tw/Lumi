@@ -6,7 +6,9 @@ import math
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from scipy.spatial import cKDTree
 
+from . import candy
 from . import face as F
 from . import fur, geo
 from . import refit as R
@@ -217,6 +219,8 @@ def coat(ob, name, material, colors, comb, length, under=100000, locks=1200, str
         out.append(U.tufts(ob, name + "Tufts", material, count=int(locks * max(hs, .1)), strands=max(6, int(strands * hs)), length=length, spread=spread,
                            comb=comb, color_fn=colors, density=density, length_fn=length_fn, lift_fn=lf, bend=bend, radius=r, tip_gather=gather,
                            jitter=0.08, thin=thin, wander=wander, curl=curl, leaf=leaf, segments=8, seed=seed + 1))
+    if fly and candy.on():
+        fly *= candy.on()["fly"]
     if fly:
         out.append(U.flyaways(ob, name + "Fly", int(fly * hs), length * 1.05, colors, density=density, length_fn=length_fn, comb=comb, lift=0.62,
                               seed=seed + 2, material=material))
@@ -279,6 +283,9 @@ class Fitted:
     def fit_init(self, fid, expr, default, poses):
         self.fit = R.Refit(fid) if R.available(fid) else None
         self.decals, self.idle, self.idle_expr, self.expr = [], poses["idle"], default["idle"], expr
+        self.shut = bool(candy.on()) and F.EXPRESSIONS.get(expr, {}).get("eyes") in ("happy", "sleep")
+        if self.fit and self.shut:
+            candy.shut_eyes(self.fit)
 
     def hero(self):
         return bool(self.fit) and self.fit.mode == "hero"
@@ -287,7 +294,8 @@ class Fitted:
         """Fur material settings: fitted coats read one colour per hair point."""
         if not self.fit:
             return {**base, **own}
-        return {**base, **own, **dict(sheen=0.62, ambient=0.50 if self.fit.mode == "hero" else 0.30, coat=0.02, point=True)}
+        out = {**base, **own, **dict(sheen=0.62, ambient=0.50 if self.fit.mode == "hero" else 0.30, coat=0.02, point=True)}
+        return {**out, **candy.FUR} if candy.on() else out
 
     def face_fit(self, face, ob, eye_pic, muzzle_lift):
         self.skin_ob = ob
@@ -307,7 +315,7 @@ class Fitted:
                     self.eye_reliefs.append(side)
                     self.relief(f"eye{side}", "head", lift=muzzle_lift + 0.012, bulge=0.030, skins=[ob])
         if self.fit and eye_pic:                            # iris, pupil and light spots come from the picture
-            for o in [o for o in face.objs if o.name.split("_")[0] in ("Hi", "Cornea") + (("Rim", "LashLine") if self.fit.mode == "hero" else ())]:
+            for o in [o for o in face.objs if o.name.split("_")[0] in (("Cornea",) if candy.on() else ("Hi", "Cornea")) + (("Rim", "LashLine") if self.fit.mode == "hero" else ())]:
                 face.objs.remove(o)
                 bpy.data.objects.remove(o)
             self.decal([o for o in face.objs if o.name.startswith("Eye_")], facing=(-0.1, 0.12), tol=0.12)
@@ -329,7 +337,7 @@ class Fitted:
                 self.fit.decal(o, **kw)
         for o in [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("Lid_")]:
             self.fit.lid(o)
-        if self.fit.mode == "hero" and "eyes" in self.fit.dd:
+        if self.fit.mode == "hero" and "eyes" in self.fit.dd and not self.shut:
             for side in (-1, 1):                        # closed eyes: lids with the fur of the picture under the lash line
                 lash = [o for o in bpy.data.objects if o.name.split(".")[0] == f"Closed_{side}"]
                 if not lash:
@@ -337,7 +345,10 @@ class Fitted:
                 off = Vector(0.016 * self.fit.b)
                 for o in [o for o in bpy.data.objects if o.name.startswith((f"Closed_{side}", f"SLash_{side}_"))]:
                     o.matrix_world = Matrix.Translation(off) @ o.matrix_world
-                for o in self.fit.lid_patch(side, [self.skin_ob]):
+                patch = self.fit.lid_patch(side, [self.skin_ob])
+                if candy.on():
+                    patch += self.lid_plush(side, patch[0])
+                for o in patch:
                     B.parent_keep(o, hp)
                     bd.extra.append(o)
                     o.hide_render = lash[0].hide_render
@@ -357,6 +368,22 @@ class Fitted:
                         l.remove(g)
                 bpy.data.objects.remove(g)
             B.update()
+
+    def lid_plush(self, side, patch):
+        """Short coat of a blinking eye, in the colour of the fur around it; ends above the lash line."""
+        n = len(patch.data.vertices)
+        co, w = np.empty(n * 3), np.empty(n * 4, np.float32)
+        patch.data.vertices.foreach_get("co", co)
+        patch.data.color_attributes["ref_w"].data.foreach_get("color", w)
+        tree, w, c = cKDTree(co.reshape(-1, 3)), w.reshape(-1, 4)[:, 0], co.reshape(-1, 3).mean(0)
+        lash = np.concatenate([R.world_points(o)[0] for o in bpy.data.objects if o.name.split(".")[0] == f"Closed_{side}"])
+        ink = cKDTree(lash)
+        away = lambda p, nr: U.unit(p - c) * 0.6 + np.array([0, 0, -0.5])
+        g = fur.Groom(count=16000, length=0.045, segments=5, lift=0.30, comb=away, color_fn=U.cols("#FFFFFF", "#FFFFFF"), seed=self.seed(), clump=0.1, clump2=0,
+                      density=lambda p, nr: (w[tree.query(p)[1]] > 0.15) * fur.smoothstep(0.004, 0.012, ink.query(p)[0]), length_fn=lambda p, nr: 0.35 + 0.65 * fur.smoothstep(0.01, 0.05, ink.query(p)[0]))
+        h = fur.grow(patch, g, f"LidPlush{side}", self.fur)
+        self.fit.paint_hair(h)
+        return [h]
 
     def tuck_feet(self, bd, feet):
         """Walking and turning views look from other sides than the picture: slide every foot
@@ -470,6 +497,8 @@ class Rig(Fitted):
             face = {**face, "eye_depth": face["eye_depth"] * 0.5}             # the bulge is already in the picture; a flat ball keeps the outline exact
         if self.fit:
             face = {"lid_arch": 0.22, **face}                                 # soft arched lids instead of a straight cut
+        if candy.on():
+            face = {**face, "highlights": candy.HIGHLIGHTS}
         arch = face.pop("lid_arch", None)
         spec = F.FaceSpec(head_center=tuple(self.H), direction=(0, -1, 0), name=self.id, **face)
         if arch is not None:
@@ -532,6 +561,8 @@ class Rig(Fitted):
         B.update()
         if self.fit:                                        # the fit is made in the idle pose; every other pose inherits it
             self.fit_apply(bd, hp, piv, self.root)
+            if candy.on():
+                candy.finish(self.id)
             if not self.hero():
                 self.tuck_feet(bd, self.on["feet"])
         hp.rotation_euler = [math.radians(a) for a in pz.get("head", (0, 0, 0))]

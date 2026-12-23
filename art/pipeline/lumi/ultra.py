@@ -18,6 +18,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from scipy.spatial import cKDTree
 
+from . import candy
 from . import face as F
 from . import fur, geo
 from . import materials as M
@@ -230,6 +231,8 @@ class Face2(F.Face):
             shell.visible_diffuse = False
             self._add(shell)
             hl = [tuple(h) for h in s.highlights]
+            if candy.on() and (state == "half" or lid > 0.2):
+                hl = [tuple(h) for h in candy.HALF]
             if sparkle:
                 hl += [(0.10, 0.50, 0.08), (-0.44, -0.2, 0.06)]
             for i, h in enumerate(hl):
@@ -343,6 +346,14 @@ class Face2(F.Face):
         ink = self.mat_ink
         if getattr(self.s, "closed_ink", None):                      # light line on a dark eye patch
             self.mat_ink = M.principled(f"ClosedInk_{self.s.name}", self.s.closed_ink, rough=0.5)
+        if candy.on():                                              # short plush right up to the lash line instead of a bare disc
+            c, r, rs = self.features.pop()
+            x0, y0 = side * self.s.eye_sep, self.s.eye_y
+            for t in np.linspace(-1, 1, 13):
+                q = t * self.s.eye_r * self.s.eye_sx * 0.95
+                h = (1 - t * t)
+                y = y0 - 0.02 + 0.55 * self.s.eye_r * h ** 0.9 - 0.25 * self.s.eye_r if state == "happy" else y0 - 0.25 * self.s.eye_r - 0.38 * self.s.eye_r * h
+                self.features.append((self.on_face(x0 + q, y)[0], self.s.line_w * 2.2, r * 1.2))
         super()._closed_eye(side, state)
         self.mat_ink = ink
         self.s.line_w = lw
@@ -494,6 +505,11 @@ def tufts(surface_ob, name, material, count, strands, length, spread, comb, colo
     """Hand-groomed pointed tufts: each one is a small fan of strands whose
     roots spread over a disc and whose tips meet in one soft point.
     `splay` opens the tips again a little (feathery ends)."""
+    tip = 0.04
+    if candy.on():
+        k = candy.tufts(dict(count=count, strands=strands, length=length, spread=spread, radius=radius, tip_gather=tip_gather, thin=thin, wander=wander, jitter=jitter, curl=curl))
+        count, strands, length, spread, radius, tip_gather, thin, wander, jitter, curl = k.values()
+        tip = candy.on()["tip"] / radius                          # round ends instead of needles
     rng = np.random.default_rng(seed)
     co, nrm, tri = geo.mesh_arrays(surface_ob, world=True)
     pos, n, _ = geo.sample_surface(co, nrm, tri, count * 3, rng)
@@ -553,7 +569,7 @@ def tufts(surface_ob, name, material, count, strands, length, spread, comb, colo
     if splay:
         Pt = Pt + off[:, :, None] * (splay * t ** 3)[None, None, :, None]
     Pt = Pt.reshape(T * S, K, 3)
-    rad_ = radius * ((1 - t) ** 0.85 * 0.96 + 0.04)
+    rad_ = radius * ((1 - t) ** (0.45 if candy.on() else 0.85) * (1 - tip) + tip)
     rad_ = np.broadcast_to(rad_, (T * S, K)) * (0.75 + 0.5 * rng.random(T * S))[:, None]
     P0 = np.repeat(pos, S, 0)
     N0 = np.repeat(n, S, 0)
@@ -707,7 +723,7 @@ def unit(v):
 # ---------------------------------------------------------------------------
 def lights(center, size=1.0, key=430, fill=110, rim=900, top=260, world=0.42, key_col="#FFF6EC",
            fill_col="#CFE0FF", rim_l="#FFE3F4", rim_r="#FFE3F4", top_col="#FFEAF7",
-           sky="#DDE6FA", ground="#EFE3F6"):
+           sky="#DDE6FA", ground="#EFE3F6", soft=0):
     """Modelled light: one soft key, low fill, bright back rims so that the
     outer fur glows. Rims are in their own light group for the night layer."""
     scene.world(top=sky, bottom=ground, strength=world)
@@ -724,6 +740,8 @@ def lights(center, size=1.0, key=430, fill=110, rim=900, top=260, world=0.42, ke
     a("RimL", (-3.4, 3.6, 2.4), rim, 1.8, rim_l, 1.0, RIM_GROUP)
     a("RimR", (3.4, 3.6, 2.2), rim, 1.8, rim_r, 1.0, RIM_GROUP)
     a("Top", (0.0, 2.2, 4.6), top, 2.4, top_col, 0.6, RIM_GROUP)
+    if soft:                                                       # plush edge; outside the rim group, so the night layer stays as it is
+        a("Soft", (-1.2, 3.4, 3.4), soft, 4.0, "#FFE9E2", 0.4)
     return out
 
 
