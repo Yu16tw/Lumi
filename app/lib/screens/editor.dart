@@ -9,6 +9,7 @@ import '../core/services.dart';
 import '../data.dart';
 import '../widgets/med_notice.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/notif_permission.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'notes.dart' show LinkedNotes;
@@ -196,6 +197,8 @@ class _ReminderEditorState extends State<ReminderEditor> {
     );
     final id = await store.saveReminder(out);
     cue(Cue.notePin);
+    // saved first: opening a system page must never cost what was typed
+    if (mounted) await ensureReminderCanRing(context, out, isMed: med != null);
     if (mounted) Navigator.of(context).pop(id);
   }
 
