@@ -984,6 +984,9 @@ class IslandGame extends FlameGame {
   /// as a reminder that is about to ring.
   bool Function()? holdTheatre;
 
+  /// A little scene begins; only the friend who speaks first is named.
+  void Function(String id)? onSkit;
+
   bool get inSkit => _skit != null;
 
   bool _free(CreatureActor a) => a.mode == CreatureMode.idle && a.stop != Stop.nap && !(following && a.id == companionId);
@@ -1008,6 +1011,7 @@ class IslandGame extends FlameGame {
         ..mode = CreatureMode.interact
         ..interactT = kSkitBeat * beats.length;
     }
+    onSkit?.call(beats.first.who == 0 ? a.id : b.id);
     _beat();
     return true;
   }

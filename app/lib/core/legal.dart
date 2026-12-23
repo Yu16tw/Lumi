@@ -79,18 +79,13 @@ const kPrivacyPolicy = <LegalSection>[
   ),
 ];
 
-/// Who made the sounds. The VidAssets line is required by its licence.
+/// Who made the sounds. All of them are synthesised by this project's scripts;
+/// if a licensed file ever ships again, its credit line has to come back here.
 const kCredits = <LegalSection>[
   (
     title: '原創音訊',
-    body: '晨曦、黃昏、星空配樂，雨聲與晨霧聲，十位夥伴的叫聲：以本專案的程式合成，沒有取樣或外部素材。',
-  ),
-  (
-    title: '其他音訊',
-    body: 'Music/SFX by VidAssets — https://vidassets.io\n'
-        '部分配樂與音效由 Creative Claw 生成，依其方案條款使用。\n'
-        '部分介面音效來自 SoundWeaver（MIT 授權）。\n\n'
-        '不是每個版本都收錄全部音訊；網頁版沒有授權音檔。',
+    body: '配樂、角色動機、環境音、音效、通知聲與十位夥伴的叫聲，全部由本專案的程式合成，沒有取樣或外部素材。\n'
+        '保留所有權利（All Rights Reserved，僅供 LUMI 使用）。',
   ),
   (
     title: '開源軟體',

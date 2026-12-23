@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../core/audio_service.dart' show MotifMoment;
 import '../core/perf.dart';
 import '../core/cues.dart';
 import '../core/db.dart' show kStarterDone;
@@ -175,6 +176,9 @@ class _IslandScreenState extends State<IslandScreen> {
       }
       final seed = await _weatherSeed();
       if (!mounted) return;
+      game.onSkit = (id) {
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) motifCue(id, MotifMoment.skit);
+      };
       game.weatherOf = (forced) => weatherAt(store.clock(), seed, choice: weatherChoiceOf(store.prefs.weatherMode), forced: forced);
       unawaited(Services.audio?.scene(game.phase.name));
       if (game.festival != null) cue(Cue.festival);
@@ -789,6 +793,8 @@ class _IslandScreenState extends State<IslandScreen> {
     switch (kind) {
       case 'pet':
         voiceCue(id, _napping(id) ? 'sleep' : 'pet');
+        // a sleeping friend is left to its breathing; a reminder about to ring keeps quiet too
+        if (!_napping(id) && !_photo && !(_game?.holdTheatre?.call() ?? false)) motifCue(id, MotifMoment.pet);
         _tourDid(2);
       case 'snack':
         cue(Cue.feedToss);
@@ -1097,6 +1103,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   void _setBuild(bool on) {
     cue(Cue.toggle);
+    unawaited(Services.audio?.setBuilding(on));
     final g = _game!;
     g.buildMode = on;
     g.brush = null;
@@ -1446,7 +1453,7 @@ class _IslandScreenState extends State<IslandScreen> {
               store.prefs.setIslandTime(v);
               game.forcedPhase = _phaseOf(v);
               setState(() => _time = v);
-              unawaited(Services.audio?.scene(game.phase.name));
+              unawaited(Services.audio?.scene(game.phase.name, manual: true));
             },
             itemBuilder: (_) => [
               for (final e in _phaseChoices.entries) PopupMenuItem(value: e.key, child: Text(e.value)),

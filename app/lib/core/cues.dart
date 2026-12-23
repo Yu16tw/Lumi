@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import 'audio_service.dart';
 import 'services.dart';
 
 /// Every moment of the app that has a sound, in one place. A sound that is not
@@ -90,6 +91,9 @@ void touch([Feel feel = Feel.tick]) {
     Feel.medium => HapticFeedback.mediumImpact(),
   });
 }
+
+/// A friend's own little motif, a moment after the other sounds.
+void motifCue(String friend, MotifMoment moment) => unawaited(Services.audio?.motif(friend, moment));
 
 /// Voice of a friend ('pet', 'happy', 'pickup', 'sleep'), or a soft greeting
 /// as long as this friend has no recording yet.
