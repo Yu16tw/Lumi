@@ -1,3 +1,4 @@
+import 'fx.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -256,10 +257,12 @@ Future<void> showLevelUp(BuildContext context, IslandLife life) async {
       key: const Key('level-up'),
       backgroundColor: Lumi.cream,
       shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
-      title: Text('學院升到 Lv.$l 了！',
-          textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
+      title: RollingNumber(l,
+          from: l - 1,
+          builder: (v) => Text('學院升到 Lv.$v 了！',
+              textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink))),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
-        const ResIcon(Res.starlight, size: 56),
+        const HaloBurst(child: SizedBox(width: 96, height: 80, child: Center(child: ResIcon(Res.starlight, size: 56)))),
         const SizedBox(height: 10),
         if (news.isEmpty)
           const Text('謝謝你把這座空島照顧得這麼好。', textAlign: TextAlign.center, style: TextStyle(color: Lumi.inkSoft))

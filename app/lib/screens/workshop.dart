@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/cues.dart';
+import '../core/economy/first_loop.dart';
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
 import '../core/festival.dart';
 import '../core/island.dart' show IslandError;
+import '../core/prefs.dart';
 import '../data.dart';
 import '../widgets/fx.dart';
 import '../widgets/notice_ui.dart';
@@ -117,11 +119,26 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
     _say('做好了：${[for (final e in got.entries) '${recipeById[e.key]!.nameZh} ×${e.value}'].join('、')}');
   }
 
+  bool get _firstCraft => _guide() != null && life.snap.first.index <= FirstStep.making.index;
+
+  /// What the new player is asked to do next, on the page where it is done.
+  String? _guide() {
+    if (life.prefs.tourStep >= Prefs.tourDone) return null;
+    return switch (life.snap.first) {
+      FirstStep.craft || FirstStep.harvest => _tab == 0 ? '按雲朵糖旁邊的「合成」，第一顆只要 10 秒' : '先到「合成工坊」做一顆雲朵糖',
+      FirstStep.making => _tab == 0 ? '好了就按上面的「收成品」' : '回「合成工坊」收成品',
+      FirstStep.deliver => _tab == 1 ? '按露米婭訂單上的「交付」' : '切到「學院訂單板」，交給露米婭',
+      FirstStep.place => '交單完成！回空島把雲屋擺上去吧',
+      _ => null,
+    };
+  }
+
   Future<void> _deliver(Order o) async {
     final stars = await _trade((x) => x.deliver(o.id), Cue.deliver);
     if (stars == null || !mounted) return;
     if (o.kind == OrderKind.festival) cue(Cue.festival);
     voiceCue(o.customer, 'happy');
+    celebrate(context, title: '交單完成', starlight: stars, amount: (v) => ResAmount(Res.starlight, v, size: 18));
     _say('${friendSpecs[o.customer]!.nameZh}收到了，好開心！星光 +$stars');
   }
 
@@ -167,6 +184,12 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
                       setState(() => _tab = i);
                     }),
               ),
+              if (_guide() case final g?)
+                Padding(
+                  key: const Key('loop-hint'),
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: HintBubble(text: g),
+                ),
               Expanded(child: _tab == 0 ? _workshop() : _board()),
             ]),
           ),
@@ -212,12 +235,15 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
           ]),
         ]),
       ),
-      const SizedBox(height: 10),
-      StationTile(life: life, post: Post.workshop, onChanged: _assign),
-      const SizedBox(height: 14),
-      const SectionTitle('直接兌換星光'),
-      const SizedBox(height: 6),
-      _exchange(),
+      // a new player's first candy: the recipes come right under the slots
+      if (!_firstCraft) ...[
+        const SizedBox(height: 10),
+        StationTile(life: life, post: Post.workshop, onChanged: _assign),
+        const SizedBox(height: 14),
+        const SectionTitle('直接兌換星光'),
+        const SizedBox(height: 6),
+        _exchange(),
+      ],
       const SizedBox(height: 14),
       const SectionTitle('配方'),
       const SizedBox(height: 6),
@@ -257,7 +283,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
         RecipeIcon(j.recipe, size: 34),
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(done ? '做好了' : '再 ${waitText(j.readyAt - life.now)}',
+          child: Text(done ? '做好了' : j.readyAt - life.now < 60000 ? '再 ${((j.readyAt - life.now) / 1000).ceil()} 秒' : '再 ${waitText(j.readyAt - life.now)}',
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: done ? const Color(0xFF3F9A78) : Lumi.inkSoft)),
         ),
         SoftBar(t, height: 5, color: done ? const Color(0xFF6F8F6A) : const Color(0xFFB27650)),
@@ -418,7 +444,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
                 ),
               ]),
               const SizedBox(height: 2),
-              Text('${waitText(r.craftMs(crew: life.crew, hour: life.hour))}・可合成 $n 份',
+              Text('${r.id == kFirstRecipe && (life.snap.first == FirstStep.craft || life.snap.first == FirstStep.harvest) ? '第一次只要 10 秒' : waitText(r.craftMs(crew: life.crew, hour: life.hour))}・可合成 $n 份',
                   key: Key('craftable-${r.id}'),
                   style: TextStyle(
                       fontSize: 11.5, fontWeight: FontWeight.w700, color: n > 0 ? const Color(0xFF3F9A78) : Lumi.inkSoft)),

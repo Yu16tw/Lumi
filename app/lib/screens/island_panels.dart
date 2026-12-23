@@ -7,6 +7,7 @@ import '../core/economy/rules.dart';
 import '../core/island.dart';
 import '../data.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/fx.dart';
 import '../widgets/res_ui.dart';
 import '../widgets/study.dart';
 
@@ -59,7 +60,7 @@ class ResourceBar extends StatelessWidget {
               ),
               child: Tooltip(
                 message: resNames[r]!,
-                child: FittedBox(fit: BoxFit.scaleDown, child: ResAmount(r, stock[r])),
+                child: FittedBox(fit: BoxFit.scaleDown, child: RollingNumber(stock[r], builder: (v) => ResAmount(r, v))),
               ),
             ),
           ),
