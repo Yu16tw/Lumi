@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'audio_service.dart';
 import 'backup.dart';
+import 'backup_code.dart';
 import 'db.dart';
 import 'home_widget.dart';
 import 'host.dart';
@@ -19,6 +19,7 @@ import 'models.dart';
 import 'prefs.dart';
 import 'scheduler.dart';
 import 'store.dart';
+import 'undo_store.dart';
 
 const _channels = <String, String>{
   'lumi_chime_v': '星光鈴・震動',
@@ -69,6 +70,8 @@ class SilentNotifBackend implements AppNotifBackend {
   Future<List<PendingNotif>> pending() async => const [];
   @override
   Future<void> cancel(int id) async {}
+  @override
+  Future<void> cancelAll() async {}
   @override
   Future<void> schedule(NotifSpec s) async {}
 }
@@ -159,6 +162,9 @@ class AndroidNotifBackend implements AppNotifBackend {
   Future<void> cancel(int id) => plugin.cancel(id: id);
 
   @override
+  Future<void> cancelAll() => plugin.cancelAll();
+
+  @override
   Future<void> schedule(NotifSpec s) async {
     final quiet = !s.actions;
     final at = tz.TZDateTime(tz.local, s.at.year, s.at.month, s.at.day, s.at.hour, s.at.minute);
@@ -209,7 +215,10 @@ class Boot {
   final DbOpenResult db;
   final Prefs prefs;
   final String backupDir;
-  Boot(this.store, this.db, this.prefs, this.backupDir);
+
+  /// The web version is already open in another tab.
+  final bool busy;
+  Boot(this.store, this.db, this.prefs, this.backupDir, {this.busy = false});
 }
 
 /// App-wide services, created once in [bootstrap].
@@ -222,6 +231,7 @@ class Services {
   static bool get ready => _store != null;
   static late AppNotifBackend notif;
   static late String backupDir;
+  static UndoStore? undo;
   static String timeZone = 'UTC';
 
   /// Null in tests and until the app has started: sound is always optional.
@@ -254,9 +264,17 @@ Future<Boot> bootstrap() async {
   Services.timeZone = await _setLocalTimeZone();
   final prefs = Prefs(await SharedPreferences.getInstance());
   await prefs.migrate();
-  final host = await hostStorage();
+  // two tabs writing one database would ruin it
+  if (!await hostLock()) return Boot(null, const DbOpenResult(), prefs, '', busy: true);
+  final HostStorage host;
+  try {
+    host = await hostStorage();
+  } catch (e) {
+    return Boot(null, DbOpenResult(error: e), prefs, '');
+  }
   final backupDir = host.snapshots;
   Services.backupDir = backupDir;
+  Services.undo = hostUndoStore(backupDir);
   final res = await openLumiDb(
     factory: host.factory,
     path: host.dbPath,
@@ -318,6 +336,11 @@ Future<String?> handleTap(({NotifTarget target, String? action}) t) async {
   final s = Services.store;
   final r = s.reminderById(t.target.reminderId);
   if (r == null || r.deleted) return null;
+  // an alert from before an import may carry the number of another reminder
+  final at = t.target.occurrence;
+  if (t.target.uid != null && t.target.uid != r.uid) return null;
+  // only a time the rule really has can be answered from an alert
+  if (!r.occursOn(at) || !r.times.contains(at.hour * 60 + at.minute)) return 'open';
   if (t.action == 'done') {
     await s.act(r, t.target.occurrence, OccStatus.done);
     return 'done';
@@ -334,12 +357,34 @@ String backupFileName(DateTime n) =>
 
 Future<String> exportJson() async => encodeBackup(await exportData(Services.store.db, Services.store.prefs));
 
+/// Replaces the data with [text]. What was here is put aside first, on every
+/// platform; if that is not possible nothing is imported.
 Future<void> importJson(String text) async {
-  final data = jsonDecode(text);
-  if (data is! Map<String, dynamic>) throw BackupError('這不是 LUMI 的備份檔');
+  final data = readBackup(text);
   final s = Services.store;
-  await writeSnapshot(s.db, s.prefs, Services.backupDir, 'before-import-${DateTime.now().millisecondsSinceEpoch}');
-  await importData(s.db, s.prefs, data);
-  await s.load();
-  await s.syncNotifications();
+  final undo = Services.undo ?? FileUndoStore(Services.backupDir);
+  try {
+    await undo.write(await exportJson());
+  } catch (_) {
+    throw BackupError('沒辦法先把目前的資料另存一份（空間可能不夠），所以沒有匯入');
+  }
+  BackupPartly? partly;
+  try {
+    await importData(s.db, s.prefs, data);
+  } on BackupPartly catch (e) {
+    partly = e;
+  } catch (_) {
+    await undo.discard().catchError((Object _) {});
+    rethrow;
+  }
+  try {
+    await s.load();
+    // alerts already on screen belong to the old data
+    await Services.notif.cancelAll();
+    await s.syncNotifications();
+  } catch (e) {
+    debugPrint('after import: $e');
+    throw BackupPartly('資料已經匯入，但提醒沒有重新排定，請關掉 LUMI 再開一次');
+  }
+  if (partly != null) throw partly;
 }

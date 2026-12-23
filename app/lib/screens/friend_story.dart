@@ -16,6 +16,7 @@ import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'island.dart' show kCatalogAsset;
 import 'island_panels.dart' show BuildingThumb;
+import '../widgets/study.dart';
 
 /// Texts and buildings the story pages need, read once and kept.
 class StoryBook {
@@ -81,7 +82,7 @@ class FriendStoryList extends StatelessWidget {
                           style: const TextStyle(fontSize: 12, height: 1.3, color: Lumi.inkSoft)),
                       const SizedBox(height: 5),
                       Row(children: [
-                        const Icon(Icons.favorite_rounded, size: 14, color: Color(0xFFF08DB0)),
+                        const Icon(Icons.favorite_rounded, size: 14, color: Color(0xFFC0746A)),
                         Text(' ${_bond(f.id)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Lumi.ink)),
                         const SizedBox(width: 12),
                         const Icon(Icons.auto_stories_rounded, size: 14, color: Lumi.deepLavender),
@@ -138,7 +139,7 @@ class _FriendStoryScreenState extends State<FriendStoryScreen> {
                   Expanded(
                     child: Text(f.nameZh, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
                   ),
-                  const Icon(Icons.favorite_rounded, color: Color(0xFFF08DB0)),
+                  const Icon(Icons.favorite_rounded, color: Color(0xFFC0746A)),
                   Text(' ${_bond(f.id)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Lumi.ink)),
                 ]),
                 const SizedBox(height: 10),
@@ -222,11 +223,7 @@ class FriendLorePanel extends StatelessWidget {
       key: Key('story-${s.no}-${open ? 'open' : 'locked'}'),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: open ? 0.9 : 0.55),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: open ? Color.lerp(col, Colors.white, 0.5)! : Colors.white, width: 1.5),
-      ),
+      decoration: studyPaper(color: Wood.paper.withValues(alpha: open ? 0.9 : 0.55), edge: open ? Color.lerp(col, Wood.walnut, 0.45)! : Wood.line, lift: 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(open ? Icons.auto_stories_rounded : Icons.lock_rounded, size: 18, color: open ? deepen(col, 0.25) : const Color(0xFFB3A7C2)),

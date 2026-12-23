@@ -3,9 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/perf.dart';
 import '../core/cues.dart';
 import '../core/db.dart' show kStarterDone;
 import '../core/economy/live.dart';
@@ -13,6 +15,7 @@ import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
 import '../core/island.dart';
 import '../core/lore.dart';
+import '../core/models.dart' show OccStatus;
 import '../core/prefs.dart';
 import '../core/services.dart';
 import '../core/starter.dart';
@@ -24,12 +27,15 @@ import '../island/roaming.dart' show everyLine;
 import '../widgets/minimap.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
+import '../widgets/book_button.dart';
 import '../widgets/tour_card.dart';
 import '../widgets/ui.dart';
 import 'achievements.dart';
 import 'blueprints.dart';
 import 'codex.dart' show RoundBack;
 import 'ground_shelf.dart';
+import '../core/blueprints.dart';
+import '../core/demo_layouts.dart';
 import 'island_camera.dart';
 import 'island_panels.dart';
 import 'mailbox.dart';
@@ -38,6 +44,7 @@ import 'minigame_stargaze.dart';
 import 'notes.dart';
 import 'notice.dart';
 import 'workshop.dart';
+import '../widgets/study.dart';
 
 const kCatalogAsset = 'assets/world/buildings_catalog.json';
 
@@ -84,7 +91,8 @@ class _IslandScreenState extends State<IslandScreen> {
 
   // ground editor
   Set<PathStyle> _styles = const {PathStyle.stone};
-  bool _smear = true, _painting = false;
+  BrushMode _mode = BrushMode.smear;
+  bool _painting = false;
 
   /// An older island without a single building may ask for the opening square.
   bool _offerSquare = false;
@@ -139,6 +147,7 @@ class _IslandScreenState extends State<IslandScreen> {
         ..calm = store.prefs.reducedMotion
         ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1);
       unawaited(Services.audio?.scene(game.phase.name));
+      Perf.extra = () => '圖片 ${(game.textures.bytes / (1 << 20)).toStringAsFixed(0)} MB｜倍率 ${game.zoom.toStringAsFixed(2)}';
       // the fountain, the greenhouse and the cloud sea get louder when the camera is close
       _ears = Timer.periodic(const Duration(milliseconds: 700), (_) {
         final here = (ModalRoute.of(context)?.isCurrent ?? true) ? game.soundscape() : const <String, double>{};
@@ -212,10 +221,26 @@ class _IslandScreenState extends State<IslandScreen> {
       ..auraRange = kAuraRange + (l.crew.has('vera') ? 1 : 0);
   }
 
+  /// Reminder times of today that are still open: around them the friends hold
+  /// their little scenes.
+  List<DateTime> _due = const [];
+  Future<void> _lookAhead() async {
+    final now = store.clock();
+    _due = [for (final o in await store.today()) if (o.status(now) == OccStatus.pending) o.at];
+    _game?.holdTheatre = () {
+      final t = store.clock();
+      return _due.any((at) => at.difference(t).abs() < const Duration(minutes: 2));
+    };
+  }
+
   Future<void> _arrive({bool greet = false}) async {
     final l = _life;
     if (l == null || !mounted) return;
+    // the clock may have crossed into dusk or morning while the island was open
+    final game = _game;
+    if (game != null && (ModalRoute.of(context)?.isCurrent ?? true)) unawaited(Services.audio?.scene(game.phase.name));
     try {
+      await _lookAhead();
       final r = await l.arrive();
       if (!mounted) return;
       final news = [
@@ -403,6 +428,19 @@ class _IslandScreenState extends State<IslandScreen> {
     });
   }
 
+  /// Frames collected so far; anyone who already earned one gets it here too.
+  Future<List<Frame>> _myFrames() async {
+    final life = _life;
+    if (life == null) return const [];
+    final demos = DemoRepo(BlueprintRepo(life.repo));
+    await demos.award();
+    final mine = await demos.earned();
+    return [
+      for (final f in allFrames)
+        if (mine.contains(f.key)) f,
+    ];
+  }
+
   void _closeCamera() {
     cue(Cue.closeSheet);
     _game!
@@ -418,12 +456,12 @@ class _IslandScreenState extends State<IslandScreen> {
       context: context,
       backgroundColor: Lumi.cream,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+      shape: const StudyBorder(cut: 14),
       builder: (c) => MoreSheet(entries: [
-        MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF9C84D6), () => unawaited(_play(Minigame.stargaze))),
+        MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF8A6242), () => unawaited(_play(Minigame.stargaze))),
         MoreEntry('play-greenhouse', '晨露澆水', '約一分鐘・星露與花瓣', Icons.local_florist_rounded, const Color(0xFF6CB394), () => unawaited(_play(Minigame.greenhouse))),
-        MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF7FA8DE), () => unawaited(_openBlueprints())),
-        MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFE59BBE), _openCamera),
+        MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF6F869C), () => unawaited(_openBlueprints())),
+        MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFB0705F), _openCamera),
         MoreEntry('open-achievements', '成就牆', '一起走過的里程碑', Icons.emoji_events_rounded, const Color(0xFFE0A33E),
             () => unawaited(Navigator.of(context).push(fadeRoute(const AchievementScreen())))),
       ]),
@@ -451,6 +489,7 @@ class _IslandScreenState extends State<IslandScreen> {
   @override
   void dispose() {
     unawaited(Services.audio?.stopScene());
+    Perf.extra = null;
     _tick?.cancel();
     _ears?.cancel();
     _life
@@ -526,7 +565,7 @@ class _IslandScreenState extends State<IslandScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Lumi.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
         title: const Text('星光還不夠喔', style: TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           const CompanionFace(creature: 'chichiro', expression: 'curious', size: 64),
@@ -541,7 +580,7 @@ class _IslandScreenState extends State<IslandScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('好的')),
           FilledButton(
             key: const Key('go-notice'),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE59BBE)),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB0705F)),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('去星光委託所'),
           ),
@@ -556,20 +595,20 @@ class _IslandScreenState extends State<IslandScreen> {
 
   Future<void> _unlockDialog(String zone) async {
     final game = _game!;
-    final cost = zoneCosts[zone];
-    if (cost == null) return;
+    if (!zoneNames.containsKey(zone)) return;
+    final cost = zoneCost(zone, game.grid.unlocked);
     final can = canUnlockZone(zone, game.grid.unlocked);
     final grant = _catalog!.zoneGrants[zone];
     final grantName = grant == null ? null : _catalog![grant]?.nameZh;
-    final corner = zoneTier(zone) == ZoneTier.corner;
+    final corner = zoneTier(zone) == ZoneTier.secret;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Lumi.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
         title: Text(zoneNames[zone] ?? zone, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(corner ? '秘境區域・雲海深處' : '外環區域・12 × 12 格',
+          Text(corner ? '秘境・雲海深處' : '新的土地・12 × 12 格',
               style: const TextStyle(color: Lumi.inkSoft, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           Text('吹散雲海需要 $cost 星光（目前 $_starlight）', style: const TextStyle(color: Lumi.ink)),
@@ -691,32 +730,58 @@ class _IslandScreenState extends State<IslandScreen> {
   Future<void> _commitStroke() async {
     final g = _game!, done = g.endStroke();
     if (done.isEmpty) {
-      if (g.strokeProblem != GroundProblem.none) {
-        cue(Cue.invalid);
-        _toast(groundProblemText[g.strokeProblem]!, warn: true);
-      }
+      _tellProblem();
       return;
     }
     cue(Cue.place);
-    await _storeStroke(done, onFail: () => g.revertStroke(done));
+    await _storeStroke(done);
   }
 
-  Future<void> _undoStroke() async {
-    final back = _game!.undoStroke();
+  void _tellProblem() {
+    final problem = _game!.strokeProblem;
+    if (problem == GroundProblem.none) return;
+    cue(Cue.invalid);
+    _toast(groundProblemText[problem]!, warn: true);
+  }
+
+  Future<void> _applyZone() async {
+    final done = _game!.applyZone();
+    setState(() {});
+    if (done.isEmpty) return _tellProblem();
+    cue(Cue.place);
+    await _storeStroke(done);
+  }
+
+  Future<void> _undoStroke({bool redo = false}) async {
+    final g = _game!, back = redo ? g.redoStroke() : g.undoStroke();
+    setState(() {});
+    if (g.strokeProblem != GroundProblem.none) _toast(groundProblemText[g.strokeProblem]!, warn: true);
     if (back.isEmpty) return;
     cue(Cue.recall);
     await _storeStroke(back);
   }
 
-  Future<void> _storeStroke(Map<int, GroundCell> cells, {VoidCallback? onFail}) async {
-    try {
-      await _repo!.paint(cells);
-      await _life?.refresh();
-    } on IslandError catch (e) {
-      onFail?.call();
-      _toast(e.message, warn: true);
-    }
-    if (mounted) setState(() {});
+  /// Strokes are written one after the other, in the order they were made.
+  Future<void> _writes = Future.value();
+  int _writeTurn = 0;
+
+  Future<void> _storeStroke(Map<int, GroundCell> cells) {
+    final turn = _writeTurn;
+    return _writes = _writes.then((_) async {
+      if (turn != _writeTurn) return; // an earlier one failed: dropped with it
+      try {
+        await _repo!.paint(cells);
+        await _life?.refresh();
+      } catch (e) {
+        // nothing more is written, and the island shows what is really stored
+        _writeTurn++;
+        final snap = await _repo!.load();
+        if (!mounted) return;
+        _game!.reloadGround(snap.ground!);
+        _toast(e is IslandError ? e.message : '這一筆沒有存成功，已經還原', warn: true);
+      }
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _buyStyle(PathStyle p) async {
@@ -750,7 +815,8 @@ class _IslandScreenState extends State<IslandScreen> {
         _inv = {...snap.inventory};
         _offerSquare = false;
       });
-      _game!.flyTo(23.5, 23.5);
+      final o = StarterLayout.originOf(_game!.grid.unlocked);
+      _game!.flyTo(23.5 + o.$1, 23.5 + o.$2);
       await _life?.refresh();
       _toast('學院小廣場佈置好了，建築都送給你，想怎麼改都可以');
     } on IslandError catch (e) {
@@ -775,11 +841,11 @@ class _IslandScreenState extends State<IslandScreen> {
   // ------------------------------------------------------------ gestures
 
   void _onScaleStart(ScaleStartDetails d) {
-    final g = _game!;
+    final g = _game!..stopSkit();
     _zoomAtStart = g.zoom;
     _lastFocal = d.localFocalPoint;
     _draggingGhost = false;
-    if (_build && _smear && g.brush != null && d.pointerCount == 1) {
+    if (_build && _mode.drags && g.brush != null && d.pointerCount == 1) {
       _painting = true;
       g
         ..beginStroke()
@@ -830,10 +896,16 @@ class _IslandScreenState extends State<IslandScreen> {
 
   void _onTap(TapUpDetails d) {
     if (_photo) return;
-    final g = _game!;
+    final g = _game!..stopSkit();
     final p = d.localPosition;
     if (_build) {
       if (g.brush != null) {
+        if (_mode == BrushMode.zone) {
+          g.planZone(p);
+          if (g.zonePlan == null) _tellProblem();
+          setState(() {});
+          return;
+        }
         g
           ..beginStroke()
           ..strokeTo(p);
@@ -931,19 +1003,37 @@ class _IslandScreenState extends State<IslandScreen> {
           ? _loadingOrError()
           : Stack(fit: StackFit.expand, children: [
               RepaintBoundary(key: _view, child: GameWidget(game: game)),
-              GestureDetector(
-                key: const Key('island-surface'),
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: _onScaleStart,
-                onScaleUpdate: _onScaleUpdate,
-                onScaleEnd: _onScaleEnd,
-                onTapUp: _onTap,
-                onLongPressStart: _onLongPressStart,
-                onLongPressMoveUpdate: _onLongPressMove,
-                onLongPressEnd: _onLongPressEnd,
+              // holding is only about picking up a friend: a finger that rests
+              // anywhere else must still be able to move and zoom the island
+              RawGestureDetector(
+                gestures: {
+                  _FriendHold: GestureRecognizerFactoryWithHandlers<_FriendHold>(
+                    () => _FriendHold((at) => !_build && !_photo && _game?.creatureAt(at) != null),
+                    (r) => r
+                      ..onLongPressStart = _onLongPressStart
+                      ..onLongPressMoveUpdate = _onLongPressMove
+                      ..onLongPressEnd = _onLongPressEnd,
+                  ),
+                },
+                // the brush shows what it would do while the finger rests
+                child: Listener(
+                  onPointerDown: (e) {
+                    if (_build) game.previewAt(e.localPosition);
+                  },
+                  onPointerUp: (_) => game.previewAt(null),
+                  onPointerCancel: (_) => game.previewAt(null),
+                  child: GestureDetector(
+                    key: const Key('island-surface'),
+                    behavior: HitTestBehavior.opaque,
+                    onScaleStart: _onScaleStart,
+                    onScaleUpdate: _onScaleUpdate,
+                    onScaleEnd: _onScaleEnd,
+                    onTapUp: _onTap,
+                  ),
+                ),
               ),
               if (_photo)
-                IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera)
+                IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera, frames: _myFrames)
               else
                 SafeArea(
                   child: Column(children: [
@@ -1009,30 +1099,30 @@ class _IslandScreenState extends State<IslandScreen> {
               label: l.level < kHarvestCircleLevel ? 'Lv.$kHarvestCircleLevel' : '收成陣',
               locked: l.level < kHarvestCircleLevel,
               badge: l.ready.length,
-              color: const Color(0xFF6CC3A0),
+              color: const Color(0xFF6F8F6A),
               onTap: _harvestAll),
           IslandButton(
               key: const Key('open-workshop'),
               icon: Icons.science_rounded,
               label: '工坊',
               badge: l.finishedJobs,
-              color: const Color(0xFFE8A070),
+              color: const Color(0xFFB27650),
               onTap: _openWorkshop),
           IslandButton(
               key: const Key('open-orders'),
               icon: Icons.assignment_rounded,
               label: '訂單',
               badge: l.deliverable,
-              color: const Color(0xFF7FA8DE),
+              color: const Color(0xFF6F869C),
               onTap: () => _openWorkshop(tab: 1)),
           IslandButton(
               key: const Key('open-mailbox'),
               icon: Icons.markunread_mailbox_rounded,
               label: '信箱',
               badge: l.snap.newLetters + l.snap.gifts.length,
-              color: const Color(0xFFE59BBE),
+              color: const Color(0xFFB0705F),
               onTap: _openMailbox),
-          IslandButton(key: const Key('open-more'), icon: Icons.apps_rounded, label: '更多', color: const Color(0xFF8E7BB5), onTap: _more),
+          IslandButton(key: const Key('open-more'), icon: Icons.apps_rounded, label: '更多', color: const Color(0xFF7C6250), onTap: _more),
         ]),
       ),
     );
@@ -1072,16 +1162,17 @@ class _IslandScreenState extends State<IslandScreen> {
             itemBuilder: (_) => [
               for (final e in _phaseChoices.entries) PopupMenuItem(value: e.key, child: Text(e.value)),
             ],
+            // on narrow screens only the sun or the moon, to leave room for the book
             child: _pill(game.phase == DayPhase.night ? Icons.nightlight_round : Icons.wb_sunny_rounded,
-                _phaseChoices[_time]!, const Color(0xFFD8E7F5)),
+                MediaQuery.sizeOf(context).width < 420 ? '' : _phaseChoices[_time]!, const Color(0xFFD8E7F5)),
           ),
           const SizedBox(width: 6),
           Material(
             color: _build ? Lumi.deepLavender : Colors.white.withValues(alpha: 0.85),
-            shape: const CircleBorder(),
+            shape: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
             child: InkWell(
               key: const Key('build-toggle'),
-              customBorder: const CircleBorder(),
+              customBorder: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
               onTap: () => _setBuild(!_build),
               child: Padding(
                 padding: const EdgeInsets.all(10),
@@ -1090,6 +1181,8 @@ class _IslandScreenState extends State<IslandScreen> {
               ),
             ),
           ),
+          const SizedBox(width: 4),
+          const BookButton(),
         ]),
         const SizedBox(height: 6),
         // nothing is shown before it is known: a zero would look like a loss
@@ -1102,14 +1195,16 @@ class _IslandScreenState extends State<IslandScreen> {
         key: key,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.88),
-          borderRadius: BorderRadius.circular(20),
+          color: Wood.paper.withValues(alpha: 0.88),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: color, width: 2),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 16, color: deepen(color, 0.45)),
-          const SizedBox(width: 4),
-          Text(text, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink, fontSize: 13)),
+          if (text.isNotEmpty) ...[
+            const SizedBox(width: 4),
+            Text(text, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink, fontSize: 13)),
+          ],
         ]),
       );
 
@@ -1130,8 +1225,8 @@ class _IslandScreenState extends State<IslandScreen> {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (_offerSquare) ...[
           Material(
-            color: Colors.white.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(24),
+            color: Wood.paper.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(6),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Flexible(
                 child: TextButton.icon(
@@ -1161,7 +1256,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   Widget _panel({required Widget child}) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: SoftCard(padding: const EdgeInsets.fromLTRB(14, 12, 14, 12), color: Colors.white.withValues(alpha: 0.9), child: child),
+        child: SoftCard(padding: const EdgeInsets.fromLTRB(14, 12, 14, 12), color: Wood.paper.withValues(alpha: 0.9), child: child),
       );
 
   Widget _creaturePanel(IslandGame game, CreatureActor a) {
@@ -1211,7 +1306,7 @@ class _IslandScreenState extends State<IslandScreen> {
         label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, color: Lumi.ink)),
         backgroundColor: Lumi.cream,
         side: const BorderSide(color: Lumi.lavender, width: 1.5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
         onPressed: () => onTap(),
       );
 
@@ -1358,10 +1453,20 @@ class _IslandScreenState extends State<IslandScreen> {
         const SizedBox(height: 8),
         if (ground)
           BrushBar(
-            smear: _smear,
+            mode: _mode,
             canUndo: game.canUndo,
-            onSmear: (v) => setState(() => _smear = v),
+            canRedo: game.canRedo,
+            zone: game.zonePlan == null ? null : (game.zonePlan!.change, game.zonePlan!.skip),
+            onMode: (m) => setState(() {
+              _mode = m;
+              game
+                ..zonePlan = null
+                ..brushSize = m == BrushMode.big ? 3 : 1;
+            }),
             onUndo: () => unawaited(_undoStroke()),
+            onRedo: () => unawaited(_undoStroke(redo: true)),
+            onApply: () => unawaited(_applyZone()),
+            onCancel: () => setState(() => game.zonePlan = null),
           )
         else ...[
           SeriesFilter(selected: series, counts: counts, onPick: (t) => setState(() => _series = t)),
@@ -1422,7 +1527,7 @@ class _IslandScreenState extends State<IslandScreen> {
           setState(() {});
         } else if (closed) {
           cue(Cue.invalid);
-          _toast(band == PriceBand.legend ? '開拓任一處四角秘境，就能買到${d.nameZh}' : '開拓任一塊外環雲海，就能買到${d.nameZh}');
+          _toast(band == PriceBand.legend ? '開拓任一處秘境，就能買到${d.nameZh}' : '再開拓一塊雲海，就能買到${d.nameZh}');
         } else {
           _buy(d);
         }
@@ -1432,7 +1537,7 @@ class _IslandScreenState extends State<IslandScreen> {
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: Lumi.cream,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: Lumi.lavender, width: 1.5),
         ),
         child: Column(children: [
@@ -1452,7 +1557,7 @@ class _IslandScreenState extends State<IslandScreen> {
                 owned
                     ? '可擺 $avail・${d.w}×${d.h}'
                     : closed
-                        ? (band == PriceBand.legend ? '開拓秘境後出現' : '開拓外環後出現')
+                        ? (band == PriceBand.legend ? '開拓秘境後出現' : '開拓雲海後出現')
                         : '${d.cost} 星光',
                 key: closed ? Key('closed-${d.id}') : null,
                 style: TextStyle(
@@ -1464,4 +1569,13 @@ class _IslandScreenState extends State<IslandScreen> {
       ),
     );
   }
+}
+
+/// A long press that only takes part when the finger is on a friend.
+class _FriendHold extends LongPressGestureRecognizer {
+  _FriendHold(this.onFriend);
+  final bool Function(Offset local) onFriend;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) => onFriend(event.localPosition) && super.isPointerAllowed(event);
 }

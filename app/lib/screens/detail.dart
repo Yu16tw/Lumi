@@ -8,6 +8,7 @@ import '../widgets/sprite.dart';
 import '../widgets/ui.dart';
 import 'codex.dart';
 import 'friend_story.dart';
+import '../widgets/study.dart';
 
 enum Mode { turn, expr, pose, anim }
 
@@ -140,8 +141,8 @@ class _DetailScreenState extends State<DetailScreen> {
                     margin: const EdgeInsets.symmetric(horizontal: 5),
                     width: 70,
                     decoration: BoxDecoration(
-                      color: _expr == e ? c.main.withValues(alpha: 0.45) : Colors.white.withValues(alpha: 0.75),
-                      borderRadius: BorderRadius.circular(20),
+                      color: _expr == e ? c.main.withValues(alpha: 0.45) : Wood.paper.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: _expr == e ? c.deep : Colors.white, width: 2),
                     ),
                     child: Column(children: [
@@ -330,7 +331,7 @@ class _DetailScreenState extends State<DetailScreen> {
                           decoration: BoxDecoration(
                             color: col,
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 3),
+                            border: Border.all(color: Wood.line, width: 3),
                             boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 6)],
                           ),
                         ),
@@ -364,9 +365,9 @@ class _Pill extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: on ? color : Colors.white.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white, width: 2),
+          color: on ? color : Wood.paper.withValues(alpha: 0.8),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Wood.line, width: 2),
           boxShadow: [BoxShadow(color: color.withValues(alpha: on ? 0.35 : 0.08), blurRadius: 8, offset: const Offset(0, 3))],
         ),
         child: Text(label,

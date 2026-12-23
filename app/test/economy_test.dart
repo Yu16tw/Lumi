@@ -204,10 +204,10 @@ void main() {
       }
       expect(n, {PriceBand.basic: 49, PriceBand.medium: 36, PriceBand.large: 11, PriceBand.legend: 4});
       expect(sum, inInclusiveRange(15000, 34000));
-      expect(bandOpen(PriceBand.large, {...kStartZones}), isFalse);
-      expect(bandOpen(PriceBand.large, {...kStartZones, 'zone_0_1'}), isTrue);
-      expect(bandOpen(PriceBand.legend, {...kStartZones, 'zone_0_1'}), isFalse);
-      expect(bandOpen(PriceBand.legend, {...kStartZones, 'zone_0_1', 'zone_0_0'}), isTrue);
+      expect(bandOpen(PriceBand.large, {...kFirstZones}), isFalse);
+      expect(bandOpen(PriceBand.large, {...kFirstZones, 'zone_3_3'}), isTrue);
+      expect(bandOpen(PriceBand.legend, {...kFirstZones, 'zone_3_3'}), isFalse);
+      expect(bandOpen(PriceBand.legend, {...kFirstZones, 'zone_3_3', 'zone_4_4'}), isTrue);
     });
   });
 
@@ -244,7 +244,8 @@ void main() {
         }
         kinds.add(rollMail(rng, nextLetter: i, academyLevel: 3).kind);
       }
-      expect(kinds, containsAll([Res.starlight, Res.dew, Res.cloud, Res.shard, ...GiftKind.values, ...MailKind.values]));
+      expect(kinds, containsAll([Res.starlight, Res.dew, Res.cloud, Res.shard, ...GiftKind.values, ...MailKind.values.where((k) => k != MailKind.note)]));
+      expect(kinds, isNot(contains(MailKind.note)), reason: 'notes are not rolled, they have their own slow clock');
       int many(Crew c) => [for (var i = 0; i < 4000; i++) ...rollGifts(Random(i), crew: c, hour: 12)].length;
       expect(many(const Crew({'milulu'})), greaterThan(many(Crew.nobody)));
       int rare(Crew c) => [for (var i = 0; i < 6000; i++) ...rollFinds(Random(i), crew: c, hour: 6)].where((f) => f.rare).length;
@@ -268,6 +269,7 @@ void main() {
     setUp(() async {
       env = await TestEnv.create();
       db = await env.open(kDbVersion);
+      await openAround24(db);
       clock = Clock(DateTime.now().add(const Duration(minutes: 1)));
       eco = EconomyRepo(db, catalog, clock: clock.call);
       island = IslandRepo(db, catalog, clock: clock.call);
@@ -455,7 +457,7 @@ void main() {
           await eco.arrive(rhythm: r);
           for (final l in (await eco.load()).letters.where((l) => l.isNew)) {
             await eco.openLetter(l.id);
-            if (l.letter != null) seen.add(l.letter!);
+            if (l.kind == MailKind.story && l.letter != null) seen.add(l.letter!); // a note's number is its own thing
           }
         }
         expect(seen, hasLength(kLetterCount), reason: r.name);
@@ -529,7 +531,7 @@ void main() {
       final s = await eco.load();
       final perDay = (s.stock[Res.starlight] - start) / 7;
       // generous, but the hundred buildings and all clouds still last for weeks
-      final everything = catalog.defs.fold(0, (a, d) => a + d.cost) + zoneCosts.values.fold(0, (a, b) => a + b);
+      final everything = catalog.defs.fold(0, (a, d) => a + d.cost) + [for (var n = kFreeZones; n < kLand.length; n++) zoneCost(kLand[n], {for (var i = 0; i < n; i++) '$i'})].fold(0, (a, b) => a + b);
       final days = everything / perDay;
       // ignore: avoid_print
       print('per day $perDay, of that direct ${direct / 7}; everything costs $everything = $days days; level ${s.level}');

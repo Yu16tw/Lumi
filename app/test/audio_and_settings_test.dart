@@ -167,6 +167,28 @@ void main() {
       expect(fake.lanes, isEmpty);
     });
 
+    test('flicking through the hours never stacks players, also across a visit to the background', () async {
+      final slow = AudioService(prefs, fake, crossfade: const Duration(seconds: 2));
+      await slow.init(bundle: FileBundle(), bundled: {...ready, for (final p in ['dawn', 'dusk', 'night']) 'assets/audio/bgm/bgm_$p.ogg'});
+      addTearDown(slow.dispose);
+      for (var round = 0; round < 3; round++) {
+        for (final p in ['dawn', 'day', 'dusk', 'night']) {
+          await slow.scene(p);
+          await slow.advance(const Duration(milliseconds: 150));
+          expect(fake.lanes.keys.where((k) => k.startsWith('bgm')).length, lessThanOrEqualTo(2), reason: '$p $round');
+        }
+      }
+      await slow.setActive(false);
+      await slow.scene('dawn');
+      expect(fake.paused, isTrue);
+      await slow.setActive(true);
+      await slow.advance(const Duration(seconds: 3));
+      expect(fake.lanes.keys.where((k) => k.startsWith('bgm')), hasLength(1));
+      expect(fake.loops[LoopSlot.bgm]!.$1, endsWith('bgm_dawn.ogg'));
+      await slow.stopScene();
+      await slow.advance(const Duration(seconds: 3));
+    });
+
     test('the closest thing is heard on top, the general ambience steps back', () async {
       await audio.scene('day');
       await audio.surroundings({'amb_water_fountain': 0.8, 'amb_garden_windchime': 0.3, 'amb_cloud_mist': 0});

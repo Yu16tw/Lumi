@@ -30,6 +30,7 @@ void main() {
   setUp(() async {
     env = await TestEnv.create();
     db = await env.open(kDbVersion);
+    await openAround24(db);
     clock = Clock(DateTime(2026, 12, 22, 10));
     island = IslandRepo(db, catalog, clock: clock.call);
     eco = EconomyRepo(db, catalog, clock: clock.call);
@@ -333,8 +334,8 @@ void main() {
     };
     final before = await snap();
     await db.close();
-    db = await env.open(kDbVersion);
-    expect(await db.getVersion(), kDbVersion);
+    db = await env.open(8);
+    expect(await db.getVersion(), 8);
     final after = await snap();
     for (final t in before.keys) {
       expect(after[t], hasLength(before[t]!.length), reason: t);
@@ -344,6 +345,8 @@ void main() {
         }
       }
     }
+    await db.close();
+    db = await env.open(kDbVersion); // the move to the large island: big_island_test.dart
     eco = EconomyRepo(db, catalog, clock: clock.call);
     await BlueprintRepo(eco).save(1, '日常');
     await eco.finishMinigame(Minigame.greenhouse, 5, 0);

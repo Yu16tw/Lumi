@@ -1,0 +1,53 @@
+{
+ "creature": "chichiro",
+ "mode": "walk",
+ "frames": 16,
+ "fps": 16,
+ "res": 384,
+ "directions": [
+  "fl",
+  "fr",
+  "bl",
+  "br"
+ ],
+ "clips": {
+  "walk_fl": {
+   "frames": 16,
+   "fps": 16,
+   "loop": true
+  },
+  "walk_fr": {
+   "frames": 16,
+   "fps": 16,
+   "loop": true
+  },
+  "walk_bl": {
+   "frames": 16,
+   "fps": 16,
+   "loop": true
+  },
+  "walk_br": {
+   "frames": 16,
+   "fps": 16,
+   "loop": true
+  },
+  "interact": {
+   "frames": 16,
+   "fps": 14,
+   "loop": true
+  }
+ },
+ "anchor_px": [
+  192.0,
+  331.46
+ ],
+ "px_per_unit": 132.432,
+ "stage": {
+  "res": 512,
+  "size": 3.0911,
+  "anchor_px": [
+   229.72,
+   478.74
+  ]
+ }
+}

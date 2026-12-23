@@ -94,6 +94,8 @@ void main() {
     final page = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.byKey(const Key('audio-sfx')), 300, scrollable: page);
     expect(find.text('背景音樂'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('audio-mute')));
+    await settle();
     await tester.tap(find.byKey(const Key('audio-mute')));
     await settle();
     expect(Services.store.prefs.audioMuted, isTrue);
@@ -160,6 +162,44 @@ void main() {
     expect(find.byKey(const Key('island-surface')), findsOneWidget);
     expect(find.byKey(const Key('starlight')), findsOneWidget);
 
+    {
+    final game = (tester.state(find.byType(IslandScreen)) as dynamic).gameForTest as IslandGame;
+    // two fingers: apart looks closer, together looks from further away
+    Future<void> pinch(double from, double to) async {
+      const mid = Offset(180, 420);
+      final a = await tester.startGesture(mid - Offset(from / 2, 0), pointer: 7);
+      final b = await tester.startGesture(mid + Offset(from / 2, 0), pointer: 8);
+      for (var i = 1; i <= 8; i++) {
+        final d = from + (to - from) * i / 8;
+        await a.moveTo(mid - Offset(d / 2, 0));
+        await b.moveTo(mid + Offset(d / 2, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await a.up();
+      await b.up();
+      await settle(1);
+    }
+
+    final zoom = game.zoom;
+    await pinch(100, 200);
+    expect(game.zoom, greaterThan(zoom * 1.5), reason: 'pinch out');
+    await pinch(200, 60);
+    expect(game.zoom, lessThan(zoom), reason: 'pinch in');
+    game.zoom = zoom;
+
+    // a finger that rests on the lawn for a moment can still move the island
+    final cam = game.cam;
+    final rest = await tester.startGesture(const Offset(180, 560), pointer: 9);
+    await tester.pump(const Duration(milliseconds: 800));
+    for (var i = 1; i <= 8; i++) {
+      await rest.moveBy(const Offset(10, 6));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await rest.up();
+    await settle(1);
+    expect(game.cam, isNot(cam), reason: 'drag after resting');
+
+    }
     // build mode: the welcome gift is in the collection and can be placed
     await tester.tap(find.byKey(const Key('build-toggle')));
     await settle();
@@ -171,7 +211,7 @@ void main() {
     await tester.tap(find.byKey(const Key('brush-raise')));
     await settle(1);
     final game = (tester.state(find.byType(IslandScreen)) as dynamic).gameForTest as IslandGame;
-    const cell = (30, 30);
+    const cell = (30, 54); // open coastal zone of a new game, clear of the little square
     game.cam = gridToWorld(cell.$1, cell.$2);
     await tester.tapAt(game.worldToScreen(gridToWorld(cell.$1 + 0.5, cell.$2 + 0.5)));
     await settle(1);
@@ -182,6 +222,14 @@ void main() {
     await settle(1);
     expect(game.grid.ground.heightAt(cell.$1, cell.$2), 0);
     expect(await rows(), 0);
+    // a stroke that cannot be stored is taken off the picture again
+    await tester.runAsync(() => Services.store.db.execute("CREATE TRIGGER no_ground BEFORE INSERT ON island_terrain BEGIN SELECT RAISE(ABORT, 'full'); END"));
+    await tester.tapAt(game.worldToScreen(gridToWorld(cell.$1 + 0.5, cell.$2 + 0.5)));
+    await settle(2);
+    expect(game.grid.ground.heightAt(cell.$1, cell.$2), 0);
+    expect(game.canUndo, isFalse);
+    expect(await rows(), 0);
+    await tester.runAsync(() => Services.store.db.execute('DROP TRIGGER no_ground'));
     await tester.tap(find.byKey(const Key('shelf-paths')));
     await settle(1);
     expect(find.byKey(const Key('path-stone')), findsOneWidget);

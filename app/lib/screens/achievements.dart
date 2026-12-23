@@ -9,13 +9,14 @@ import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
+import '../widgets/study.dart';
 
 const _icons = <String, (IconData, Color)>{
   'starlight': (Icons.auto_awesome_rounded, Color(0xFFE8B34A)),
-  'zones': (Icons.cloud_rounded, Color(0xFF9C84D6)),
-  'buildings': (Icons.home_work_rounded, Color(0xFFE59BBE)),
+  'zones': (Icons.cloud_rounded, Color(0xFF8A6242)),
+  'buildings': (Icons.home_work_rounded, Color(0xFFB0705F)),
   'notices': (Icons.mark_email_read_rounded, Color(0xFF6CB394)),
-  'orders': (Icons.assignment_turned_in_rounded, Color(0xFF7FA8DE)),
+  'orders': (Icons.assignment_turned_in_rounded, Color(0xFF6F869C)),
   'notes': (Icons.edit_note_rounded, Color(0xFFE39A6B)),
   'letters': (Icons.drafts_rounded, Color(0xFFD28BC6)),
   'games': (Icons.spa_rounded, Color(0xFF6FB7C9)),
@@ -90,8 +91,8 @@ class _AchievementScreenState extends State<AchievementScreen> {
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         decoration: BoxDecoration(
           gradient: const LinearGradient(colors: [Color(0xFFFFF1CF), Color(0xFFF1E2FB)]),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white, width: 3),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Wood.line, width: 3),
         ),
         child: Row(children: [
           const Icon(Icons.auto_awesome_rounded, size: 44, color: Color(0xFFE8B34A)),
@@ -113,7 +114,7 @@ class _AchievementScreenState extends State<AchievementScreen> {
     final (icon, color) = _icons[g.id]!;
     final n = g.reached(v), all = n == g.steps.length, next = g.next(v);
     // the two collections have a natural whole; the others just count up
-    final whole = switch (g.id) { 'zones' => '$v / ${kZonesPerSide * kZonesPerSide}', 'buildings' => '$v / $kBuildingCount', _ => '$v ${g.unit}' };
+    final whole = switch (g.id) { 'zones' => '$v / ${kLand.length}', 'buildings' => '$v / $kBuildingCount', _ => '$v ${g.unit}' };
     return Padding(
       key: Key('goal-${g.id}'),
       padding: const EdgeInsets.only(bottom: 8),
@@ -154,7 +155,7 @@ class _AchievementScreenState extends State<AchievementScreen> {
           child: Container(
             margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
             padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(22)),
+            decoration: BoxDecoration(color: Wood.paper.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(6)),
             child: Column(children: [
               CompanionFace(creature: f.id, expression: 'love', size: 62),
               const SizedBox(height: 4),
@@ -185,7 +186,7 @@ class _AchievementScreenState extends State<AchievementScreen> {
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
               decoration: BoxDecoration(
                 color: at != null ? const Color(0xFFFFF3D2) : Colors.white.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Row(children: [
                 Icon(_badgeIcons[a.icon] ?? Icons.star_rounded, color: at != null ? const Color(0xFFE0A33E) : const Color(0xFFD5CADF), size: 26),

@@ -4,6 +4,7 @@ import '../core/ground.dart';
 import '../core/themes.dart';
 import '../data.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/study.dart';
 
 /// The brushes of the ground editor: seven grounds, up and down one step.
 class TerrainShelf extends StatelessWidget {
@@ -82,24 +83,43 @@ class PathShelf extends StatelessWidget {
       );
 }
 
-/// One cell or a stroke; take back the last stroke.
+/// How much ground one touch changes.
+enum BrushMode {
+  single('單格', '點一下畫一格，拖曳移動畫面'),
+  smear('塗抹', '一指塗抹，兩指移動畫面'),
+  big('3×3', '一次九格，一指塗抹，兩指移動'),
+  zone('整區', '點一個大區先預覽，再按套用');
+
+  final String label, hint;
+  const BrushMode(this.label, this.hint);
+  bool get drags => this == smear || this == big;
+}
+
+/// The size of the brush, one step back and forth, and the word on a whole zone
+/// before it is painted.
 class BrushBar extends StatelessWidget {
-  final bool smear, canUndo;
-  final ValueChanged<bool> onSmear;
-  final VoidCallback onUndo;
-  const BrushBar({super.key, required this.smear, required this.canUndo, required this.onSmear, required this.onUndo});
+  final BrushMode mode;
+  final bool canUndo, canRedo;
+
+  /// Cells that would change and cells left out, while a zone is shown.
+  final (int, int)? zone;
+  final ValueChanged<BrushMode> onMode;
+  final VoidCallback onUndo, onRedo, onApply, onCancel;
+  const BrushBar({super.key, required this.mode, required this.canUndo, required this.canRedo, this.zone, required this.onMode, required this.onUndo, required this.onRedo, required this.onApply, required this.onCancel});
+
+  static const _size = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(44, 44)));
 
   @override
   Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        SoftChoice(key: const Key('brush-single'), label: '單格', color: Lumi.mint, selected: !smear, onTap: () => onSmear(false)),
-        SoftChoice(key: const Key('brush-smear'), label: '塗抹', color: Lumi.mint, selected: smear, onTap: () => onSmear(true)),
-        TextButton.icon(
-          key: const Key('brush-undo'),
-          onPressed: canUndo ? onUndo : null,
-          icon: const Icon(Icons.undo_rounded, size: 18),
-          label: const Text('撤銷一步'),
-        ),
-        Text(smear ? '一指塗抹，兩指移動畫面' : '點一下畫一格，拖曳移動畫面', style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+        for (final m in BrushMode.values) SoftChoice(key: Key('brush-${m.name}'), label: m.label, color: Lumi.mint, selected: mode == m, onTap: () => onMode(m)),
+        IconButton(key: const Key('brush-undo'), style: _size, tooltip: '撤銷一步', onPressed: canUndo ? onUndo : null, icon: const Icon(Icons.undo_rounded, size: 22)),
+        IconButton(key: const Key('brush-redo'), style: _size, tooltip: '重做一步', onPressed: canRedo ? onRedo : null, icon: const Icon(Icons.redo_rounded, size: 22)),
+        if (zone case (final change, final skip)) ...[
+          Text('會改 $change 格，略過 $skip 格', key: const Key('zone-count'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Lumi.ink)),
+          FilledButton(key: const Key('zone-apply'), style: _size, onPressed: change > 0 ? onApply : null, child: const Text('套用')),
+          TextButton(key: const Key('zone-cancel'), style: _size, onPressed: onCancel, child: const Text('取消')),
+        ] else
+          Text(mode.hint, style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
       ]);
 }
 
@@ -144,7 +164,7 @@ class SeriesBadge extends StatelessWidget {
         excludeSemantics: true,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-          decoration: BoxDecoration(color: series.color, borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 1.2)),
+          decoration: BoxDecoration(color: series.color, borderRadius: BorderRadius.circular(9), border: Border.all(color: Wood.line, width: 1.2)),
           child: Text(series.badge, textScaler: TextScaler.noScaling, style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800, height: 1.2)),
         ),
       );
@@ -170,7 +190,7 @@ class _BrushCard extends StatelessWidget {
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 color: selected ? Lumi.lavender.withValues(alpha: 0.55) : Lumi.cream,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: selected ? Lumi.deepLavender : Lumi.lavender, width: selected ? 2.4 : 1.5),
               ),
               child: Column(children: [
@@ -179,7 +199,7 @@ class _BrushCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: Stack(fit: StackFit.expand, children: [
                       picture,
-                      if (dim) ColoredBox(color: Colors.white.withValues(alpha: 0.45)),
+                      if (dim) ColoredBox(color: Wood.paper.withValues(alpha: 0.45)),
                       if (dim) const Center(child: Icon(Icons.lock_rounded, color: Lumi.inkSoft, size: 20)),
                     ]),
                   ),

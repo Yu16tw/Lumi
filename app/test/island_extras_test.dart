@@ -11,6 +11,7 @@ import 'package:lumi/core/blueprints.dart';
 import 'package:lumi/core/cues.dart';
 import 'package:lumi/core/economy/rules.dart';
 import 'package:lumi/core/island.dart';
+import 'package:lumi/core/demo_layouts.dart';
 import 'package:lumi/core/postcard.dart';
 import 'package:lumi/core/prefs.dart';
 import 'package:lumi/core/services.dart';
@@ -26,6 +27,7 @@ import 'package:lumi/widgets/minimap.dart';
 import 'package:lumi/widgets/tour_card.dart';
 
 import 'management_screens.dart';
+import 'roaming_test.dart' show gameWith;
 
 void phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2280);
@@ -393,6 +395,53 @@ void main() {
       expect(at(600, 600, 2), greaterThan(at(600, 600, 0)), reason: 'the island in the middle');
       expect(at(600, 600, 3), 255);
       await w.close(tester);
+    });
+
+    testWidgets('put away the buttons, wear the wood frame, bring them back', (tester) async {
+      tester.view.physicalSize = const Size(360, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: IslandCamera(
+                  game: gameWith(),
+                  view: key,
+                  clock: () => DateTime(2026, 12, 22, 15),
+                  onClose: () {},
+                  frames: () async => [allFrames.first]))));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(Key('camera-${allFrames.first.key}')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('camera-wood')));
+      await tester.tap(find.byKey(const Key('camera-wood')));
+      await tester.ensureVisible(find.byKey(const Key('camera-hide')));
+      await tester.tap(find.byKey(const Key('camera-hide')));
+      await tester.pump();
+      for (final k in ['camera-shoot', 'camera-close', 'camera-panel', 'camera-hide']) {
+        expect(find.byKey(Key(k)), findsNothing, reason: k);
+      }
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.byType(Text), findsNothing, reason: 'even the hint goes');
+      await tester.drag(find.byKey(const Key('camera-bare')), const Offset(60, 0), warnIfMissed: false);
+      await tester.pump();
+      expect(find.byKey(const Key('camera-shoot')), findsNothing, reason: 'dragging the island is not a tap');
+      await tester.tapAt(const Offset(180, 300));
+      await tester.pump();
+      expect(find.byKey(const Key('camera-shoot')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('wood frames and the postmark keep the size of the picture', () async {
+      final rec = ui.PictureRecorder();
+      Canvas(rec).drawColor(const Color(0xFF203060), BlendMode.src);
+      final shot = await rec.endRecording().toImage(400, 500);
+      for (final wood in [null, const Color(0xFF6FA9CF)]) {
+        final img = await Postcard.compose(shot, const Rect.fromLTWH(0, 0, 400, 500), frame: true, wood: wood, stamp: DateTime(2026, 12, 22));
+        expect(Size(img.width.toDouble(), img.height.toDouble()), Postcard.sizeFor(4 / 5, frame: true));
+        final px = (await img.toByteData())!;
+        expect(px.getUint8((200 * img.width + 40) * 4), wood == null ? greaterThan(225) : greaterThan(225), reason: 'paper beside the picture');
+        expect(px.getUint8((8 * img.width + 600) * 4 + 2), wood == null ? greaterThan(225) : lessThan(120), reason: 'the wooden edge');
+      }
     });
 
     test('the view finder always leaves room for the controls', () {

@@ -7,7 +7,7 @@
    "file": "assets/audio/bgm/bgm_dawn.ogg",
    "category": "bgm",
    "loop": true,
-   "ready": false
+   "ready": true
   },
   {
    "file": "assets/audio/bgm/bgm_day.ogg",
@@ -19,13 +19,13 @@
    "file": "assets/audio/bgm/bgm_dusk.ogg",
    "category": "bgm",
    "loop": true,
-   "ready": false
+   "ready": true
   },
   {
    "file": "assets/audio/bgm/bgm_night.ogg",
    "category": "bgm",
    "loop": true,
-   "ready": false
+   "ready": true
   },
   {
    "file": "assets/audio/ambience/amb_sky_breeze.ogg",

@@ -8,70 +8,10 @@ import 'package:sqflite/sqflite.dart';
 import 'db.dart';
 import 'economy/rules.dart' show bandOf, bandOpen, PriceBand, rebalancedPrice;
 import 'ground.dart';
+import 'land.dart';
 
 export 'ground.dart';
-
-/// 雲海空島: a 48 x 48 isometric grid split into 4 x 4 zones of 12 x 12.
-/// The centre 2 x 2 zones are open from the start; the outer ring and the
-/// four secret corners are bought with starlight, one adjacent zone at a time.
-const kGrid = kIslandSize;
-const kZoneCells = 12;
-const kZonesPerSide = 4;
-
-enum ZoneTier { start, outer, corner }
-
-String zoneId(int zx, int zy) => 'zone_${zx}_$zy';
-String zoneOfCell(int x, int y) => zoneId(x ~/ kZoneCells, y ~/ kZoneCells);
-
-({int zx, int zy}) zoneXY(String id) {
-  final p = id.split('_');
-  return (zx: int.parse(p[1]), zy: int.parse(p[2]));
-}
-
-ZoneTier zoneTier(String id) {
-  final z = zoneXY(id);
-  final edgeX = z.zx == 0 || z.zx == kZonesPerSide - 1;
-  final edgeY = z.zy == 0 || z.zy == kZonesPerSide - 1;
-  if (edgeX && edgeY) return ZoneTier.corner;
-  if (edgeX || edgeY) return ZoneTier.outer;
-  return ZoneTier.start;
-}
-
-/// Starlight price per zone since v1.4.0 (the island earns starlight now):
-/// outer ring 300-650, secret corners 1000-1600. Open zones stay open.
-const zoneCosts = <String, int>{
-  'zone_0_1': 300, 'zone_0_2': 360, 'zone_1_0': 420, 'zone_2_0': 520,
-  'zone_3_1': 650, 'zone_3_2': 460, 'zone_1_3': 380, 'zone_2_3': 560,
-  'zone_0_0': 1000, 'zone_0_3': 1200, 'zone_3_0': 1400, 'zone_3_3': 1600,
-};
-
-const zoneNames = <String, String>{
-  'zone_1_1': '學院中庭', 'zone_1_2': '星光廣場', 'zone_2_1': '花園小徑', 'zone_2_2': '毛球草地',
-  'zone_0_1': '花語坡', 'zone_0_2': '睡蓮灣', 'zone_1_0': '鐘聲步道', 'zone_2_0': '櫻雲小丘',
-  'zone_3_1': '望星崖', 'zone_3_2': '雲泉谷', 'zone_1_3': '樂音草原', 'zone_2_3': '風車原野',
-  'zone_0_0': '晨霧林間', 'zone_0_3': '晨露秘境', 'zone_3_0': '星願高台', 'zone_3_3': '極光花園',
-};
-
-Iterable<String> allZones() sync* {
-  for (var zy = 0; zy < kZonesPerSide; zy++) {
-    for (var zx = 0; zx < kZonesPerSide; zx++) {
-      yield zoneId(zx, zy);
-    }
-  }
-}
-
-/// Edge-sharing neighbours (a corner touches two outer zones).
-List<String> zoneNeighbours(String id) {
-  final z = zoneXY(id);
-  return [
-    for (final d in const [(1, 0), (-1, 0), (0, 1), (0, -1)])
-      if (z.zx + d.$1 >= 0 && z.zx + d.$1 < kZonesPerSide && z.zy + d.$2 >= 0 && z.zy + d.$2 < kZonesPerSide)
-        zoneId(z.zx + d.$1, z.zy + d.$2),
-  ];
-}
-
-bool canUnlockZone(String id, Set<String> unlocked) =>
-    !unlocked.contains(id) && zoneCosts.containsKey(id) && zoneNeighbours(id).any(unlocked.contains);
+export 'land.dart';
 
 // ---------------------------------------------------------------- buildings
 
@@ -150,6 +90,9 @@ class BuildingCatalog {
   final List<BuildingDef> defs;
   final Map<String, BuildingDef> byId;
   Map<String, String> zoneGrants = const {};
+
+  /// Places that give a building as a present, for texts.
+  List<String> placesOf(String defId) => [for (final e in zoneGrants.entries) if (e.value == defId) e.key];
 
   static BuildingCatalog parse(String json) {
     final m = jsonDecode(json) as Map<String, dynamic>;
@@ -545,14 +488,14 @@ class IslandRepo {
   }
 
   Future<IslandSnapshot> load() async {
-    await backfillV4(db); // also repairs a hand-edited database
+    await seedIslandV9(db); // also repairs a hand-edited database
     // buildings from before the theme series get theirs
     for (final r in await db.query('island_placements', distinct: true, columns: ['building_def_id'], where: 'theme_series IS NULL')) {
       final d = catalog[r['building_def_id'] as String];
       if (d != null) await db.update('island_placements', {'theme_series': d.series}, where: 'theme_series IS NULL AND building_def_id = ?', whereArgs: [d.id]);
     }
     final st = (await db.query('island_state', where: 'id = ?', whereArgs: [1])).first;
-    final unlocked = {...(jsonDecode(st['unlocked_zones_json'] as String) as List).cast<String>(), ...kStartZones};
+    final unlocked = (jsonDecode(st['unlocked_zones_json'] as String) as List).cast<String>().toSet();
     final inv = {
       for (final r in await db.query('island_inventory')) r['building_def_id'] as String: r['owned_count'] as int,
     };
@@ -602,7 +545,7 @@ class IslandRepo {
 
   static Future<Set<String>> unlockedZonesIn(DatabaseExecutor txn) async {
     final r = await txn.query('island_state', columns: ['unlocked_zones_json'], where: 'id = ?', whereArgs: [1]);
-    return {if (r.isNotEmpty) ...(jsonDecode(r.first['unlocked_zones_json'] as String) as List).cast<String>(), ...kStartZones};
+    return {if (r.isNotEmpty) ...(jsonDecode(r.first['unlocked_zones_json'] as String) as List).cast<String>()};
   }
 
   /// Unlocks a zone and grants its building. Returns the granted building id.
@@ -610,7 +553,7 @@ class IslandRepo {
         final unlocked = await _unlocked(txn);
         if (unlocked.contains(zone)) throw IslandError('這個區域已經解鎖了');
         if (!canUnlockZone(zone, unlocked)) throw IslandError('要先解鎖旁邊的區域，雲海才會散開');
-        await _spend(txn, zoneCosts[zone]!);
+        await _spend(txn, zoneCost(zone, unlocked));
         final next = [...unlocked, zone]..sort();
         await txn.update('island_state', {'unlocked_zones_json': jsonEncode(next), 'updated_at': _now},
             where: 'id = ?', whereArgs: [1]);
@@ -633,12 +576,12 @@ class IslandRepo {
         final d = catalog[defId];
         if (d == null) throw IslandError('找不到這棟建築');
         if (d.isZoneReward) {
-          final unlocked = await _unlocked(txn);
-          if (!unlocked.contains(d.unlockZone)) throw IslandError('解鎖「${zoneNames[d.unlockZone]}」後才能取得');
+          // the first one is a present of its place on the island
+          if (await _owned(txn, defId) == 0) throw IslandError('解鎖「${zoneNames[d.unlockZone]}」後才能取得');
         }
         final band = bandOf(d.id, d.w);
         if (!bandOpen(band, await _unlocked(txn))) {
-          throw IslandError(band == PriceBand.legend ? '解鎖任一處四角秘境後才能取得' : '解鎖任一塊外環雲海後才能取得');
+          throw IslandError(band == PriceBand.legend ? '解鎖任一處秘境後才能取得' : '再開拓一塊雲海後就能取得');
         }
         await _spend(txn, d.cost);
         await _addInventory(txn, defId, 1);

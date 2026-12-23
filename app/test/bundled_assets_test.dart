@@ -1,6 +1,7 @@
 // What the catalogue promises must really be in the app: every building with
 // all its frames, and its folder listed in pubspec.yaml.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -46,8 +47,10 @@ void main() {
         expect(File(f).existsSync(), isTrue, reason: f);
       }
       if (c.moving) {
+        // some walk, some float: island.json says which
+        final mode = (jsonDecode(File('${c.dir}/island/island.json').readAsStringSync()) as Map)['mode'] as String;
         for (final d in ['fl', 'fr', 'bl', 'br']) {
-          expect(File('${c.dir}/island/walk_${d}_00.webp').existsSync(), isTrue, reason: '${c.id} walks $d');
+          expect(File('${c.dir}/island/${mode}_${d}_00.webp').existsSync(), isTrue, reason: '${c.id} ${mode}s $d');
         }
       }
       expect(pubspec, contains('- ${c.dir}/'));

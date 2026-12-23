@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
-import 'db.dart' show kIslandSize;
+import 'land.dart';
 
 /// What the island is made of: one kind of ground and a height (0 or 1) per cell,
 /// and a layer of paths above it. Buildings stand on top of both.
@@ -106,9 +106,14 @@ class IslandGround {
 
   /// Counts every change: drawings that were made from it know when they are old.
   int revision = 0;
+  final Map<int, int> _zoneRevision = {};
 
-  static int index(int x, int y) => y * kIslandSize + x;
-  static bool inside(int x, int y) => x >= 0 && y >= 0 && x < kIslandSize && y < kIslandSize;
+  /// The same count for one zone; changes right next to it count too, because
+  /// borders and shadows reach across.
+  int zoneRevision(int zx, int zy) => _zoneRevision[zy * kGrid + zx] ?? 0;
+
+  static int index(int x, int y) => y * kGrid + x;
+  static bool inside(int x, int y) => x >= 0 && y >= 0 && x < kGrid && y < kGrid;
 
   Map<int, GroundCell> get cells => _cells;
   GroundCell at(int x, int y) => inside(x, y) ? _cells[index(x, y)] ?? GroundCell.plain : GroundCell.plain;
@@ -131,6 +136,11 @@ class IslandGround {
       _cells[index(x, y)] = c;
     }
     revision++;
+    final seen = <int>{};
+    for (final (dx, dy) in const [(-2, -2), (2, -2), (-2, 2), (2, 2)]) {
+      final zx = (x + dx).clamp(0, kGrid - 1) ~/ kZoneCells, zy = (y + dy).clamp(0, kGrid - 1) ~/ kZoneCells;
+      if (seen.add(zy * kGrid + zx)) _zoneRevision[zy * kGrid + zx] = revision;
+    }
   }
 
   /// Which sides continue with the same style, one height or over stairs.
@@ -160,7 +170,7 @@ class IslandGround {
     final g = IslandGround();
     for (final j in jsonDecode(s) as List) {
       if (j case [final int c, final String t, final int e, final Object? p]) {
-        if (c >= 0 && c < kIslandSize * kIslandSize) g._cells[c] = GroundCell(Terrain.of(t), e == 1 ? 1 : 0, PathStyle.of(p as String?));
+        if (c >= 0 && c < kGrid * kGrid) g._cells[c] = GroundCell(Terrain.of(t), e == 1 ? 1 : 0, PathStyle.of(p as String?));
       }
     }
     return g;
@@ -178,26 +188,37 @@ class IslandGround {
     return g;
   }
 
-  /// Writes the given cells (all of them by default) as they are now.
+  /// Writes the given cells (all of them by default) as they are now, as one
+  /// batch: filling a whole zone is several hundred statements.
   Future<void> save(DatabaseExecutor t, int now, {Iterable<int>? only}) async {
+    final cells = (only ?? _cells.keys).toList();
+    // paths that stay the same keep the day they were laid
+    final was = <int, String>{};
+    final batch = t.batch();
     if (only == null) {
-      await t.delete('island_terrain');
-      await t.delete('island_paths');
+      batch.delete('island_terrain');
+      batch.delete('island_paths');
+    } else {
+      // older SQLite takes at most 999 values in one statement
+      for (var i = 0; i < cells.length; i += 500) {
+        final some = cells.sublist(i, i + 500 < cells.length ? i + 500 : cells.length);
+        for (final r in await t.query('island_paths', where: 'cell IN (${List.filled(some.length, '?').join(',')})', whereArgs: some)) {
+          was[r['cell'] as int] = r['path_type'] as String;
+        }
+      }
     }
-    for (final c in only ?? _cells.keys.toList()) {
+    for (final c in cells) {
       final v = _cells[c] ?? GroundCell.plain;
-      if (only != null) {
-        await t.delete('island_terrain', where: 'cell = ?', whereArgs: [c]);
-      }
+      if (only != null) batch.delete('island_terrain', where: 'cell = ?', whereArgs: [c]);
       if (v.terrain != Terrain.grass || v.elevation != 0) {
-        await t.insert('island_terrain', {'cell': c, 'terrain_type': v.terrain.id, 'elevation': v.elevation});
+        batch.insert('island_terrain', {'cell': c, 'terrain_type': v.terrain.id, 'elevation': v.elevation});
       }
-      if (only != null) {
-        final was = await t.query('island_paths', where: 'cell = ?', whereArgs: [c]);
-        if (was.isNotEmpty && was.first['path_type'] == v.path?.id) continue;
-        await t.delete('island_paths', where: 'cell = ?', whereArgs: [c]);
+      if (was[c] != null) {
+        if (was[c] == v.path?.id) continue;
+        batch.delete('island_paths', where: 'cell = ?', whereArgs: [c]);
       }
-      if (v.path != null) await t.insert('island_paths', {'cell': c, 'path_type': v.path!.id, 'placed_at': now});
+      if (v.path != null) batch.insert('island_paths', {'cell': c, 'path_type': v.path!.id, 'placed_at': now});
     }
+    await batch.commit(noResult: true);
   }
 }

@@ -142,19 +142,24 @@ Stroll? nextStroll({
 class BubbleDirector {
   BubbleDirector(this.rng);
   final math.Random rng;
-  static const memory = 14;
+  static const memory = 24;
 
   String? speaker;
   double left = 0, quiet = 2;
   final List<String> _said = [];
+  final Map<String, String> _lastOf = {};
   (String, String, double)? _answer;
 
   List<String> get recent => List.unmodifiable(_said);
 
-  void _remember(String s) {
+  void _remember(String id, String s) {
+    _lastOf[id] = s;
     _said.add(s);
     if (_said.length > memory) _said.removeAt(0);
   }
+
+  /// Whether [id] may say this now: nobody has just said it, and it is not its own last line.
+  bool isNews(String id, String line) => !_said.contains(line) && _lastOf[id] != line;
 
   /// Picks one of [lines] for [id], or nothing: somebody is talking, it is time to
   /// be quiet, or everything has just been said. [reply]: the answer to a touch,
@@ -163,15 +168,24 @@ class BubbleDirector {
     if (!reply && (speaker != null || quiet > 0 || _answer != null)) return null;
     final all = lines.where((l) => l.isNotEmpty).toList();
     if (all.isEmpty) return null;
-    var fresh = all.where((l) => !_said.contains(l)).toList();
-    if (fresh.isEmpty && reply) fresh = all.where((l) => _said.isEmpty || l != _said.last).toList();
+    // not what anybody has said a moment ago, and never the friend's own last words
+    var fresh = all.where((l) => isNews(id, l)).toList();
+    if (fresh.isEmpty && reply) fresh = all.where((l) => l != _said.lastOrNull && l != _lastOf[id]).toList();
     if (fresh.isEmpty) return null;
     final line = fresh[rng.nextInt(fresh.length)];
     speaker = id;
     left = seconds;
     _answer = null;
-    _remember(line);
+    _remember(id, line);
     return line;
+  }
+
+  /// Takes away what is being said, without an answer.
+  void hush() {
+    speaker = null;
+    _answer = null;
+    left = 0;
+    quiet = 2;
   }
 
   /// [id] answers as soon as the present bubble is gone.
@@ -189,7 +203,7 @@ class BubbleDirector {
         _answer = null;
         speaker = a.$1;
         left = a.$3;
-        _remember(a.$2);
+        _remember(a.$1, a.$2);
         return a;
       }
       return null;
@@ -202,10 +216,10 @@ class BubbleDirector {
 // ---------------------------------------------------------------- what there is to say
 
 const _timeLines = <DayPhase, List<String>>{
-  DayPhase.dawn: ['早安，雲海好像粉紅色的棉花糖～', '露珠還在睡，我們小聲一點', '第一道光照到屋頂了'],
-  DayPhase.day: ['今天的風軟軟的，好舒服', '陽光把影子曬得好短', '這朵雲長得好像泡芙'],
-  DayPhase.dusk: ['夕陽把雲染成蜜桃色了', '影子變得好長好長', '燈快要亮了，我在等第一盞'],
-  DayPhase.night: ['星星出來了，燈都亮起來囉', '夜裡的雲摸起來涼涼的', '今天也辛苦了，晚上慢慢來'],
+  DayPhase.dawn: ['早安，雲海好像粉紅色的棉花糖～', '露珠還在睡，我們小聲一點', '第一道光照到屋頂了', '起得好早，是在等誰嗎？', '草上的水珠會彈來彈去耶', '聞到麵包香了嗎？'],
+  DayPhase.day: ['今天的風軟軟的，好舒服', '陽光把影子曬得好短', '這朵雲長得好像泡芙', '瀑布的聲音好像在笑', '下午要做什麼好呢？什麼都不做也很好', '毛曬得蓬蓬的，摸起來會熱熱的'],
+  DayPhase.dusk: ['夕陽把雲染成蜜桃色了', '影子變得好長好長', '燈快要亮了，我在等第一盞', '遠遠的山變成紫色的了', '今天過得好快喔', '晚風有一點點桂花味'],
+  DayPhase.night: ['星星出來了，燈都亮起來囉', '夜裡的雲摸起來涼涼的', '今天也辛苦了，晚上慢慢來', '你也還沒睡呀？那一起坐一下', '數星星數到忘記數到哪裡了', '飛瀑在晚上會發一點點光'],
 };
 
 const _seriesLines = <ThemeSeries, List<String>>{
@@ -232,8 +246,8 @@ const _groundLines = <Terrain, List<String>>{
   Terrain.moss: ['軟軟的，像地毯', '蘑菇在偷聽我們說話'],
 };
 
-const _pathLines = ['沿著路走，總會遇到誰', '一格一格走，不踩到線', '散步散步～', '這條路是誰鋪的？好好走'];
-const _highLines = ['站得高一點，看得遠一點', '從這裡可以看到整座島'];
+const _pathLines = ['沿著路走，總會遇到誰', '一格一格走，不踩到線', '散步散步～', '這條路是誰鋪的？好好走', '走慢一點，路才會長一點', '前面轉彎會看到什麼呢？'];
+const _highLines = ['站得高一點，看得遠一點', '從這裡可以看到整座島', '台階數過了，一共三階', '上面的風比較涼'];
 const _napLines = ['呼……', 'zzz……', '五分鐘就好……'];
 
 /// Every line above. The web version fetches the letters it needs piece by piece;

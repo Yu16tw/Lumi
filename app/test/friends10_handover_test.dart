@@ -47,10 +47,10 @@ void main() {
     expect((await db.query('notes')).length, heirOf.length);
     final st = (await db.query('island_state')).single;
     expect(st['active_companion_id'], 'chichiro');
-    expect(st['camera_x'], 11.0);
+    expect(st['camera_x'], 11.0 + 12);
     expect(await db.query('island_placements'), hasLength(1));
     final pos = {for (final s in await db.query('creature_states')) s['creature_id']: s['grid_x']};
-    expect(pos['doris'], 14, reason: 'stands where puff stood');
+    expect(pos['doris'], 14 + 12, reason: 'stands where puff stood');
 
     // friendship earned afterwards is never overwritten by a second start
     await db.update('creature_bonds', {'affinity': 99}, where: 'creature = ?', whereArgs: ['doris']);
