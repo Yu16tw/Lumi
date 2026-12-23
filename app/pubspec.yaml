@@ -101,6 +101,7 @@ flutter:
     - assets/creatures/vera/island/
     - assets/creatures/doris/
     - assets/creatures/chichiro/
+    - assets/creatures/chichiro/island/
     - assets/world/buildings/academy_gate/
     - assets/world/buildings/aurora_orb/
     - assets/world/buildings/aurora_tower/
