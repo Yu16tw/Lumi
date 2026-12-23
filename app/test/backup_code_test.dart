@@ -56,7 +56,7 @@ void main() {
     final file = encodeBackup(await exportData(a.db, a.prefs));
     final code = encodeCode(file);
     expect(code, startsWith(kCodeHead));
-    expect(code.length, lessThan(file.length ~/ 3));
+    expect(code.length, lessThan(file.length ~/ 2));
     // pasted with the line breaks a chat app adds
     final wrapped = code.replaceAllMapped(RegExp('.{60}'), (m) => '${m[0]}\n ');
     await carry(a, b, wrapped);

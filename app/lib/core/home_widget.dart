@@ -11,7 +11,8 @@ import 'store.dart';
 enum WidgetDone { done, already, ask, nothing }
 
 /// Texts for the Android home screen widget. Only numbers and a friendly line
-/// go there, never a title or a medicine name: a home screen is seen by others.
+/// go there; a home screen is seen by others, so titles (which may name a
+/// medicine) appear only after the user switched that on in the settings.
 class HomeWidget {
   static const _ch = MethodChannel('lumi/widget');
 
@@ -37,19 +38,19 @@ class HomeWidget {
 
   /// [left]: notices still open today, then the number planned for the days
   /// after. [next]: the first open one of each day, if any.
-  static Map<String, Object> payload({required DateTime now, required List<int> left, required int doneToday, List<Occurrence?> next = const [], String nickname = ''}) {
+  static Map<String, Object> payload({required DateTime now, required List<int> left, required int doneToday, List<Occurrence?> next = const [], String nickname = '', bool titles = false}) {
     final today = friendOf(now);
     return {
       'friend': today.id,
       'friendName': today.zh,
       'days': {
         for (final (i, n) in left.indexed)
-          ymd(DateTime(now.year, now.month, now.day + i)): _day(DateTime(now.year, now.month, now.day + i), n, i == 0 ? doneToday : 0, i < next.length ? next[i] : null, nickname),
+          ymd(DateTime(now.year, now.month, now.day + i)): _day(DateTime(now.year, now.month, now.day + i), n, i == 0 ? doneToday : 0, i < next.length ? next[i] : null, nickname, titles),
       },
     };
   }
 
-  static Map<String, String> _day(DateTime d, int left, int done, Occurrence? next, String nickname) {
+  static Map<String, String> _day(DateTime d, int left, int done, Occurrence? next, String nickname, bool titles) {
     final friend = friendOf(d);
     final name = nickname.trim().isEmpty ? '' : '${nickname.trim()}，';
     final line = lines[(d.year * 372 + d.month * 31 + d.day) % lines.length];
@@ -59,10 +60,10 @@ class HomeWidget {
           : done > 0
               ? '今天的委託都完成了'
               : '今天沒有委託，好好休息',
-      'line': '$name$line',
+      'line': titles && next != null ? '${hhmm(next.at)} ${next.reminder.title}' : '$name$line',
       'friend': friend.id,
       'friendName': friend.zh,
-      // only an id and a time: the widget never learns what it is about
+      // only an id and a time: the button itself never says what it is about
       if (next != null) 'next': '$kDone${next.reminder.id}|${occKey(next.at)}',
       if (next != null) 'button': '完成 ${hhmm(next.at)}',
     };
@@ -106,7 +107,7 @@ class HomeWidget {
         next[i] ??= o;
       }
     }
-    return payload(now: now, left: left, doneToday: done, next: next, nickname: s.prefs.nickname);
+    return payload(now: now, left: left, doneToday: done, next: next, nickname: s.prefs.nickname, titles: s.prefs.widgetTitles);
   }
 
   // ---- keeping it fresh

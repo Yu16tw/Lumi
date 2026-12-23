@@ -9,7 +9,7 @@ import 'land.dart';
 
 /// Current database schema version. Bump it only together with a new entry in
 /// [lumiMigrations]; never edit or remove an old migration.
-const kDbVersion = 9;
+const kDbVersion = 10;
 const kDbFile = 'lumi.db';
 
 typedef MigrationStep = Future<void> Function(DatabaseExecutor db);
@@ -34,6 +34,7 @@ final lumiMigrations = <Migration>[
   Migration(7, '1.4.0', '毛球每幾分鐘掉落的星光與素材', _v7),
   Migration(8, '1.4.0', '地形與臺地、步道層、主題系列、開局小廣場', _v8),
   Migration(9, '1.4.0', '空島擴大成 26 區的圓形浮島，舊島整塊移到中央', _v9),
+  Migration(10, '1.5.0', '好感小擺飾、四季節慶與分享碼訪友的資料表', _v10),
 ];
 
 const builtinCategories = <List<Object>>[
@@ -621,6 +622,65 @@ Future<bool> needsAdoption(DatabaseExecutor db) async {
 }
 
 const kIslandWelcomeGifts = ['cream_cloud_house', 'starry_fountain'];
+
+/// v1.5.0 "Living World". Only new tables: nothing older is changed, moved or
+/// removed. Friend rewards, festivals and visits each write only their own.
+Future<void> _v10(DatabaseExecutor db) async {
+  // friends
+  await db.execute('''CREATE TABLE bond_rewards(
+    creature_id TEXT NOT NULL,
+    milestone INTEGER NOT NULL,
+    unlocked_at INTEGER NOT NULL,
+    seen_at INTEGER,
+    PRIMARY KEY(creature_id, milestone))''');
+  await db.execute('''CREATE TABLE friend_keepsakes(
+    item_id TEXT PRIMARY KEY,
+    creature_id TEXT NOT NULL,
+    obtained_at INTEGER NOT NULL,
+    grid_x INTEGER CHECK (grid_x IS NULL OR (grid_x >= 0 AND grid_x < 72)),
+    grid_y INTEGER CHECK (grid_y IS NULL OR (grid_y >= 0 AND grid_y < 72)),
+    is_flipped INTEGER NOT NULL DEFAULT 0,
+    CHECK ((grid_x IS NULL) = (grid_y IS NULL)))''');
+  // festivals
+  await db.execute('''CREATE TABLE festival_log(
+    season_key TEXT PRIMARY KEY,
+    festival TEXT NOT NULL,
+    joined_at INTEGER NOT NULL,
+    orders_done INTEGER NOT NULL DEFAULT 0 CHECK (orders_done >= 0),
+    last_order_at INTEGER)''');
+  await db.execute('''CREATE TABLE festival_recipes(
+    recipe_id TEXT PRIMARY KEY,
+    learned_at INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE festival_souvenirs(
+    item_id TEXT PRIMARY KEY,
+    festival TEXT NOT NULL,
+    obtained_at INTEGER NOT NULL,
+    grid_x INTEGER CHECK (grid_x IS NULL OR (grid_x >= 0 AND grid_x < 72)),
+    grid_y INTEGER CHECK (grid_y IS NULL OR (grid_y >= 0 AND grid_y < 72)),
+    is_flipped INTEGER NOT NULL DEFAULT 0,
+    CHECK ((grid_x IS NULL) = (grid_y IS NULL)))''');
+  // visits
+  await db.execute('''CREATE TABLE share_profile(
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    island_uid TEXT NOT NULL,
+    island_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL)''');
+  await db.execute('''CREATE TABLE visited_islands(
+    island_uid TEXT PRIMARY KEY,
+    island_name TEXT NOT NULL,
+    code TEXT NOT NULL,
+    added_at INTEGER NOT NULL,
+    last_visit_at INTEGER)''');
+  await db.execute('''CREATE TABLE visit_hearts(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    direction TEXT NOT NULL CHECK (direction IN ('out', 'in')),
+    heart_id TEXT NOT NULL,
+    island_uid TEXT NOT NULL,
+    sticker TEXT NOT NULL,
+    friend_id TEXT NOT NULL,
+    made_at INTEGER NOT NULL,
+    UNIQUE(direction, heart_id))''');
+}
 
 Future<void> runMigrations(DatabaseExecutor db, int from, int to, List<Migration> migrations) async {
   final steps = migrations.where((m) => m.version > from && m.version <= to).toList()

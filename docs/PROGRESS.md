@@ -1,5 +1,8 @@
 # 進度紀錄
 
+- 2026-12-23：v1.5.0 F1「動態天氣＋環境音」完成（`feat/v1.5-living-world`）。晴光柔束、細雨（屋頂水光、一半夥伴躲屋簷、其餘撐小葉子）、清晨薄霧；雨聲與晨霧聲第四個循環槽交叉淡入淡出；設定有天氣開關、固定天氣預覽、環境音開關，相機與「更多」也有按鈕。天氣只由本機時間和島的 seed 推算，不動資料庫。分析 0 錯誤、386 項測試通過；省電、遠景、減少動態會降載。**未做：實機量測與試聽；打包 APK 前先跑 `python3 art/audio/compose_ambience.py`（需 numpy、ffmpeg）再跑 `sync_assets.py --audio`；網頁版聽不到；手冊章節未寫。**
+- 2026-12-23（v1.5 F4，分支 `feat/v1.5-living-world`）：分享碼訪島的第一段做好了。空島「更多」多了「分享我的空島」「拜訪朋友的島」；`core/tour_code.dart`（`LUMITOUR1.` 編解碼與校驗，不含任何私人資料）、`screens/visit.dart`（唯讀觀光、拍照、回自己的島）。`dart analyze lib test` 0 errors、`flutter test` 355 項全過；實機與手機網頁未測。
+  - 還沒做：愛心貼紙、回饋碼、來訪紀念簿、固定島嶼編號、收藏拜訪過的島（都要等 v10 的 `share_profile`、`visit_hearts`、`visited_islands`）。天氣欄位先固定「自動」，等天氣功能接上。擺飾段落（標籤 5）保留未用。
 - 2026-12-23：v1.5.0「活態世界」總計畫寫好了，見 [plan_v1.5.md](plan_v1.5.md)（只有規劃，尚未實作；要等 v1.4 的 v9 定案合併後才能開工）。
 - 2026-12-23：地形美化計畫寫好了，見 [plan_terrain_polish.md](plan_terrain_polish.md)（只有規劃，尚未實作）。
 

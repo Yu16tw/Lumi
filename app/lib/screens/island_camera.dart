@@ -32,7 +32,10 @@ class IslandCamera extends StatefulWidget {
   final Future<bool> Function(Uint8List png, String name)? save, share;
   /// The collected frames, asked for when the camera opens.
   final Future<List<Frame>> Function()? frames;
-  const IslandCamera({super.key, required this.game, required this.view, required this.clock, required this.onClose, this.save, this.share, this.frames});
+
+  /// Written under a picture that has no collected frame.
+  final String caption;
+  const IslandCamera({super.key, required this.game, required this.view, required this.clock, required this.onClose, this.save, this.share, this.frames, this.caption = '雲海空島'});
 
   @override
   State<IslandCamera> createState() => IslandCameraState();
@@ -122,7 +125,7 @@ class IslandCameraState extends State<IslandCamera> {
         Rect.fromLTRB(f.left * ratio, f.top * ratio, f.right * ratio, f.bottom * ratio),
         frame: _look != null,
         wood: _wood,
-        caption: _collected?.name ?? '雲海空島',
+        caption: _collected?.name ?? widget.caption,
         stamp: _date ? widget.clock() : null,
       );
       shot.dispose();
@@ -253,6 +256,7 @@ class IslandCameraState extends State<IslandCamera> {
                   _chip('拍立得邊框', Icons.crop_portrait_rounded, _look == 'instant', () => _wear('instant'), const Key('camera-frame')),
                   _chip('暖木相框', Icons.auto_stories_rounded, _look == 'wood', () => _wear('wood'), const Key('camera-wood')),
                   for (final fr in _frames) _chip(fr.name, Icons.workspace_premium_rounded, _look == fr.key, () => _wear(fr.key), Key('camera-${fr.key}')),
+                  if (game.weatherOf != null)
                   _chip('天氣', Icons.water_drop_rounded, game.weatherShown, () {
                     cue(Cue.toggle);
                     setState(() => game.weatherShown = !game.weatherShown);

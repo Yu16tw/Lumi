@@ -5,7 +5,7 @@ import '../data.dart' show heirOf;
 /// User preferences (SharedPreferences), versioned like the database: a newer
 /// app only ever adds missing defaults and never resets a value the user set.
 class Prefs {
-  static const version = 3;
+  static const version = 4;
   static const _exportable = <String>{
     'nickname',
     'default_companion',
@@ -33,12 +33,14 @@ class Prefs {
     'weather_show',
     'weather_mode',
     'ambience_on',
+    'festival_on',
+    'text_size',
   };
 
-  static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step'};
+  static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step', 'text_size'};
   static const _switches = {
     'onboarded', 'audio_muted', 'island_notices', 'far_low_fps', 'haptics', 'reduced_motion', 'high_contrast', //
-    'minimap_open', 'book_tour_seen', 'med_notice_seen', 'weather_show', 'ambience_on',
+    'minimap_open', 'book_tour_seen', 'med_notice_seen', 'ambience_on', 'festival_on', 'weather_show',
   };
 
   final SharedPreferences sp;
@@ -82,7 +84,14 @@ class Prefs {
       await def('tour_step', 0);
       await def('med_notice_seen', false);
     }
-    // Future versions: `if (v < 4) { ... }`: add, never clear.
+    if (v < 4) {
+      // 1.5.0: weather, its sound, festivals and text size
+      await def('weather_mode', 'auto');
+      await def('ambience_on', true);
+      await def('festival_on', true);
+      await def('text_size', 100);
+    }
+    // Future versions: `if (v < 5) { ... }`: add, never clear.
     if (v != version) await sp.setInt('prefs_version', version);
   }
 
@@ -124,6 +133,11 @@ class Prefs {
   bool get islandNotices => sp.getBool('island_notices') ?? false;
   Future<void> setIslandNotices(bool v) => sp.setBool('island_notices', v);
 
+  /// Show the next reminder's title on the Android home screen widget. Off until
+  /// asked for, and never carried to another device with a backup.
+  bool get widgetTitles => sp.getBool('widget_titles') ?? false;
+  Future<void> setWidgetTitles(bool v) => sp.setBool('widget_titles', v);
+
   /// 'standard' (30 m / 1 h / 2 h) or 'relaxed' (1 h / 2 h / 4 h).
   String get islandRhythm => sp.getString('island_rhythm') ?? 'standard';
   Future<void> setIslandRhythm(String v) => sp.setString('island_rhythm', v);
@@ -162,17 +176,34 @@ class Prefs {
   bool get medNoticeSeen => sp.getBool('med_notice_seen') ?? false;
   Future<void> setMedNoticeSeen(bool v) => sp.setBool('med_notice_seen', v);
 
-  // ---- 1.5.0: island weather (read with a fallback, nothing to migrate)
+  // ---- 1.5.0: the switch for the weather pictures (read with a fallback)
   bool get weatherShown => sp.getBool('weather_show') ?? true;
   Future<void> setWeatherShown(bool v) => sp.setBool('weather_show', v);
 
-  /// 'auto', 'sunny', 'rain' or 'mist'.
-  String get weatherMode => sp.getString('weather_mode') ?? 'auto';
+  // ---- 1.5.0
+  static const weatherModes = ['auto', 'clear', 'rain', 'mist'];
+  static const textSizes = [100, 115, 130];
+
+  String get weatherMode {
+    final v = sp.getString('weather_mode');
+    return weatherModes.contains(v) ? v! : 'auto';
+  }
+
   Future<void> setWeatherMode(String v) => sp.setString('weather_mode', v);
 
-  /// Ambient sounds as a whole; the volume slider keeps its value.
+  /// Weather and island ambience; the volume itself is kept while off.
   bool get ambienceOn => sp.getBool('ambience_on') ?? true;
   Future<void> setAmbienceOn(bool v) => sp.setBool('ambience_on', v);
+  bool get festivalOn => sp.getBool('festival_on') ?? true;
+  Future<void> setFestivalOn(bool v) => sp.setBool('festival_on', v);
+
+  /// The app's own text size in percent, on top of the phone's.
+  int get textSize {
+    final v = sp.getInt('text_size');
+    return textSizes.contains(v) ? v! : 100;
+  }
+
+  Future<void> setTextSize(int v) => sp.setInt('text_size', v);
 
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);

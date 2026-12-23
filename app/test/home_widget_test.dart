@@ -61,6 +61,17 @@ void main() {
     expect(days['2026-12-31']!['title'], '今天沒有委託，好好休息');
   });
 
+  test('titles show only after they were switched on, and go again when off', () async {
+    await add('秘密的事', [600]);
+    Future<String> today() async => (((await HomeWidget.payloadOf(store))['days']! as Map)['2026-12-30'] as Map)['line'] as String;
+    expect(await today(), isNot(contains('秘密')));
+    await store.prefs.setWidgetTitles(true);
+    expect(await today(), '10:00 秘密的事');
+    expect(store.prefs.exportAll().keys, isNot(contains('widget_titles')), reason: 'stays on this phone');
+    await store.prefs.setWidgetTitles(false);
+    expect(await today(), isNot(contains('秘密')));
+  });
+
   test('private: no title and no medicine name leaves the app', () async {
     await add('秘密的事', [600]);
     await add('吃藥', [700], cat: 'med', med: const MedInfo(name: '某某錠', dosage: '1', unit: '顆'));

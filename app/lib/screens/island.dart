@@ -20,6 +20,9 @@ import '../core/prefs.dart';
 import '../core/services.dart';
 import '../core/starter.dart';
 import '../core/store.dart';
+import '../core/tour_code.dart';
+import '../widgets/visit_dialogs.dart';
+import 'visit.dart';
 import '../core/themes.dart';
 import '../core/weather.dart';
 import '../data.dart';
@@ -484,11 +487,56 @@ class _IslandScreenState extends State<IslandScreen> {
         MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFB0705F), _openCamera),
         MoreEntry('toggle-ambience', '環境音', store.prefs.ambienceOn ? '風聲雨聲・點一下關掉' : '已關掉・點一下打開',
             store.prefs.ambienceOn ? Icons.graphic_eq_rounded : Icons.volume_off_rounded, const Color(0xFF6F869C), _toggleAmbience),
+        MoreEntry('share-island', '分享我的空島', '產生觀光分享碼', Icons.ios_share_rounded, const Color(0xFF6F869C), () => unawaited(_shareIsland())),
+        MoreEntry('visit-island', '拜訪朋友的島', '貼上分享碼去逛逛', Icons.travel_explore_rounded, const Color(0xFF6CB394), () => unawaited(_visitIsland())),
         MoreEntry('open-achievements', '成就牆', '一起走過的里程碑', Icons.emoji_events_rounded, const Color(0xFFE0A33E),
             () => unawaited(Navigator.of(context).push(fadeRoute(const AchievementScreen())))),
       ]),
     );
     if (mounted) pick?.call();
+  }
+
+  /// A new island number each time until share_profile exists (v10).
+  Future<void> _shareIsland() async {
+    final g = _game!;
+    final uid = newIslandUid();
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ShareIslandDialog(
+        codeFor: (name) => encodeTour(TourIsland(
+          uid: uid,
+          name: name,
+          unlocked: g.grid.unlocked,
+          ground: g.grid.ground,
+          placements: g.grid.placements.values.toList(),
+          friends: {for (final a in g.actors) a.id: math.Point(a.x.floor(), a.y.floor())},
+          time: _time,
+        )),
+      ),
+    );
+  }
+
+  Future<void> _visitIsland() async {
+    final catalog = _catalog!;
+    final island = await showDialog<TourIsland>(context: context, builder: (_) => VisitCodeDialog(catalog: catalog));
+    if (island == null || !mounted) return;
+    final p = store.prefs, json = widget.catalogJson;
+    // no transition: only one island is ever in memory
+    unawaited(Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
+      transitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) => VisitScreen(
+        island: island,
+        catalog: catalog,
+        picture: VisitPicture(
+          saver: p.qualityMode == 'saver',
+          farLowFps: p.farLowFps,
+          calm: p.reducedMotion,
+          minimapOpen: p.minimapOpen,
+          particles: p.particles / 100 * (p.reducedMotion ? 0.15 : 1),
+        ),
+        home: (_) => IslandScreen(catalogJson: json),
+      ),
+    )));
   }
 
   Future<void> _openWorkshop({int tab = 0}) async {
