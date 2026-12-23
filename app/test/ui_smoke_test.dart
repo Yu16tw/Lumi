@@ -243,7 +243,26 @@ void main() {
     await tester.tap(find.byKey(const Key('confirm-place')));
     await settle();
 
-    // shop with no starlight: the shortfall dialog offers the way to earn it
+    // the house just placed is under 最近, and the search box narrows the shelf
+    await tester.tap(find.byKey(const Key('shop-recent')));
+    await settle();
+    expect(find.byKey(const Key('shelf-cream_cloud_house')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shop-recent')));
+    await tester.enterText(find.byKey(const Key('shop-search')), '沒有這種');
+    tester.view.viewInsets = FakeViewPadding(bottom: 300 * tester.view.devicePixelRatio);
+    await settle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('找不到'), findsOneWidget);
+    // a shorter phone, too
+    tester.view.physicalSize = Size(360, 640) * tester.view.devicePixelRatio;
+    await settle();
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = Size(360, 760) * tester.view.devicePixelRatio;
+    tester.view.resetViewInsets();
+    await tester.tap(find.byKey(const Key('shop-search-clear')));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle();
+
     await tester.tap(find.byKey(const Key('shelf-shop')));
     await settle();
     final shopCard = find.byWidgetPredicate((w) {

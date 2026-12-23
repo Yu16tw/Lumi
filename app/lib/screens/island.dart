@@ -53,6 +53,7 @@ import 'minigame_greenhouse.dart';
 import 'minigame_stargaze.dart';
 import 'notes.dart';
 import 'notice.dart';
+import '../widgets/shop_shelf.dart';
 import 'workshop.dart';
 import '../widgets/study.dart';
 
@@ -1232,7 +1233,7 @@ class _IslandScreenState extends State<IslandScreen> {
               else
                 SafeArea(
                   child: Column(children: [
-                    _topBar(game),
+                    if (!_build || MediaQuery.viewInsetsOf(context).bottom == 0) _topBar(game),
                     Expanded(
                       child: Stack(children: [
                         if (!_drawerOpen(game))
@@ -1638,9 +1639,11 @@ class _IslandScreenState extends State<IslandScreen> {
                 setState(() => _shelf = s);
               }),
         );
+    // with the keyboard up only the search and its results have room
+    final typing = !ground && MediaQuery.viewInsetsOf(context).bottom > 0;
     return _panel(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
+        if (!typing) SizedBox(
           height: 36,
           child: ListView(scrollDirection: Axis.horizontal, children: [
             tab('shelf-owned', _Shelf.owned, '我的收藏'),
@@ -1649,7 +1652,7 @@ class _IslandScreenState extends State<IslandScreen> {
             tab('shelf-paths', _Shelf.paths, '步道'),
           ]),
         ),
-        const SizedBox(height: 8),
+        if (!typing) const SizedBox(height: 8),
         if (ground)
           BrushBar(
             mode: _mode,
@@ -1667,7 +1670,7 @@ class _IslandScreenState extends State<IslandScreen> {
             onApply: () => unawaited(_applyZone()),
             onCancel: () => setState(() => game.zonePlan = null),
           )
-        else ...[
+        else if (!typing) ...[
           SeriesFilter(selected: series, counts: counts, onPick: (t) => setState(() => _series = t)),
           if (_shelf == _Shelf.shop) ...[
             const SizedBox(height: 6),
@@ -1688,22 +1691,21 @@ class _IslandScreenState extends State<IslandScreen> {
             ),
           ],
         ],
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 128,
-          child: switch (_shelf) {
+        if (!typing) const SizedBox(height: 8),
+        if (!ground)
+          ShopShelf(
+            key: const ValueKey('shop-shelf'),
+            height: typing ? 88 : 128,
+            visible: list,
+            all: _shelf == _Shelf.owned ? all : cat.defs.where((d) => !d.isZoneReward).toList(),
+            placements: game.grid.placements.values,
+            card: (d) => _shelfCard(game, d),
+          )
+        else
+          SizedBox(height: 128, child: switch (_shelf) {
             _Shelf.terrain => TerrainShelf(brush: game.brush, onPick: _pickBrush),
-            _Shelf.paths => PathShelf(brush: game.brush, owned: _styles, starlight: _starlight, onPick: _pickBrush, onBuy: (p) => unawaited(_buyStyle(p))),
-            _ when list.isEmpty => const Center(child: Text('收藏還是空的，去建築商店看看吧', style: TextStyle(color: Lumi.inkSoft))),
-            // lazily built: only the visible cards decode a small thumbnail
-            _ => ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: list.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => _shelfCard(game, list[i]),
-              ),
-          },
-        ),
+            _ => PathShelf(brush: game.brush, owned: _styles, starlight: _starlight, onPick: _pickBrush, onBuy: (p) => unawaited(_buyStyle(p))),
+          }),
       ]),
     );
   }

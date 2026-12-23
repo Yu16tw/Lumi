@@ -39,6 +39,9 @@ class ShopShelf extends StatefulWidget {
   /// Said when the tab has nothing at all.
   final String empty;
 
+  /// Height of the card row; lower while the keyboard takes half the screen.
+  final double height;
+
   const ShopShelf({
     super.key,
     required this.visible,
@@ -46,6 +49,7 @@ class ShopShelf extends StatefulWidget {
     required this.placements,
     required this.card,
     this.empty = '收藏還是空的，去建築商店看看吧',
+    this.height = 128,
   });
 
   @override
@@ -175,7 +179,7 @@ class _ShopShelfState extends State<ShopShelf> {
       ]),
       const SizedBox(height: 8),
       SizedBox(
-        height: 128,
+        height: widget.height,
         child: list.isEmpty
             ? Center(child: Text(_nothing, textAlign: TextAlign.center, style: const TextStyle(color: Lumi.inkSoft)))
             // lazily built: only the visible cards decode a small thumbnail
