@@ -6,6 +6,7 @@
 
 ---
 
+- 2026-12-23：全套自製聲音（分支 `claude/project-thread-w3epit`，基於 v1.5）。BGM 4、環境音 7、音效 37、通知聲 5、夥伴配音 40，共 93 個，全部由 `art/audio/make_audio.py` 合成（CC0 1.0），93/93 通過響度／接縫／峰值檢查。補上手冊、移動、鋪地、信件、快門、節慶、睡覺聲等觸發點。未做：實機試聽；通知聲尚未接到通知頻道；PR #3 的 workflow 仍只合成音樂與兩段天氣聲。
 - 2026-12-23：精品標準審查寫好了，見 [audit_top10_standard.md](audit_top10_standard.md)（只有文件，沒有改程式；依程式碼與截圖判斷，未上實機）。最先要補：提醒權限只在設定頁才會詢問、打包版大多沒有聲音、前 3 分鐘走不完一次循環。
 - 2026-12-23：中文文筆潤飾（`feat/v1.5-living-world`）。風格準則 [writing_style_guide.md](writing_style_guide.md)；潤飾角色台詞、故事、信件、小劇場與介面文案；新增 100 棟建築＋18 種合成物短文（`core/flavor.dart`，手冊與建築面板顯示）。故事、數值、ID 不變；`dart analyze lib test` 0 errors、`flutter test` 440 項全過；畫面未目視。
 

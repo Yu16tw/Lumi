@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The two weather sounds of LUMI, played by this script: soft rain (filtered
-noise and single drops) and dawn mist (slow air with a few far chimes). No
-samples from anywhere, so the result may be shared freely.
+"""The seven looping sounds of LUMI's surroundings, played by this script: breeze,
+fountain, garden wind chimes, night meadow, cloud sea, soft rain and dawn mist.
+Filtered noise and sines only; no samples, so the result may be shared freely.
 
     python art/audio/compose_ambience.py            # writes app/assets/audio/ambience/
     python art/audio/compose_ambience.py --out DIR  # somewhere else
@@ -74,7 +74,67 @@ def mist(seconds=56.0):
     return mix
 
 
-PIECES = {"amb_soft_rain": rain, "amb_dawn_mist": mist}
+def bed(rng, seconds, layers):
+    """Stereo noise layers: (level, low Hz, high Hz, swell depth, swell waves)."""
+    n = int(seconds * SR)
+    mix = np.zeros((n, 2))
+    for c in range(2):
+        for level, low, high, depth, waves in layers:
+            mix[:, c] += level * noise(rng, seconds, low, high) * swell(n, rng, depth, waves)
+    return mix
+
+
+def ping(f, seconds, decay, partials=((1, 1.0), (2.01, 0.2))):
+    t = np.arange(int(seconds * SR)) / SR
+    x = sum(a * np.sin(2 * np.pi * f * k * t) for k, a in partials)
+    return x * np.exp(-t / decay) * np.minimum(1, t / 0.01) * np.clip((seconds - t) / 0.05, 0, 1)
+
+
+def breeze(seconds=50.0):
+    rng = np.random.default_rng(61)
+    return bed(rng, seconds, [(0.16, 150, 800, 0.5, (3, 5, 8)), (0.05, 1500, 4500, 0.7, (5, 11))])
+
+
+def fountain(seconds=40.0):
+    rng = np.random.default_rng(67)
+    mix = bed(rng, seconds, [(0.09, 700, 4800, 0.15, (7, 13)), (0.07, 200, 900, 0.2, (11,))])
+    for _ in range(int(seconds * 22)):   # bubbles: short upward chirps
+        t = np.arange(int((0.02 + 0.03 * rng.random()) * SR)) / SR
+        f = 500 + 1100 * rng.random()
+        drop = np.sin(2 * np.pi * (f * t + f * 6 * t * t)) * np.sin(np.pi * t / t[-1]) ** 2
+        lay(mix, 0.045 * rng.random() ** 2 * drop, rng.random() * seconds, rng.uniform(-0.6, 0.6))
+    return mix
+
+
+def windchime(seconds=52.0):
+    rng = np.random.default_rng(71)
+    mix = bed(rng, seconds, [(0.07, 200, 1200, 0.45, (2, 5)), (0.02, 1800, 4000, 0.6, (7,))])
+    for k in range(14):                  # gusts of two to four chimes
+        at = (k + 0.7 * rng.random()) * seconds / 14
+        for j in range(int(rng.integers(2, 5))):
+            f = float(rng.choice([1046.5, 1174.7, 1318.5, 1568.0, 1760.0]))
+            lay(mix, 0.028 * (0.4 + 0.6 * rng.random()) * ping(f, 3.0, 0.8, ((1, 1.0), (2.76, 0.18))), at + j * 0.19, rng.uniform(-0.7, 0.7))
+    return mix
+
+
+def meadow(seconds=48.0):
+    rng = np.random.default_rng(73)
+    mix = bed(rng, seconds, [(0.09, 120, 700, 0.35, (2, 3)), (0.012, 2000, 5000, 0.3, (5,))])
+    for f, every, level, pan in ((4200.0, 1.5, 0.016, -0.55), (3800.0, 2.0, 0.011, 0.5), (4650.0, 3.0, 0.007, 0.1)):
+        t = np.arange(int(0.45 * SR)) / SR   # one cricket: a short train of soft pulses
+        chirp = np.sin(2 * np.pi * f * t) * np.clip(np.sin(2 * np.pi * 26 * t), 0, 1) ** 2 * np.sin(np.pi * t / 0.45)
+        for i in range(int(seconds / every)):
+            lay(mix, level * chirp, i * every + 0.08 * rng.random(), pan)
+    return mix
+
+
+def cloud(seconds=54.0):
+    rng = np.random.default_rng(79)
+    return bed(rng, seconds, [(0.20, 80, 450, 0.45, (2, 3, 5)), (0.04, 450, 1100, 0.6, (3, 7))])
+
+
+PIECES = {"amb_sky_breeze": breeze, "amb_water_fountain": fountain, "amb_garden_windchime": windchime,
+          "amb_night_meadow": meadow, "amb_cloud_mist": cloud, "amb_soft_rain": rain, "amb_dawn_mist": mist}
 
 
 def write(name, out, lufs, peak=-1.5):

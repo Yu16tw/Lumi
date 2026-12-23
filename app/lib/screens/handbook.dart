@@ -76,11 +76,19 @@ class _HandbookScreenState extends State<HandbookScreen> {
     return i < 0 ? 0 : i;
   }
 
-  void _goTo(int chapter) => _turnTo(_firstOf(chapter));
+  /// A bookmark sounds like a ribbon; turning a page, by button or swipe, like paper.
+  void _goTo(int chapter) {
+    final page = _firstOf(chapter);
+    if (page == _at) return;
+    cue(Cue.bookmark);
+    _jumping = true;
+    _turnTo(page);
+  }
+
+  bool _jumping = false;
 
   void _turnTo(int page) {
     if (_turner == null || page < 0 || page >= _pages.length) return;
-    cue(Cue.toggle);
     FocusManager.instance.primaryFocus?.unfocus();
     if (MediaQuery.disableAnimationsOf(context) || (page - _at).abs() > 1) {
       _turner!.jumpToPage(page);
@@ -132,7 +140,11 @@ class _HandbookScreenState extends State<HandbookScreen> {
                   key: const Key('handbook-pages'),
                   controller: _turner,
                   itemCount: _pages.length,
-                  onPageChanged: (i) => setState(() => _at = i),
+                  onPageChanged: (i) {
+                    if (!_jumping) cue(Cue.page);
+                    _jumping = false;
+                    setState(() => _at = i);
+                  },
                   itemBuilder: (context, i) => _Leaf(page: _pages[i]),
                 ),
               ),
