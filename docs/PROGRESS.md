@@ -6,6 +6,7 @@
 
 ---
 
+- 2026-12-23：《雲上的音樂盒》配樂與混音規格書寫好了，見 [music_box_score.md](music_box_score.md)（只有規格：主旋律、四時段編制、10 個角色動機、分層與循環檢測；樂譜的音域、拍數、和弦與長度已用程式驗算，還沒有聲音可聽）。實作前要先定播放引擎，並把聲音授權標註從 CC0 改成保留所有權利。
 - 2026-12-23：《雲海圖鑑》（審查第 9 項，`feat/v1.5-living-world`）：`assets/world/cloud_atlas_v1.json` 26 區各一頁（每頁 120～180 字）、`core/atlas.dart`、`screens/atlas.dart`；入口在《學院手冊》與空島小地圖。解鎖直接讀現有的大區紀錄，老玩家自動點亮，不動資料庫。`dart analyze lib test` 0 errors 0 warnings、`flutter test` 全過。未做：實機目視；開區後自動翻到新頁；26 篇文字待你讀過。
 - 2026-12-23：分享傳播與上架合規（`feat/v1.5-living-world`，不動資料庫與算圖）。
   - 明信片：4:5（原樣）／9:16（1080×1920）／1:1（1080×1080）、「整座島」一鍵取景、左下角固定 LUMI 木牌與 `yu16tw.github.io/Lumi`。
