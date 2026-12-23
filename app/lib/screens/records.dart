@@ -8,6 +8,7 @@ import '../widgets/notice_ui.dart';
 import '../widgets/status_mark.dart';
 import '../widgets/ui.dart';
 import '../widgets/study.dart';
+import 'yearbook.dart';
 
 /// 紀錄: today / this week / this month, completion rates and a searchable
 /// history. Unanswered past items are shown as "未確認", never as done.
@@ -119,6 +120,17 @@ class _RecordsViewState extends State<RecordsView> {
           ]),
         ),
         const SizedBox(height: 12),
+        NoteCard(
+          key: const Key('records-yearbook'),
+          tint: Lumi.vanilla,
+          onTap: () => Navigator.of(context).push(fadeRoute(const YearbookScreen())),
+          child: const Row(children: [
+            Icon(Icons.auto_stories_rounded, color: Lumi.inkSoft),
+            SizedBox(width: 12),
+            Expanded(child: Text('翻開雲島年鑑', style: TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink))),
+            Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
+          ]),
+        ),
         if (_week != null)
           _StatCard(title: '最近 7 天', stats: _week!, labels: (d) => weekdayNames[d.weekday - 1]),
         const SizedBox(height: 12),
