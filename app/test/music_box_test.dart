@@ -79,15 +79,15 @@ void main() {
     expect(heard('pulse'), 0.0);
   });
 
-  test('the clock moving on waits for the phrase, blends for four seconds and notes the time', () async {
+  test('the clock moving on waits for the phrase, blends inside the opening gate and notes the time', () async {
     final a = await service();
     await a.scene('day');
     await pass(a, const Duration(seconds: 3));
-    await a.scene('dusk'); // 3 s into a phrase of 8.57 s
+    await a.scene('dusk'); // 3 s into a phrase of 6.67 s
     expect(fake.lanes.keys.where((k) => k.startsWith('bgm/1')), isEmpty);
-    await pass(a, const Duration(seconds: 5));
+    await pass(a, const Duration(seconds: 3));
     expect(fake.lanes.keys.where((k) => k.startsWith('bgm/1')), isEmpty);
-    await pass(a, const Duration(milliseconds: 600));
+    await pass(a, const Duration(milliseconds: 700));
     expect(fake.lanes['bgm/1']!.$1, endsWith('bgm_dusk_main.ogg'));
     for (var i = 0; i < 40; i++) {
       await pass(a, const Duration(milliseconds: 100));
@@ -95,9 +95,9 @@ void main() {
     expect({for (final l in fake.lanes.values.where((l) => l.$1.contains('/bgm/'))) l.$1.contains('dusk')}, {true}, reason: 'the old piece is stopped');
     final f = a.fades.single;
     expect((f.from, f.to, f.result), ('bgm_day', 'bgm_dusk', 'done'));
-    expect(f.actual.inMilliseconds, inInclusiveRange(3900, 4400));
-    expect(f.waited.inMilliseconds, closeTo(5600, 50));
-    expect('$f', startsWith('audio fade day>dusk target=4.00s actual=4.'));
+    expect(f.actual.inMilliseconds, inInclusiveRange(3100, 3600));
+    expect(f.waited.inMilliseconds, closeTo(3700, 50));
+    expect('$f', startsWith('audio fade day>dusk target=3.20s actual=3.'));
   });
 
   test('a time picked by hand changes at once; slow, interrupted and cut are told apart', () async {
@@ -171,7 +171,7 @@ void main() {
     final score = File('../docs/music_box_score.md').readAsStringSync();
     final secs = {for (final m in RegExp(r'^(\w+)\s+bpm=\d+\s+secs=([\d.]+)', multiLine: true).allMatches(score)) m[1]!: double.parse(m[2]!)};
     expect(kMotifSeconds, secs);
-    for (final (p, bpm) in const [('dawn', 72), ('day', 84), ('dusk', 63), ('night', 54)]) {
+    for (final (p, bpm) in const [('dawn', 100), ('day', 108), ('dusk', 84), ('night', 72)]) {
       expect(kLoopSeconds['bgm_$p'], closeTo(40 * 3 * 60 / bpm, 1e-9));
       expect(kPhraseSeconds['bgm_$p'], closeTo(4 * 3 * 60 / bpm, 1e-9));
     }

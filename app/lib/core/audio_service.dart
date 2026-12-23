@@ -53,8 +53,8 @@ enum LoopSlot {
 const kMusicLayers = ['main', 'bed', 'pulse'];
 
 /// Length of one loop and of one phrase (four bars) of each piece, in seconds.
-const kLoopSeconds = {'bgm_dawn': 100.0, 'bgm_day': 600 / 7, 'bgm_dusk': 800 / 7, 'bgm_night': 400 / 3};
-const kPhraseSeconds = {'bgm_dawn': 10.0, 'bgm_day': 60 / 7, 'bgm_dusk': 80 / 7, 'bgm_night': 40 / 3};
+const kLoopSeconds = {'bgm_dawn': 72.0, 'bgm_day': 200 / 3, 'bgm_dusk': 600 / 7, 'bgm_night': 100.0};
+const kPhraseSeconds = {'bgm_dawn': 7.2, 'bgm_day': 20 / 3, 'bgm_dusk': 60 / 7, 'bgm_night': 10.0};
 
 /// How long each friend's motif lasts (the score, section 3).
 const kMotifSeconds = {
@@ -119,7 +119,7 @@ class _Lane {
 class AudioService extends ChangeNotifier {
   AudioService(this.prefs, this.backend,
       {this.crossfade = const Duration(milliseconds: 2400),
-      this.phaseFade = const Duration(seconds: 4),
+      this.phaseFade = const Duration(milliseconds: 3200),
       this.motifDelay = const Duration(milliseconds: 350),
       DateTime Function()? clock})
     : clock = clock ?? DateTime.now;

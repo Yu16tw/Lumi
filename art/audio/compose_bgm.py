@@ -4,6 +4,7 @@ arrangements (dawn, day, dusk, night), each split into layers the app mixes
 while it plays. The notes are read from docs/music_box_score.md, so the score
 and the sound cannot drift apart. No samples, no drums. All Rights Reserved,
 for LUMI only.
+Major keys, small wooden room, nothing sharp: see [warm].
 
     python art/audio/compose_bgm.py            # writes app/assets/audio/bgm/ and checks it
     python art/audio/compose_bgm.py --check    # only checks what is there
@@ -37,14 +38,16 @@ GATE = (0, 1, 38, 39)
 LUFS, PEAK = -18.0, -1.5
 
 PIECES = {
-    "dawn": dict(bpm=72, chords="chords_dawn", layers=("main", "bed", "pulse"), room=(2.4, .25), seed=101),
-    "day": dict(bpm=84, chords="chords_day", layers=("main", "bed", "pulse"), room=(2.0, .22), seed=103),
-    "dusk": dict(bpm=63, chords="chords_dusk", layers=("main", "bed"), room=(3.0, .32), seed=107),
-    "night": dict(bpm=54, chords="chords_night", layers=("main", "bed"), room=(3.8, .38), seed=109),
+    "dawn": dict(bpm=100, chords="chords_dawn", layers=("main", "bed", "pulse"), room=(1.3, .20), seed=101),
+    "day": dict(bpm=108, chords="chords_day", layers=("main", "bed", "pulse"), room=(1.1, .18), seed=103),
+    "dusk": dict(bpm=84, chords="chords_dusk", layers=("main", "bed"), room=(1.5, .24), seed=107),
+    "night": dict(bpm=72, chords="chords_night", layers=("main", "bed"), room=(1.8, .28), seed=109),
 }
 # how loud each layer is, compared with the whole piece
-BALANCE = {"main": -3.0, "bed": -6.0, "pulse": -14.0}
-QUALITY = {"main": 5, "bed": 5, "pulse": 4}      # lower settings leave a tick at the loop point
+BALANCE = {"main": -3.0, "bed": -7.0, "pulse": -11.0}
+QUALITY = {"main": 5, "bed": 5, "pulse": 5}      # lower settings leave a tick at the loop point
+HARSH = -30.0                                    # dB: share of the energy allowed in 2.5-6 kHz
+SWING = .06                                      # beats: how late the off-beat eighth steps
 
 
 def blocks(path=SCORE):
@@ -102,25 +105,39 @@ class Layer:
 
     def __init__(self, samples):
         self.dry = np.zeros((samples, 2))
-        self.far = np.zeros((samples, 2))    # what gets twice the room (the horn)
 
-    def lay(self, x, at, level=1.0, pan=0.0, far=False):
-        buf = self.far if far else self.dry
+    def lay(self, x, at, level=1.0, pan=0.0):
+        buf = self.dry
         i = (int(round(at * SR)) + np.arange(len(x))) % len(buf)
         np.add.at(buf[:, 0], i, x * level * np.cos((pan + 1) * np.pi / 4))
         np.add.at(buf[:, 1], i, x * level * np.sin((pan + 1) * np.pi / 4))
 
 
+def warm(x):
+    """Takes the edge off, around the loop (a zero-phase filter, so layers still
+    add up): rumble out, a little more body, and from 4 kHz up ever softer."""
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    g = 1 / np.sqrt(1 + (45 / np.maximum(f, 1)) ** 4)                        # rumble
+    g *= 10 ** (1.5 * np.exp(-np.log2(np.maximum(f, 1) / 320) ** 2) / 20)     # body
+    g *= 10 ** (-1.5 * np.exp(-(np.log2(np.maximum(f, 1) / 3800) / .7) ** 2) / 20)
+    g /= np.sqrt(1 + (f / 5000) ** 4)
+    return np.fft.irfft(np.fft.rfft(x, axis=0) * (g if x.ndim == 1 else g[:, None]), len(x), axis=0)
+
+
 def room(x, seconds, wet, seed):
-    """A soft hall, convolved around the loop. The same seed for every layer of a
-    piece, so the layers add up to exactly the hall of the whole."""
+    """A small wooden room, convolved around the loop: a few early reflections and
+    a short dark tail. The same seed for every layer of a piece, so the layers
+    add up to exactly the room of the whole."""
     n = int(seconds * SR)
     rng = np.random.default_rng(seed)
     t = np.arange(n) / SR
     out = np.empty_like(x)
     for c in range(2):
-        ir = rng.standard_normal(n) * np.exp(-t * 4.0 / seconds)
-        ir = np.convolve(ir, np.ones(12) / 12, "same") * np.clip(t / .012, 0, 1)
+        ir = rng.standard_normal(n) * np.exp(-t * 6.9 / seconds)
+        ir = np.convolve(ir, np.ones(20) / 20, "same") * np.clip((t - .012) / .02, 0, 1)
+        ir /= np.sqrt((ir ** 2).sum())
+        for ms, level in ((7, .45), (11, .36), (17, .28), (23, .22)):
+            ir[int((ms + 1.7 * c) * SR / 1000)] += level
         ir /= np.sqrt((ir ** 2).sum())
         full = np.zeros(len(x))
         full[:n] = ir
@@ -151,18 +168,20 @@ def arrange(name, score=None, gate_level=(1.0, 1.0)):
     assert len(chords) == BARS
     rng = np.random.default_rng(p["seed"])
 
-    def put(layer, instrument, note, b, at, beats, level=1.0, pan=0.0, human=True, far=False, **kw):
+    def put(layer, instrument, note, b, at, beats, level=1.0, pan=0.0, human=True, **kw):
         """A note in bar [b] at beat [at]. A fixed seed moves it a little in time
         and strength; the gates are never touched."""
         t, v = b * bar + at * beat, level
+        take = 1
         if b in GATE:
             v *= gate_level[0] if b < 2 else gate_level[1]
-            if at == 0 and b in (0, 38) and instrument in ("harp", "piano"):
+            if at == 0 and b in (0, 38) and instrument in ("harp", "piano", "guitar"):
                 t += .1                              # nothing is plucked on the joint itself
         elif human:
-            t += rng.uniform(-.012, .012)
-            v *= rng.uniform(.92, 1.08)
-        layer.lay(play(instrument, int(note), round(beats * beat, 4), **kw), t, v, pan, far)
+            t += rng.uniform(-.010, .010)
+            v *= rng.uniform(.90, 1.08)
+            take = int(rng.integers(0, 3))
+        layer.lay(play(instrument, int(note), round(beats * beat, 4), take=take, **kw), t, v, pan)
 
     def tones(b, at=0.0):
         """Bass note and upper voicing of the chord sounding at [at] in bar [b]."""
@@ -174,26 +193,45 @@ def arrange(name, score=None, gate_level=(1.0, 1.0)):
             for at, m, beats in theme[i]:
                 put(layer, instrument, m + 12 * octave, start + i, at, beats, level, pan, **kw)
 
+    def strum(b, at, level, pan=-.3):
+        """The upper voicing on the guitar, rolled: low string first."""
+        for j, m in enumerate(tones(b, at)[1]):
+            put(bed, "guitar", m, b, at + .045 * j, .5, level * (1 - .1 * j), pan)
+
+    def arpeggio(b, steps, level, pan=.25, even=False):
+        """(beat, which note) on the harp: 0 root, 1 fifth, 2 octave, 3 tenth."""
+        for at, k in steps:
+            bass, up = tones(b, at)
+            tenth = up[-1] + (12 if up[-1] < bass + 15 else 0)
+            weight = .6 if even and b in GATE and k == 0 else 1.0
+            put(bed, "harp", (bass, bass + 7, bass + 12, tenth)[k], b, at, .8, level * weight, pan, decay=.9)
+
+    def low_note(b):
+        low = tones(b)[0]
+        while low < I.midi("F2"):
+            low += 12
+        return low
+
     phrase_end = (3, 7, 11, 15)
 
     if name == "dawn":
         sing(main, "music_box", T1, range(16), 1, .30, -.1)
-        for i in phrase_end:                                   # the recorder answers
-            put(main, "recorder", tones(T1 + i)[1][-1] + 12, T1 + i, 1.0, 1.8, .11, .3)
+        for i in phrase_end:                                   # the kalimba answers
+            up = tones(T1 + i, 1.0)[1]
+            for k, (at, m) in enumerate(((1.5, up[-2] + 12), (2 + SWING, up[-1] + 12))):
+                put(main, "kalimba", m, T1 + i, at, .5, .11 + .02 * k, .35)
         sing(main, "music_box", T2, list(range(4)) + list(range(12, 16)), 1, .30, -.1)
-        sing(main, "recorder", T2, range(4, 12), 1, .22, .15)
+        sing(main, "recorder", T2, range(4, 12), 1, .17, .15)
         for b in range(BARS):
-            bass, up = tones(b)
             soft = .65 + .35 * min(1.0, (b - T1) / 4) if T1 <= b < T1 + 4 else (.65 if b < T1 else 1.0)
             if b in GATE:
                 soft = .65
-            for at, m in ((0, bass), (.5, bass + 7), (1, bass + 12), (2, up[-1] + (12 if up[-1] < bass + 15 else 0))):
-                put(bed, "harp", m, b, at, 1.0, .16 * soft, -.25)
-            for at, chord, beats in chords[b]:
-                for j, m in enumerate(voice[chord][1]):
-                    put(bed, "strings", m, b, at, beats, .060 * soft, (-.4, 0, .4)[j % 3], human=False, attack=.9)
+            arpeggio(b, ((0, 0), (.5 + SWING, 1), (1, 2), (2, 3)), .15 * soft)
+            strum(b, 1.0, .055 * soft)
+            strum(b, 2.0, .048 * soft)
             if b not in GATE:
-                put(pulse, "harp", bass, b, 0, .8, .2, .1, decay=.6)
+                put(pulse, "pizz", low_note(b), b, 0, .8, .30, .1)
+                put(pulse, "pizz", low_note(b) + 7, b, 2.0, .6, .14, .1)
 
     if name == "day":
         sing(main, "music_box", T1, range(16), 1, .28, -.15)
@@ -201,76 +239,57 @@ def arrange(name, score=None, gate_level=(1.0, 1.0)):
         for i in range(8, 12):                                 # the flute walks under the B phrase
             for at, m, beats in theme[i]:
                 low = scale[scale.index(m + 12) - 2]
-                put(main, "flute", low, T1 + i, at, beats, .085, .25)
-        sing(main, "flute", T2, range(16), 1, .20, .1)
+                put(main, "flute", low, T1 + i, at, beats, .075, .25)
+        sing(main, "flute", T2, range(16), 1, .15, .1)
+        sing(main, "marimba", T2, range(16), 0, .09, -.2)      # wood under the breath
         for i in phrase_end:                                   # the box only echoes the ends
             for at, m, beats in theme[i][-2:]:
-                put(main, "music_box", m + 12, T2 + i, at + .5, beats, .11, -.35)
+                put(main, "music_box", m + 12, T2 + i, at + .5, beats, .09, -.35)
         for i in phrase_end:
             top = [n + 24 for n in tones(T1 + i, 2.0)[1]]
             top = [n for n in top if I.midi("C6") <= n <= I.midi("G6")] or [I.midi("C6")]
-            put(main, "celesta", top[-1], T1 + i, 2.0, 1.0, .09, .4)
-            put(main, "windchime", top[0], T2 + i, 2.0, 1.0, .045, -.4)
+            put(main, "celesta", top[-1], T1 + i, 2.0, 1.0, .08, .4)
+            put(main, "windchime", top[0], T2 + i, 2.0, 1.0, .035, -.4)
         for b in range(BARS):
-            bass, up = tones(b)
-            tenth = up[-1] + (12 if up[-1] < bass + 15 else 0)
-            for k in range(6):
-                m = (tones(b, k / 2)[0], tones(b, k / 2)[0] + 7, tones(b, k / 2)[0] + 12, tenth, bass + 12, bass + 7)[k]
-                put(bed, "harp", m, b, k / 2, .6, .13, -.25, decay=1.1)
-            for at, chord, beats in chords[b]:
-                for j, m in enumerate(voice[chord][1]):
-                    put(bed, "strings", m, b, at, beats, .055, (-.4, 0, .4)[j % 3], human=False, attack=.6)
+            arpeggio(b, ((0, 0), (.5 + SWING, 1), (1, 2), (1.5 + SWING, 3), (2, 2), (2.5 + SWING, 1)), .12)
+            strum(b, 1.0, .070)
+            strum(b, 2.0, .058)
             if b not in GATE:
-                low = bass
-                while low < I.midi("F2"):
-                    low += 12
-                put(pulse, "pizz", low, b, 0, .9, .3, .15)
-                if b % 2:
-                    put(pulse, "pizz", low + 7, b, 2.0, .9, .18, .15)
+                put(pulse, "pizz", low_note(b), b, 0, .9, .32, .15)
+                put(pulse, "pizz", low_note(b) + 7, b, 2.0, .6, .18, .15)
+                if b % 2:                                      # a little skip into the next bar
+                    put(pulse, "pizz", low_note(b) + 12, b, 2.5 + SWING, .5, .12, .15)
 
     if name == "dusk":
-        for start in (T1, T2):
-            sing(main, "bowed", start, range(16), -1, .16, -.05)
-        sing(main, "music_box", T2, range(12, 16), 1, .085, .35)
+        sing(main, "guitar", T1, range(16), 0, .34, -.05)
+        sing(main, "marimba", T1, range(16), 1, .07, .2)       # a bright edge on the strings
+        sing(main, "recorder", T2, range(16), 1, .12, .1)
+        sing(main, "guitar", T2, range(16), 0, .17, -.2)
+        sing(main, "music_box", T2, range(12, 16), 1, .09, .35)
         for b in range(BARS):
             for at, chord, beats in chords[b]:
                 bass, up = voice[chord]
-                sounding = [m for s in (T1, T2) if s <= b < s + 16 for _, m, _ in theme[b - s]]
-                low = bass - 12 if any(m - 12 == bass for m in sounding) else bass
                 right = [n + 12 if n < I.midi("C4") else n for n in up]
-                for k, m in enumerate((low, sorted(right)[0], sorted(right)[-1])):
+                for k, m in enumerate((bass, sorted(right)[0], sorted(right)[-1])):
                     if at + k < at + beats:
-                        put(bed, "piano", m, b, at + k, 1.0, (.17, .11, .10)[k], (-.2, .1, .3)[k])
-            if b % 2 == 0:                                      # the horn, far across the island
-                bass = tones(b)[0]
-                m = bass % 12 + 48
-                while m < I.midi("G3"):
-                    m += 12
-                while m > I.midi("E4"):
-                    m -= 12
-                put(bed, "horn", m, b, 0, 6.0, .07, -.45, human=False, far=True)
+                        put(bed, "piano", m, b, at + k + (SWING if k else 0), 1.0, ((.08, .10, .12) if b in GATE else (.17, .10, .09))[k], (-.2, .1, .3)[k])
+            if b % 4 == 3 and b not in GATE:                   # two soft wooden steps between phrases
+                up = tones(b, 2.0)[1]
+                put(bed, "marimba", up[0] + 12, b, 2.0, .5, .07, -.4)
+                put(bed, "marimba", up[-1] + 12, b, 2.5 + SWING, .5, .08, -.4)
 
     if name == "night":
         sing(main, "music_box", T1, range(16), 1, .30, -.1)
-        for i in range(16):
-            for at, m, beats in theme[i]:
-                put(main, "choir", m, T2 + i, at, beats, .34, .05, human=False,
-                    vowel="a" if m == I.midi("C5") else "u", attack=.8, seed=5)
-        put(main, "glockenspiel", I.midi("G5"), T1 + 7, 2.0, 1.0, .10, .45)
-        put(main, "glockenspiel", I.midi("E5"), T2 + 11, 2.0, 1.0, .10, -.45)
-        for b in range(0, BARS, 2):
-            bass, up = tones(b)
-            put(bed, "harp", bass, b, 0, 3.0, .18, -.2)
-            put(bed, "harp", bass + 7, b, 1.0, 3.0, .12, .2)
-            if b < T2 - 4 or b in GATE:                         # the pad stops once the choir has the tune
-                inside = [n for n in up if I.midi("G3") <= n <= I.midi("E4")]
-                for j, m in enumerate((inside or up)[:2]):      # one breath over the two bars
-                    put(bed, "choir", m, b, 0, 6.0, .62, (-.35, .35)[j], human=False, attack=1.5, seed=9)
+        sing(main, "kalimba", T2, range(16), 1, .24, .08)
+        put(main, "glockenspiel", I.midi("G5"), T1 + 7, 2.0, 1.0, .08, .45)
+        put(main, "glockenspiel", I.midi("E5"), T2 + 11, 2.0, 1.0, .08, -.45)
+        for b in range(BARS):                                  # a slow rocking harp, never a drone
+            arpeggio(b, ((0, 0), (1, 1), (2, 3 if b % 2 else 2)), .12, even=True)
 
     out = {}
     for key, layer in layers.items():
         length, wet = p["room"]
-        out[key] = room(layer.dry, length, wet, p["seed"] + 1) + room(layer.far, length, min(1, 2 * wet), p["seed"] + 1)
+        out[key] = warm(room(layer.dry, length, wet, p["seed"] + 1))
     return out
 
 
@@ -320,6 +339,13 @@ def encode(x, path, quality):
 def decode(path):
     raw, _ = BGM.ffmpeg("-v", "error", "-i", path, "-ac", "2", "-ar", str(SR), "-f", "f32le", "-")
     return np.frombuffer(raw, np.float32).reshape(-1, 2).astype(np.float64)
+
+
+def harshness(x):
+    """S8: how much of the energy sits between 2.5 and 6 kHz, in dB of the whole."""
+    power = np.abs(np.fft.rfft(x, axis=0)) ** 2
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    return round(float(10 * np.log10(power[(f >= 2500) & (f < 6000)].sum() / power.sum() + 1e-20)), 1)
 
 
 def samples_of(name):
@@ -387,8 +413,8 @@ def check_piece(name, out, originals=None):
         total, total_orig = total + x, total_orig + orig
     report["all"] = seam_checks(total, total_orig, name)
     lufs, tp = BGM.loudness(total)
-    report["all"].update(lufs=lufs, true_peak=tp)
-    loud = abs(lufs - LUFS) <= .5 and tp <= PEAK
+    report["all"].update(lufs=lufs, true_peak=tp, harsh_db=harshness(total))
+    loud = abs(lufs - LUFS) <= .5 and tp <= PEAK and report["all"]["harsh_db"] <= HARSH
     return report, loud and all(passed(r) for r in report.values())
 
 
