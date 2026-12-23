@@ -984,6 +984,9 @@ class IslandGame extends FlameGame {
   /// as a reminder that is about to ring.
   bool Function()? holdTheatre;
 
+  /// A little scene begins; only the friend who speaks first is named.
+  void Function(String id)? onSkit;
+
   bool get inSkit => _skit != null;
 
   bool _free(CreatureActor a) => a.mode == CreatureMode.idle && a.stop != Stop.nap && !(following && a.id == companionId);
@@ -1008,6 +1011,7 @@ class IslandGame extends FlameGame {
         ..mode = CreatureMode.interact
         ..interactT = kSkitBeat * beats.length;
     }
+    onSkit?.call(beats.first.who == 0 ? a.id : b.id);
     _beat();
     return true;
   }
@@ -1176,6 +1180,13 @@ class IslandGame extends FlameGame {
     final bonded = await onInteract(a.id, 'snack');
     _reply(a, bonded ? const ['草莓雲點心！謝謝你～', '哇，是我最喜歡的口味！', '分你一口要不要？'] : const ['吃飽飽了，等等再吃～', '肚子圓滾滾的，先收著', '留到晚上當消夜好了']);
   }
+
+  /// Dozing: at a nap spot, asleep by nature, or put down where one sleeps.
+  bool napping(String id) => actors.any((a) =>
+      a.id == id &&
+      (a.stop == Stop.nap ||
+          a.creature.stillAsleep ||
+          a.mode == CreatureMode.interact && catalog[grid.placements[a.sittingOn]?.defId ?? '']?.pose == 'sleep'));
 
   /// 拿起: long-press picks a creature up; [drop] puts it on a cell or a
   /// building (it then plays the building's interaction pose).

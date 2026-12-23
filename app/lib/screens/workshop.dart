@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/audio_service.dart' show MotifMoment;
 import '../core/cues.dart';
 import '../core/economy/first_loop.dart';
 import '../core/economy/live.dart';
@@ -136,7 +137,9 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
   Future<void> _deliver(Order o) async {
     final stars = await _trade((x) => x.deliver(o.id), Cue.deliver);
     if (stars == null || !mounted) return;
+    if (o.kind == OrderKind.festival) cue(Cue.festival);
     voiceCue(o.customer, 'happy');
+    motifCue(o.customer, MotifMoment.commission);
     celebrate(context, title: '交單完成', starlight: stars, amount: (v) => ResAmount(Res.starlight, v, size: 18));
     _say('${friendSpecs[o.customer]!.nameZh}收到了，好開心！星光 +$stars');
   }

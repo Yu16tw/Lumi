@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/cues.dart';
 import '../core/economy/live.dart';
 import '../core/economy/rules.dart';
 import '../data.dart';
@@ -249,6 +250,7 @@ Future<void> showLevelUp(BuildContext context, IslandLife life) async {
   final l = life.takeLevelUp();
   if (l == null || !context.mounted) return;
   final news = unlocksAt(l);
+  cue(Cue.levelUp);
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(

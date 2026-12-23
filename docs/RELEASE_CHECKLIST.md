@@ -117,3 +117,9 @@ adb shell dumpsys meminfo com.lumi.academy.lumi | grep -E "TOTAL PSS|Graphics"
 - [ ] 改用 `flutter build appbundle --release`。素材超過 Play 的基本模組大小上限時，要把建築圖改成 Play Asset Delivery。
 - [ ] 填寫資料安全性、健康類應用程式、內容分級、精確鬧鐘用途。
 - [ ] 截圖、主視覺與商店說明，不宣稱有醫療效果。
+
+## 聲音（打包 APK 前）
+
+- [ ] `python3 art/audio/make_audio.py`（109/109 通過），再跑 `python3 art/pipeline/sync_assets.py --audio`
+- [ ] 打包後把 `app/pubspec.yaml` 還原；音檔與 `res/raw/notif_*.ogg` 不 commit
+- [ ] 實機試聽：四時段音樂、按鈕、手冊翻頁、空島操作、10 位夥伴的聲音

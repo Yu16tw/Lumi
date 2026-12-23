@@ -191,8 +191,19 @@ def bring_in(root, time, src, a):
     os.replace(tmp, out)
 
     def ready(m):
-        for f in m["files"]:
-            if f["file"].endswith(f"/bgm_{time}.ogg"):
+        # your own piece replaces the synthesised layers of that time of day: the app
+        # plays bgm_<time>.ogg when it is there, so it only has to be listed
+        name = f"assets/audio/bgm/bgm_{time}.ogg"
+        mine = [f for f in m["files"] if f["file"] == name]
+        if not mine:
+            art = "total" in m
+            mine = [dict(file=name, category="bgm", loop=True, **(dict(plugin="art/pipeline/import_bgm.py", status="ready") if art else dict(ready=True)))]
+            m["files"].insert(0, mine[0])
+        for f in mine:
+            if "status" in f:
+                f.update(status="ready", source=a.source or "（請補上曲名與作者）", license=a.license or "（請補上授權）")
+                m.update(total=len(m["files"]), ready=sum(x["status"] == "ready" for x in m["files"]))
+            else:
                 f["ready"] = True
     for m in MANIFESTS:
         if os.path.exists(os.path.join(root, m)):

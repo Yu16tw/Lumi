@@ -1,20 +1,44 @@
 {
  "bgm_dawn": {
-  "source": "LUMI 原創：art/audio/compose_bgm.py 以程式合成（無取樣、無外部素材），Claude 於 2026-12-22 撰寫",
-  "license": "專案自有原創，可公開散布",
-  "seconds": 80.0,
-  "lufs": -18.0
+  "source": "LUMI 原創：art/audio/compose_bgm.py 依 docs/music_box_score.md 合成（無取樣、無外部素材）",
+  "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）",
+  "seconds": 100.0,
+  "lufs": -18.0,
+  "layers": [
+   "main",
+   "bed",
+   "pulse"
+  ]
+ },
+ "bgm_day": {
+  "source": "LUMI 原創：art/audio/compose_bgm.py 依 docs/music_box_score.md 合成（無取樣、無外部素材）",
+  "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）",
+  "seconds": 85.7,
+  "lufs": -18.0,
+  "layers": [
+   "main",
+   "bed",
+   "pulse"
+  ]
  },
  "bgm_dusk": {
-  "source": "LUMI 原創：art/audio/compose_bgm.py 以程式合成（無取樣、無外部素材），Claude 於 2026-12-22 撰寫",
-  "license": "專案自有原創，可公開散布",
-  "seconds": 90.0,
-  "lufs": -18.0
+  "source": "LUMI 原創：art/audio/compose_bgm.py 依 docs/music_box_score.md 合成（無取樣、無外部素材）",
+  "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）",
+  "seconds": 114.3,
+  "lufs": -18.0,
+  "layers": [
+   "main",
+   "bed"
+  ]
  },
  "bgm_night": {
-  "source": "LUMI 原創：art/audio/compose_bgm.py 以程式合成（無取樣、無外部素材），Claude 於 2026-12-22 撰寫",
-  "license": "專案自有原創，可公開散布",
-  "seconds": 110.8,
-  "lufs": -18.0
+  "source": "LUMI 原創：art/audio/compose_bgm.py 依 docs/music_box_score.md 合成（無取樣、無外部素材）",
+  "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）",
+  "seconds": 133.3,
+  "lufs": -18.0,
+  "layers": [
+   "main",
+   "bed"
+  ]
  }
 }

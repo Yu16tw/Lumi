@@ -1,5 +1,5 @@
 """Voices of the ten friends, synthesised from scratch (numpy only, no samples,
-no licence, no credits).
+no third-party licence, no credits; All Rights Reserved, for LUMI only).
 
     python voices.py OUT_DIR        -> <id>_{pet,happy,pickup,sleep}.ogg, 44.1 kHz mono
 

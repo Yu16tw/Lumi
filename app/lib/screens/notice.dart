@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/audio_service.dart' show MotifMoment;
 import '../core/cues.dart';
 import '../core/models.dart';
 import '../core/scheduler.dart';
@@ -96,6 +97,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
       case OccStatus.done:
         cue(r.med != null ? Cue.medTaken : Cue.noticeDone);
         voiceCue(r.companion, 'happy');
+        motifCue(r.companion, MotifMoment.commission);
       case OccStatus.snoozed:
         cue(Cue.noticeSnooze);
       case OccStatus.skipped:

@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../core/audio_service.dart' show MotifMoment;
 import '../core/perf.dart';
 import '../core/cues.dart';
 import '../core/db.dart' show kStarterDone;
@@ -176,8 +177,12 @@ class _IslandScreenState extends State<IslandScreen> {
       }
       final seed = await _weatherSeed();
       if (!mounted) return;
+      game.onSkit = (id) {
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) motifCue(id, MotifMoment.skit);
+      };
       game.weatherOf = (forced) => weatherAt(store.clock(), seed, choice: weatherChoiceOf(store.prefs.weatherMode), forced: forced);
       unawaited(Services.audio?.scene(game.phase.name));
+      if (game.festival != null) cue(Cue.festival);
       Perf.extra = () => '圖片 ${(game.textures.bytes / (1 << 20)).toStringAsFixed(0)} MB｜倍率 ${game.zoom.toStringAsFixed(2)}';
       // the fountain, the greenhouse and the cloud sea get louder when the camera is close
       _ears = Timer.periodic(const Duration(milliseconds: 700), (_) {
@@ -305,7 +310,7 @@ class _IslandScreenState extends State<IslandScreen> {
       _toast('這裡放不下，先留在原處', warn: true);
       return;
     }
-    cue(Cue.toggle);
+    cue(Cue.move);
     await DecorRepo(store.db).place(d, c.x, c.y);
     await _syncBonds();
   }
@@ -383,6 +388,7 @@ class _IslandScreenState extends State<IslandScreen> {
         if (r.gifts > 0) '${r.gifts} 份驚喜小禮',
         if (r.letters > 0) '${r.letters} 封漂浮信件',
       ];
+      if (r.letters > 0) cue(Cue.mail);
       if (news.isNotEmpty) _toast('雲海飄來了${news.join('、')}');
       await _syncBonds();
       if (greet) await showLevelUp(context, l);
@@ -780,18 +786,22 @@ class _IslandScreenState extends State<IslandScreen> {
     ];
   }
 
+  bool _napping(String id) => _game?.napping(id) ?? false;
+
   Future<bool> _interact(String id, String kind) async {
     final r = _repo;
     if (r == null) return false;
     switch (kind) {
       case 'pet':
-        voiceCue(id, 'pet');
+        voiceCue(id, _napping(id) ? 'sleep' : 'pet');
+        // a sleeping friend is left to its breathing; a reminder about to ring keeps quiet too
+        if (!_napping(id) && !_photo && !(_game?.holdTheatre?.call() ?? false)) motifCue(id, MotifMoment.pet);
         _tourDid(2);
       case 'snack':
         cue(Cue.feedToss);
         cue(Cue.feedEat);
       case 'building':
-        voiceCue(id, 'happy');
+        voiceCue(id, _napping(id) ? 'sleep' : 'happy');
     }
     final bonded = await r.interact(id);
     if (bonded) {
@@ -956,7 +966,7 @@ class _IslandScreenState extends State<IslandScreen> {
       }
       g.setGhost(null);
       g.selectedPlacement = null;
-      cue(Cue.place);
+      cue(moving == null ? Cue.place : Cue.move);
       if (moving == null && _quiet && _first == FirstStep.place) {
         await _firstRoundDone();
       } else if (moving == null && _tour == 1) {
@@ -1000,7 +1010,7 @@ class _IslandScreenState extends State<IslandScreen> {
       _tellProblem();
       return;
     }
-    cue(Cue.place);
+    cue(Cue.paint);
     await _storeStroke(done);
   }
 
@@ -1015,7 +1025,7 @@ class _IslandScreenState extends State<IslandScreen> {
     final done = _game!.applyZone();
     setState(() {});
     if (done.isEmpty) return _tellProblem();
-    cue(Cue.place);
+    cue(Cue.paint);
     await _storeStroke(done);
   }
 
@@ -1094,6 +1104,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   void _setBuild(bool on) {
     cue(Cue.toggle);
+    unawaited(Services.audio?.setBuilding(on));
     final g = _game!;
     g.buildMode = on;
     g.brush = null;
@@ -1443,7 +1454,7 @@ class _IslandScreenState extends State<IslandScreen> {
               store.prefs.setIslandTime(v);
               game.forcedPhase = _phaseOf(v);
               setState(() => _time = v);
-              unawaited(Services.audio?.scene(game.phase.name));
+              unawaited(Services.audio?.scene(game.phase.name, manual: true));
             },
             itemBuilder: (_) => [
               for (final e in _phaseChoices.entries) PopupMenuItem(value: e.key, child: Text(e.value)),

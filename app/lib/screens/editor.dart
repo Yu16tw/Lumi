@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/cues.dart';
 import '../core/db.dart' show categoryCompanion;
 import '../core/models.dart';
 import '../core/services.dart';
@@ -195,6 +196,7 @@ class _ReminderEditorState extends State<ReminderEditor> {
       clearMed: med == null,
     );
     final id = await store.saveReminder(out);
+    cue(Cue.notePin);
     // saved first: opening a system page must never cost what was typed
     if (mounted) await ensureReminderCanRing(context, out, isMed: med != null);
     if (mounted) Navigator.of(context).pop(id);

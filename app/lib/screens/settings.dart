@@ -3,6 +3,7 @@ import 'dart:io' show File, FileSystemException;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
+import '../core/cues.dart';
 import '../core/perf.dart';
 import '../core/audio_service.dart';
 import '../core/backup.dart';
@@ -385,7 +386,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         onChanged: (x) => set(x).then((_) => store.touch()),
       ));
 
-  Widget _slider(String title, int value, Future<void> Function(int) set, {Key? key, bool enabled = true}) => Row(children: [
+  Widget _slider(String title, int value, Future<void> Function(int) set, {Key? key, bool enabled = true, Cue? sample}) => Row(children: [
         SizedBox(width: 72, child: Text(title, style: const TextStyle(fontSize: 13.5))),
         Expanded(
           child: Slider(
@@ -395,6 +396,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             divisions: 20,
             label: '$value%',
             onChanged: enabled ? (v) => set(v.round()).then((_) => store.touch()) : null,
+            onChangeEnd: sample == null ? null : (_) => cue(sample),
           ),
         ),
         SizedBox(width: 40, child: Text('$value%', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, color: Lumi.inkSoft))),
@@ -424,7 +426,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         _switch('全部靜音', '只影響 App 裡的聲音，提醒通知照常響', p.audioMuted, (v) => audio?.setMuted(v) ?? p.setAudioMuted(v), key: const Key('audio-mute')),
         _switch('環境音', '風聲、雨聲與身邊的聲音；關掉後音量會記住', p.ambienceOn, (v) => audio?.setAmbienceOn(v) ?? p.setAmbienceOn(v), key: const Key('ambience-on')),
         for (final t in AudioTrack.values)
-          _slider(audioTrackNames[t]!, p.audioVolume(t.name), (v) => set(t, v), key: Key('audio-${t.name}'), enabled: !p.audioMuted),
+          _slider(audioTrackNames[t]!, p.audioVolume(t.name), (v) => set(t, v), key: Key('audio-${t.name}'), enabled: !p.audioMuted, sample: t == AudioTrack.sfx ? Cue.tap : null),
       ]),
     ];
   }

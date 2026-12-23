@@ -293,7 +293,7 @@ class _NoteEditorState extends State<NoteEditor> {
     }
     final id = await store.notes.save(cur);
     n = (await store.notes.byId(id))!;
-    cue(Cue.craftDone);
+    cue(Cue.notePin);
     if (pop && mounted) Navigator.of(context).pop();
     return id;
   }

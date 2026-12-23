@@ -126,7 +126,7 @@ void main() {
         expect(doc, contains('## ${s.title}'));
         expect(s.body.contains('【'), isFalse, reason: s.title);
       }
-      expect(kCredits.map((s) => s.body).join(), contains('Music/SFX by VidAssets'));
+      expect(kCredits.map((s) => s.body).join(), contains('保留所有權利'));
     });
 
     testWidgets('policy and credits open and fit a small phone', (tester) async {

@@ -38,10 +38,26 @@ class FakeAudio implements AudioBackend {
   }
 
   @override
-  Future<void> startLoop(String t, String a, double v) async {
+  Future<void> startLoop(String t, String a, double v, {bool held = false}) async {
     _b();
     lanes[t] = (a, v);
   }
+
+  final released = <List<String>>[];
+  final positions = <String, Duration>{};
+  final seeks = <(String, Duration)>[];
+  final motifs = <(String, double)>[];
+  var motifStops = 0;
+  @override
+  Future<void> releaseLoops(List<String> l) async => released.add(l);
+  @override
+  Future<Duration?> loopPosition(String l) async => positions[l];
+  @override
+  Future<void> seekLoop(String l, Duration to) async => seeks.add((l, to));
+  @override
+  Future<void> playMotif(String a, double v) async => motifs.add((a, v));
+  @override
+  Future<void> stopMotif() async => motifStops++;
 
   @override
   Future<void> setLoopVolume(String t, double v) async => lanes[t] = (lanes[t]!.$1, v);
@@ -81,12 +97,19 @@ void main() {
       await audio.init(bundle: FileBundle(), bundled: ready);
     });
 
-    test('the manifest matches art/audio: 80 sounds, only music pieces may still be missing', () {
+    test('the manifest matches art/audio: 109 sounds, all made by the project itself', () {
       final src = jsonDecode(File('../art/audio/audio_manifest.json').readAsStringSync()) as Map<String, dynamic>;
       expect({for (final f in src['files'] as List) (f as Map)['file']}, {for (final f in audio.files.values) f.asset});
-      expect(audio.files, hasLength(80));
-      // art/pipeline/import_bgm.py marks a piece as ready once the owner has put one in
-      expect({'bgm_dawn', 'bgm_dusk', 'bgm_night'}, containsAll(audio.files.values.where((f) => !f.ready).map((f) => f.id)));
+      expect(audio.files, hasLength(109));
+      expect(audio.files.values.where((f) => !f.ready), isEmpty);
+      for (final f in src['files'] as List) {
+        expect((f as Map)['license'], startsWith('保留所有權利'), reason: '${f['file']}');
+      }
+      for (final friend in ['lumia', 'puffy', 'fiona', 'noah', 'milulu', 'yulian', 'nimo', 'vera', 'doris', 'chichiro']) {
+        for (final kind in ['pet', 'happy', 'pickup', 'sleep']) {
+          expect(audio.has('${friend}_$kind'), isTrue, reason: '$friend $kind');
+        }
+      }
     });
 
     test('missing, unknown or broken sounds stay silent and never throw', () async {
@@ -128,7 +151,7 @@ void main() {
 
     test('scenes: missing music falls back to the daytime piece, night has its meadow', () async {
       await audio.scene('night');
-      if (!audio.has('bgm_night')) expect(fake.loops[LoopSlot.bgm]!.$1, endsWith('bgm_day.ogg'));
+      if (!audio.has('bgm_night_main')) expect(fake.loops[LoopSlot.bgm]!.$1, endsWith('bgm_day_main.ogg'));
       expect(fake.loops[LoopSlot.ambience]!.$1, endsWith('amb_night_meadow.ogg'));
       await audio.setActive(false);
       expect(fake.paused, isTrue);
@@ -142,7 +165,7 @@ void main() {
     test('dawn to dusk is a crossfade: equal power, two lanes, nothing left over', () async {
       final slow = AudioService(prefs, fake, crossfade: const Duration(seconds: 2));
       // two music pieces that are really there, whatever the owner has imported
-      await slow.init(bundle: FileBundle(), bundled: {...ready, for (final p in ['dawn', 'dusk', 'night']) 'assets/audio/bgm/bgm_$p.ogg'});
+      await slow.init(bundle: FileBundle(), bundled: {...ready, for (final p in ['dawn', 'dusk', 'night']) 'assets/audio/bgm/bgm_${p}_main.ogg'});
       addTearDown(slow.dispose);
       await slow.scene('day', ambience: 'amb_sky_breeze');
       expect(fake.lanes['bgm/0']!.$2, 0, reason: 'starts silent');
@@ -169,13 +192,13 @@ void main() {
 
     test('flicking through the hours never stacks players, also across a visit to the background', () async {
       final slow = AudioService(prefs, fake, crossfade: const Duration(seconds: 2));
-      await slow.init(bundle: FileBundle(), bundled: {...ready, for (final p in ['dawn', 'dusk', 'night']) 'assets/audio/bgm/bgm_$p.ogg'});
+      await slow.init(bundle: FileBundle(), bundled: {...ready, for (final p in ['dawn', 'dusk', 'night']) 'assets/audio/bgm/bgm_${p}_main.ogg'});
       addTearDown(slow.dispose);
       for (var round = 0; round < 3; round++) {
         for (final p in ['dawn', 'day', 'dusk', 'night']) {
-          await slow.scene(p);
+          await slow.scene(p, manual: true);
           await slow.advance(const Duration(milliseconds: 150));
-          expect(fake.lanes.keys.where((k) => k.startsWith('bgm')).length, lessThanOrEqualTo(2), reason: '$p $round');
+          expect({for (final k in fake.lanes.keys.where((k) => k.startsWith('bgm'))) k.split('/')[1]}.length, lessThanOrEqualTo(2), reason: '$p $round');
         }
       }
       await slow.setActive(false);
@@ -183,8 +206,8 @@ void main() {
       expect(fake.paused, isTrue);
       await slow.setActive(true);
       await slow.advance(const Duration(seconds: 3));
-      expect(fake.lanes.keys.where((k) => k.startsWith('bgm')), hasLength(1));
-      expect(fake.loops[LoopSlot.bgm]!.$1, endsWith('bgm_dawn.ogg'));
+      expect({for (final k in fake.lanes.keys.where((k) => k.startsWith('bgm'))) k.split('/')[1]}, hasLength(1));
+      expect(fake.loops[LoopSlot.bgm]!.$1, endsWith('bgm_dawn_main.ogg'));
       await slow.stopScene();
       await slow.advance(const Duration(seconds: 3));
     });

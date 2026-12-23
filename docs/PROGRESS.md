@@ -2,10 +2,18 @@
 
 ## 待辦
 
+- 2026-12-23：《雲上的音樂盒》做出聲音並接進 App（分支 `claude/project-thread-goz3fi`）。
+  - 合成：4 首分層（晨曦／白天三層、黃昏／星空兩層，共 10 檔）＋10 個角色動機，清單 109 筆；接點 S1–S6 全過、各首 -18 LUFS。
+  - App：建造時鋪底 -6 dB；19:00–06:00 節奏層靜音；時段到了等樂句尾再淡化 4.0 秒（手動 2.4 秒），實際秒數記在除錯紀錄 `audio fade …`；動機接在完成委託、小劇場開口、摸頭。
+  - 授權：清單、`bgm_credits.json`、App 內署名頁改為保留所有權利（署名頁移除已不再收錄的 VidAssets 等三行）。
+  - 同時併入：聲音分支、開場三分鐘、角色動畫、v1.5 審查、通知權限修復。
+  - 取捨：沒有實機，播放引擎維持 `audioplayers`（三層同時起播、每 10 秒校正超過 80 ms 的偏移），沒有加 `flutter_soloud`；鋪底與主層用 q5（q3 在接點有細微喀聲）。
+  - 未做：任何實機試聽（循環空隙、三層同步、淡化秒數）；5 個通知聲仍未接到通知頻道。
 - **[暫緩] PR #3（GitHub Actions 簽章 APK workflow）尚未合併，且 4 個 GitHub Secrets 尚未填入，因使用者目前手邊無電腦；待回到電腦前操作桌面 `LUMI-key-backup.zip` 再執行。**
 
 ---
 
+- 2026-12-23：全套自製聲音（分支 `claude/project-thread-w3epit`，基於 v1.5）。BGM 4、環境音 7、音效 37、通知聲 5、夥伴配音 40，共 93 個，全部由 `art/audio/make_audio.py` 合成（保留所有權利，僅供 LUMI 使用），93/93 通過響度／接縫／峰值檢查。補上手冊、移動、鋪地、信件、快門、節慶、睡覺聲等觸發點。未做：實機試聽；通知聲尚未接到通知頻道；PR #3 的 workflow 仍只合成音樂與兩段天氣聲。
 - 2026-12-23：分享預覽卡、README／CHANGELOG、清理體檢（[audit_cleanup.md](audit_cleanup.md)），分支 `claude/project-thread-qac6as`。建築商店與收藏加上搜尋／★最愛／最近擺放（`widgets/shop_shelf.dart`，已接進 `screens/island.dart`；打字時收起上方列與分頁，360×640 不溢位）。「最近」取目前島上的建築，收回後不再列出。`dart analyze lib test` 0 errors、`flutter test` 全過；實機未測；網頁預覽卡要部署後才看得到。
 - 2026-12-23：前 3 分鐘與爽感回饋（審查 Top 10 第 3、4、8 項，分支 `claude/project-thread-p4xtt4`，已併回 `feat/v1.5-living-world`）。
   - 只有全新遊戲：首次進島 5 秒運鏡（雲海全島→南側廣場與飛瀑，點一下跳過）；雲屋一開始就能收成、第一顆雲朵糖 10 秒、訂單板第一張是露米婭的；導引走「收成→合成→交單→擺上島」，期間只留需要的按鈕。進度存在 `economy_state` 的 `first_loop`，沒有改資料庫結構；老玩家不受影響。
@@ -32,6 +40,7 @@
 - 資料庫 v9→v10 只新增 8 張表；v3、v9 升 v10 逐欄比對與失敗退回有測試。倉庫沒有金鑰與授權音檔。
 - **沒做**：APK 打包簽章（沒有金鑰；`1.5.0+6` 尚未記入 `version_codes.txt`，若 build 6 已交給別人要先改 7）、網頁部署、任何實機測試、主分支合併。
 - 合併前要做：Opus 複查 v10 遷移與訪友分享碼（計畫第 10 節）；第一個 v10 版本交出去後 `_v10` 凍結。
+- 2026-12-23 合併前審查完成，見 [review_v1.5.md](review_v1.5.md)：程式沒有阻斷合併的缺陷；合併前要先併入 `2516f9a`（尤莉安動畫），另有 11 項建議補強。
 
 - 2026-12-23：v1.5 好感與作息（F2）＋v10 地基（F0），分支 `feat/v1.5-living-world`。
   - DB v10 只新增 8 張表，prefs v4；v3／v9 升 v10 逐欄比對、逐表失敗退回都有測試。第一個 v10 的 APK 或網頁版交出去前仍可改，之後凍結。
@@ -55,6 +64,14 @@
 - 2026-12-23：地形美化已實作（P0～P5，不含要算圖的 P6）：有機邊界、臺地陰影與垂邊、瀑布與白沫、卵石荷葉、花朵搖曳、雪地腳印、四時段色調、單格／塗抹／3×3／整區筆刷、30 步撤銷重做。前後截圖用 `LUMI_SHOTS=<資料夾> flutter test test/terrain_shots_test.dart`。**實機效能與手感未測**（清單見 plan_terrain_polish.md 第 11 節）。
 - 2026-12-23：v1.5.0「活態世界」總計畫寫好了，見 [plan_v1.5.md](plan_v1.5.md)（只有規劃，尚未實作；要等 v1.4 的 v9 定案合併後才能開工）。
 - 2026-12-23：地形美化計畫寫好了，見 [plan_terrain_polish.md](plan_terrain_polish.md)。
+
+## 角色動畫補齊（48 取樣，進行中）
+
+完整一套目前 **6／10**：露米婭、米露露、尤莉安、薇拉、奇奇洛、諾亞。
+- 薇拉（2026-12-23）：自動檢查、看圖與角色測試通過。實機未看。
+- 奇奇洛（2026-12-23）：自動檢查、看圖與角色測試通過。實機未看。
+- 諾亞（2026-12-23）：看圖與角色測試通過。互動循環第 7 格右緣有 3 個淡像素碰到畫框（自動檢查標 BAD，肉眼看不出，未重算）；左前飄行時帽簷壓得低、眼睛不太明顯。實機未看。
+- 尤莉安（2026-12-23）：自動檢查與看圖通過；閉眼眼線已加粗（`lumi/face.py`），之後算的角色都套用。非招牌表情的嘴部貼片略偏灰。實機未看。
 
 ## 晨間簡報（第二輪，2026-12-22）
 
@@ -85,7 +102,7 @@
 - **其餘 8 隻**：仍是靜態立繪。尤莉安、薇拉、奇奇洛、諾亞、菲歐娜、帕菲、桃莉絲、妮夢都還沒開始，每隻約 1～1.5 小時。
 - 接續方式：`LUMI_PY=<有 bpy 的 python> art/pipeline/friends_run.sh pass1 yulian vera ...`（完成的會略過）。原始圖在雲端容器的 `lumi_raw`，容器回收就要重算未匯出的部分。
 - 注意：跑 `sync_assets.py` 前要先用 `compose_bgm.py` 產生音檔，否則會把三首配樂標回不可用。
-- 配樂三首（晨曦、黃昏、星空）：原創程式合成，可公開散布，來源記在 `art/audio/bgm_credits.json`。音檔不進 git，打包 APK 前跑 `python art/audio/compose_bgm.py`；網頁版聽不到。
+- 配樂三首（晨曦、黃昏、星空）：原創程式合成，保留所有權利（All Rights Reserved，僅供 LUMI 使用），來源記在 `art/audio/bgm_credits.json`。音檔不進 git，打包 APK 前跑 `python art/audio/compose_bgm.py`；網頁版聽不到。
 
 ### 4. 改動與檢查
 - 改動：`git diff f0c1b4f..feat/v1.4-management --stat`（約 55 檔）。主要是 `app/lib/core/`（hit、perf、theatre、demo_layouts、backup_code、postcard、home_widget）、`screens/`、小工具的 Kotlin 與版面、`art/audio/`、`tools/web_measure.js`。新增套件 `archive`、`crypto`。
