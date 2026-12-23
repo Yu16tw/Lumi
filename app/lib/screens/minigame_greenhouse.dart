@@ -9,6 +9,7 @@ import '../core/minigames.dart';
 import '../data.dart';
 import '../widgets/minigame_frame.dart';
 import '../widgets/res_ui.dart';
+import '../widgets/study.dart';
 
 /// 溫室「晨露澆水趣」: rest a finger on the glowing flowers to water them, and
 /// brush over the ones in bloom to pick them.
@@ -152,7 +153,25 @@ class _GreenhousePainter extends CustomPainter {
     canvas.drawLine(Offset(0, size.height * 0.34), Offset(size.width, size.height * 0.34), rib);
 
     final b = GreenhouseState.bedOf(size), cell = b.width / GreenhouseRound.size;
-    canvas.drawRRect(RRect.fromRectAndRadius(b.inflate(8), const Radius.circular(34)), Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.72));
+    // a wooden potting tray under the flowers
+    final tray = RRect.fromRectAndRadius(b.inflate(10), const Radius.circular(22));
+    canvas.drawRRect(tray.shift(const Offset(0, 6)), Paint()..color = Wood.walnutDeep.withValues(alpha: 0.18));
+    canvas.drawRRect(tray, Paint()..color = Wood.oak);
+    canvas.drawRRect(tray.deflate(7), Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.9));
+    canvas.drawRRect(
+        tray.deflate(3.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = Wood.brass);
+    // slow motes of morning light; left out when things should hold still
+    if (!calm) {
+      for (var i = 0; i < 14; i++) {
+        final k = (t * 0.045 + i * 0.137) % 1;
+        final at = Offset(size.width * ((i * 0.618) % 1) + 10 * math.sin(t * 0.7 + i), size.height * (1 - k));
+        canvas.drawCircle(at, 2.0 + i % 3, Paint()..color = Colors.white.withValues(alpha: 0.7 * math.sin(k * math.pi)));
+      }
+    }
     for (final (i, f) in s.round.flowers.indexed) {
       _pot(canvas, b.topLeft + Offset((i % GreenhouseRound.size + 0.5) * cell, (i ~/ GreenhouseRound.size + 0.5) * cell), cell, f, calm ? 0 : math.sin(t * 1.6 + i));
     }
@@ -166,6 +185,7 @@ class _GreenhousePainter extends CustomPainter {
     for (final q in s.sparks) {
       q.paint(canvas);
     }
+    paintStudyFrame(canvas, size);
   }
 
   void _pot(Canvas canvas, Offset c, double cell, Flower f, double sway) {

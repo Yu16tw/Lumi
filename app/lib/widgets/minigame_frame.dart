@@ -144,6 +144,8 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
           body: LayoutBuilder(
             builder: (context, box) => Stack(fit: StackFit.expand, children: [
               stage(box.biggest),
+              // a shower of petals to close the minute; never in the way of a touch
+              if (phase == RoundPhase.done && !calm) const IgnorePointer(child: _Shower()),
               SafeArea(child: Column(children: [_top(), const Spacer(), if (phase == RoundPhase.playing) _leave()])),
               if (phase != RoundPhase.playing) Center(child: SafeArea(child: _card(box.maxHeight))),
             ]),
@@ -168,7 +170,7 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
           Expanded(
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 7, 14, 9),
-              decoration: BoxDecoration(color: Wood.paper.withValues(alpha: 0.86), borderRadius: BorderRadius.circular(6)),
+              decoration: studyPaper(color: Wood.paper.withValues(alpha: 0.9), edge: Wood.line, cut: 8, inner: false, lift: 0.5),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   Expanded(
@@ -202,19 +204,19 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
     final done = phase == RoundPhase.done;
     final h = _history, r = _reward;
     const soft = TextStyle(fontSize: 13, height: 1.55, color: Lumi.inkSoft);
-    return Container(
+    final sheet = Container(
       key: Key(done ? 'minigame-result' : 'minigame-intro'),
       margin: const EdgeInsets.symmetric(horizontal: 26),
       constraints: BoxConstraints(maxHeight: height * 0.78, maxWidth: 420),
-      decoration: BoxDecoration(
-        color: Lumi.cream.withValues(alpha: 0.97),
-        borderRadius: BorderRadius.circular(6),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 26, offset: Offset(0, 10))],
-      ),
+      decoration: studyPaper(color: Lumi.cream.withValues(alpha: 0.98), cut: 14, lift: 2.4),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 46, color: accent),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Wood.paperDeep, shape: BoxShape.circle, border: Border.all(color: Wood.brass, width: 2)),
+            child: Icon(icon, size: 36, color: accent),
+          ),
           const SizedBox(height: 8),
           Text(done ? (_record ? '新的最佳紀錄！' : '好舒服的一分鐘') : minigameNames[game]!,
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Lumi.ink)),
@@ -260,6 +262,71 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
         ]),
       ),
     );
+    if (calm) return sheet;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(phase),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: child)),
+      child: sheet,
+    );
+  }
+}
+
+/// Petals and little stars drifting down once.
+class _Shower extends StatelessWidget {
+  const _Shower();
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        key: const Key('minigame-shower'),
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 2600),
+        builder: (_, t, _) => CustomPaint(painter: _ShowerPainter(t), size: Size.infinite),
+      );
+}
+
+class _ShowerPainter extends CustomPainter {
+  final double t;
+  const _ShowerPainter(this.t);
+
+  static const _colors = [Color(0xFFF4D7E5), Color(0xFFF8E4A8), Color(0xFFD9C9F2), Color(0xFFD9EBDD), Color(0xFFF4CDBB)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t >= 1) return;
+    final r = math.Random(7);
+    for (var i = 0; i < 34; i++) {
+      final x = r.nextDouble() * size.width, late = r.nextDouble() * 0.35, speed = 0.55 + r.nextDouble() * 0.5;
+      final k = (t - late) / (1 - late);
+      if (k <= 0) continue;
+      final fade = k < 0.7 ? 1.0 : (1 - k) / 0.3;
+      canvas.save();
+      canvas.translate(x + 18 * math.sin(k * 5 + i), -12 + k * speed * size.height);
+      canvas.rotate(k * 4 + i);
+      canvas.drawOval(const Rect.fromLTWH(-6, -3.5, 12, 7), Paint()..color = _colors[i % _colors.length].withValues(alpha: fade.clamp(0.0, 1.0)));
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ShowerPainter old) => old.t != t;
+}
+
+/// The dark wooden window frame both games look through, with brass corners.
+void paintStudyFrame(Canvas canvas, Size size) {
+  final outer = Offset.zero & size, inner = outer.deflate(7);
+  canvas.drawDRRect(RRect.fromRectAndRadius(outer, Radius.zero), RRect.fromRectAndRadius(inner, const Radius.circular(14)), Paint()..color = Wood.walnut);
+  canvas.drawRRect(
+      RRect.fromRectAndRadius(inner.deflate(2.5), const Radius.circular(12)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Wood.brass);
+  for (final (at, dx, dy) in [(inner.topLeft, 1.0, 1.0), (inner.topRight, -1.0, 1.0), (inner.bottomLeft, 1.0, -1.0), (inner.bottomRight, -1.0, -1.0)]) {
+    final o = at + Offset(dx * 5, dy * 5);
+    canvas.drawPath(Path()..addPolygon([o, o + Offset(dx * 16, 0), o + Offset(0, dy * 16)], true), Paint()..color = Wood.brass);
   }
 }
 

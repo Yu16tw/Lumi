@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import '../island/day_phase.dart';
+import 'duets.dart';
 
 /// How a friend talks: ways to start, to answer and to say goodbye, and two
 /// things that are very much its own (for the notes).
@@ -78,8 +79,17 @@ const friendVoices = <String, Voice>{
 /// One thing said in a scene: who (0 or 1) and what.
 typedef SkitLine = ({int who, String line});
 
+/// How often a pair with scenes of its own plays one of them.
+const kDuetChance = 0.7;
+
 /// Three turns: one starts, the other answers, the first says goodbye.
 List<SkitLine> skitFor(String a, String b, math.Random rng) {
+  final duet = duetOf(a, b);
+  if (duet != null && rng.nextDouble() < kDuetChance) {
+    final lines = duet.scenes[rng.nextInt(duet.scenes.length)];
+    final lead = duet.first == a ? 0 : 1;
+    return [for (final (i, line) in lines.indexed) (who: i == 1 ? 1 - lead : lead, line: line)];
+  }
   String pick(List<String> l) => l[rng.nextInt(l.length)];
   final va = friendVoices[a], vb = friendVoices[b];
   if (va == null || vb == null) return const [];

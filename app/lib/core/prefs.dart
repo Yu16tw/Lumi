@@ -36,6 +36,7 @@ class Prefs {
     'festival_on',
     'text_size',
     'bold_marks',
+    'mood_stickers',
   };
 
   static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step', 'text_size'};
