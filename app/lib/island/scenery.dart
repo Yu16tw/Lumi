@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart';
 
 import '../core/ground.dart';
 import '../core/land.dart';
+import 'contact_shadow.dart';
 import 'ground_paint.dart';
 import 'iso.dart';
 import 'loops.dart';
@@ -81,18 +82,19 @@ class Scenery {
   /// Mountains, clouds behind the island, cliffs, falls and the rim. [view] is the
   /// visible part of the world, [cam] its middle.
   void behind(Canvas c, Rect view, Offset cam, SceneLight l, double time, {required bool rich, required bool calm, ui.FragmentProgram? water, required ShaderPool shaders}) {
-    final far = Paint()
-      ..colorFilter = l.filter
-      ..filterQuality = FilterQuality.low;
+    // the further away, the more of the air's colour lies over it
+    final far = Paint()..filterQuality = FilterQuality.medium;
+    final ranges = <double, ColorFilter>{};
     for (final p in shore.peaks) {
       final at = p.at + (cam - shore.bounds.center) * (1 - p.near);
       final r = Rect.fromCenter(center: at - Offset(0, p.width * 0.3), width: p.width, height: p.width);
       if (!r.overlaps(view)) continue;
+      far.colorFilter = ranges[p.near] ??= l.hazed(p.near < 0.85 ? 0.30 : 0.40);
       _sprite(c, p.name, at, p.width, far..color = Color.fromRGBO(0, 0, 0, p.alpha), footAt: 0.80, flip: p.flip);
     }
     for (final f in shore.rocks) {
       if (f.front || !Rect.fromCircle(center: f.at, radius: f.width).overlaps(view)) continue;
-      _rockAt(c, f, l, time, calm);
+      _rockAt(c, f, l, time, calm, mist: 0.22);
     }
     _clouds(c, view, l, time, front: false, calm: calm, rich: rich);
     _cliffs(c, view, l);
@@ -142,28 +144,29 @@ class Scenery {
     _clouds(c, view, l, time, front: true, calm: calm, rich: rich);
   }
 
-  void _rockAt(Canvas c, FloatingRock f, SceneLight l, double time, bool calm) {
+  void _rockAt(Canvas c, FloatingRock f, SceneLight l, double time, bool calm, {double mist = 0}) {
     final bob = calm ? 0.0 : 7 * math.sin(time * 0.55 + f.phase);
     _sprite(c, f.name, f.at + Offset(0, bob), f.width, Paint()
-      ..colorFilter = l.filter
+      ..colorFilter = mist == 0 ? l.filter : l.hazed(mist)
       ..filterQuality = FilterQuality.medium, footAt: 0.45, flip: f.flip);
   }
 
   void _clouds(Canvas c, Rect view, SceneLight l, double time, {required bool front, required bool calm, required bool rich}) {
     final t = calm ? 0.0 : time;
+    final air = front ? l.filter : l.hazed(0.22);
     for (final (i, k) in shore.clouds.indexed) {
       if (k.front != front || (!rich && i % 3 == 2)) continue;
       final at = k.at + Offset(k.reach * math.sin(t * k.speed + k.phase), 5 * math.sin(t * 0.23 + k.phase * 3));
       if (!Rect.fromCenter(center: at, width: k.width, height: k.width).overlaps(view)) continue;
       _sprite(c, k.name, at, k.width, Paint()
-        ..colorFilter = l.filter
-        ..filterQuality = FilterQuality.low
+        ..colorFilter = air
+        ..filterQuality = FilterQuality.medium
         ..color = Color.fromRGBO(0, 0, 0, k.alpha), footAt: 0.6, flip: k.flip);
     }
   }
 
   void _prop(Canvas c, ShoreProp p, SceneLight l) {
-    c.drawOval(Rect.fromCenter(center: p.at + const Offset(2, 1), width: p.width * 0.62, height: p.width * 0.26), Paint()..color = const Color(0x335A4A7A));
+    ContactShadow.prop(c, p.at, p.width, l.shade, l.shadeStrength);
     _sprite(c, p.name, p.at, p.width, Paint()
       ..colorFilter = l.filter
       ..filterQuality = FilterQuality.medium, footAt: p.name.length > 4 && p.name != 'green' ? 0.68 : 0.90, flip: p.flip);
@@ -178,6 +181,22 @@ class Scenery {
     c.drawPath(coast, Paint()
       ..colorFilter = l.filter
       ..color = const Color(0x2E4E8A54));
+    // the lawn fades into the wild grass instead of ending at a straight line
+    // (the squares are painted over the inner half of these bands)
+    var squares = Path();
+    for (final id in kLand) {
+      final z = zoneXY(id);
+      final x0 = z.zx * kZoneCells.toDouble(), y0 = z.zy * kZoneCells.toDouble(), x1 = x0 + kZoneCells, y1 = y0 + kZoneCells;
+      squares = Path.combine(PathOperation.union, squares, Path()..addPolygon([gridToWorld(x0, y0), gridToWorld(x1, y0), gridToWorld(x1, y1), gridToWorld(x0, y1)], true));
+    }
+    for (final cells in const [3.2, 2.0, 1.0]) {
+      final band = ground.terrainPaint(Terrain.grass, l.filter)
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = cells * kTileH;
+      band.color = band.color.withValues(alpha: 0.3);
+      c.drawPath(squares, band);
+    }
     for (final (w, col) in const [(34.0, Color(0x30E9D3B0)), (20.0, Color(0x55E6CDAA)), (9.0, Color(0x8CF3E3C6))]) {
       c.drawPath(coast, Paint()
         ..colorFilter = l.filter
@@ -266,7 +285,7 @@ class Scenery {
       c.drawImageRect(puff, src, Rect.fromCircle(center: at, radius: r), Paint()
         ..colorFilter = l.filter
         ..filterQuality = FilterQuality.low
-        ..color = Color.fromRGBO(255, 255, 255, (0.50 * math.sin(math.pi * a)).clamp(0.0, 1.0)));
+        ..color = Color.fromRGBO(255, 255, 255, (0.44 * math.sin(math.pi * a)).clamp(0.0, 1.0)));
     }
   }
 
@@ -285,7 +304,16 @@ class SceneLight {
   final double r, g, b, night;
   final ColorFilter filter;
   final Object key;
-  const SceneLight(this.r, this.g, this.b, this.night, this.filter, this.key);
+
+  /// Colour and weight of contact shadows at this hour.
+  final Color shade;
+  final double shadeStrength;
+
+  /// [filter] with some of the distant air mixed in.
+  final ColorFilter Function(double mist)? _hazed;
+  ColorFilter hazed(double mist) => _hazed?.call(mist) ?? filter;
+  const SceneLight(this.r, this.g, this.b, this.night, this.filter, this.key, {this.shade = const Color(0xFF5B4A86), this.shadeStrength = 1, ColorFilter Function(double mist)? hazed})
+      : _hazed = hazed;
 }
 
 class Waterfall {

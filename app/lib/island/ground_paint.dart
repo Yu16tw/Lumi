@@ -479,7 +479,7 @@ class GroundPainter {
   /// the water that falls over its edge is drawn again.
   void redrawHigh(Canvas canvas, IslandGrid grid, int x, int y, Lighting l, {required bool rich, required bool far, required double time, required bool calm}) {
     final key = IslandGrid.cellIndex(x, y), zx = x ~/ kZoneCells, zy = y ~/ kZoneCells;
-    final state = Object.hash(grid.ground.zoneRevision(zx, zy), grid.changes, l.r, l.g, l.b, l.glow, identityHashCode(grid), rich, far);
+    final state = Object.hash(grid.ground.zoneRevision(zx, zy), grid.changes, l.r, l.g, l.b, l.glow, l.grade, identityHashCode(grid), rich, far);
     var was = _walls[key];
     if (was == null || was.state != state || was.stale(_images)) {
       was?.picture.dispose();
@@ -555,7 +555,7 @@ class GroundPainter {
   List<GroundItem> zone(Canvas canvas, IslandGrid grid, int zx, int zy, {required bool high, required Lighting light, required int buildings, required bool rich, bool far = false, required void Function(Canvas c) under}) {
     final key = (zx, zy, high);
     var was = _zones[key];
-    final state = Object.hash(grid.ground.zoneRevision(zx, zy), buildings, light.r, light.g, light.b, light.glow, identityHashCode(grid), rich, far);
+    final state = Object.hash(grid.ground.zoneRevision(zx, zy), buildings, light.r, light.g, light.b, light.glow, light.grade, identityHashCode(grid), rich, far);
     if (was == null || was.state != state || was.stale(_images)) {
       final art = _record(grid, zx, zy, high, state, light, rich, far, under);
       was?.picture.dispose();

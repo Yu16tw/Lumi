@@ -50,15 +50,42 @@ class LoopPlan {
   String toString() => '1/$down size, every $step';
 }
 
+/// The smallest decode (4, 2 or 1) that is still as fine as the screen: [density]
+/// picture pixels per world unit, against `zoom * dpr` screen pixels. Going
+/// smaller than [was] asks for a little headroom, so that pinching does not
+/// reload the same pictures over and over.
+int needDown(double density, double zoom, double dpr, {int was = 1}) {
+  final screen = zoom * dpr;
+  for (final d in const [4, 2]) {
+    if (density / d >= (d > was ? 1.0 : 0.9) * screen) return d;
+  }
+  return 1;
+}
+
 /// Plans for everything on screen, at most [budget] bytes in total. The most
-/// expensive loop gives way first, in steps that are hard to notice.
-Map<String, LoopPlan> planLoops(Iterable<LoopNeed> needs, int budget, {int down = 1, int step = 1, bool still = false}) {
+/// expensive loop gives way first, in steps that are hard to notice. With
+/// [sharp] frames are given up before sharpness: a calm, crisp house looks
+/// better than a moving, blurred one.
+Map<String, LoopPlan> planLoops(Iterable<LoopNeed> needs, int budget, {int down = 1, int step = 1, bool still = false, bool sharp = false}) {
   final all = needs.toList()..sort((a, b) => a.id.compareTo(b.id));
   final all0 = down;
   List<LoopPlan> ladder(LoopNeed n) {
     final down = n.down ?? all0;
     if (still && !n.moving) return [LoopPlan(down, n.frames), LoopPlan(math.min(4, down * 2), n.frames), LoopPlan(4, n.frames)];
     final d2 = math.min(4, down * 2);
+    if (sharp) {
+      return {
+        LoopPlan(down, step),
+        LoopPlan(down, step * 2),
+        LoopPlan(down, step * 3),
+        // somebody who is walking never stops moving its legs
+        if (!n.moving) LoopPlan(down, n.frames),
+        if (n.moving) LoopPlan(d2, step * 2) else LoopPlan(d2, n.frames),
+        LoopPlan(4, step * 2),
+        LoopPlan(4, step * 4),
+        if (!n.moving) LoopPlan(4, n.frames),
+      }.toList();
+    }
     return {
       LoopPlan(down, step),
       LoopPlan(d2, step),
@@ -93,6 +120,9 @@ Map<String, LoopPlan> planLoops(Iterable<LoopNeed> needs, int budget, {int down 
 class LoopPlanner {
   LoopPlanner(this.budget);
   int budget;
+
+  /// Keep pictures sharp and give up frames first (see [planLoops]).
+  bool sharp = false;
   final Map<String, (LoopNeed, double)> _seen = {};
   Map<String, LoopPlan> _plans = {};
   double _better = 0, _checked = -1;
@@ -121,7 +151,7 @@ class LoopPlanner {
     _down = down;
     _step = step;
     _still = still;
-    final next = planLoops([for (final e in _seen.values) e.$1], ((budget - reserved) * 0.85).round(), down: down, step: step, still: still);
+    final next = planLoops([for (final e in _seen.values) e.$1], ((budget - reserved) * 0.85).round(), down: down, step: step, still: still, sharp: sharp);
     int size(Map<String, LoopPlan> p, LoopNeed n) => p[n.id]?.bytes(n) ?? 0;
     final needs = [for (final e in _seen.values) e.$1];
     final tooBig = needs.fold(0, (s, n) => s + math.max(size(_plans, n), 0)) > (budget - reserved) * 0.85;

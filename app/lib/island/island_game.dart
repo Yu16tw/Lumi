@@ -37,6 +37,8 @@ import 'moods.dart';
 import 'roaming.dart';
 import 'scenery.dart';
 import 'camera_glide.dart';
+import 'bloom.dart';
+import 'contact_shadow.dart';
 import 'weather_paint.dart';
 
 export 'day_phase.dart';
@@ -70,32 +72,78 @@ class Lighting {
 
   /// Corrections of the ground per material (see ground_tone.dart).
   final GroundTone tone;
-  const Lighting(this.sky1, this.sky2, this.r, this.g, this.b, this.sat, this.glow, this.night, [this.tone = GroundTone.day]);
+  /// The colour grade of the hour and the colour of its distant air.
+  final Grade grade;
+  final Color haze;
+  const Lighting(this.sky1, this.sky2, this.r, this.g, this.b, this.sat, this.glow, this.night,
+      [this.tone = GroundTone.day, this.grade = Grade.none, this.haze = const Color(0xFFDCE9F5)]);
   static const table = {
-    DayPhase.dawn: Lighting(Color(0xFFF9D9E3), Color(0xFFFFF1DE), 1.02, 0.93, 0.95, 0.96, 0.45, 0.15, GroundTone.dawn),
-    DayPhase.day: Lighting(Color(0xFFCFE6F5), Color(0xFFFFF4E8), 1, 1, 1, 1, 0.0, 0.0),
-    DayPhase.dusk: Lighting(Color(0xFFF3BFA8), Color(0xFFD9C9F2), 1.04, 0.86, 0.82, 0.92, 0.85, 0.35, GroundTone.dusk),
-    DayPhase.night: Lighting(Color(0xFF1E1D3D), Color(0xFF4A3F78), 0.44, 0.47, 0.72, 0.78, 1.6, 1.0, GroundTone.night),
+    DayPhase.dawn: Lighting(Color(0xFFF9D9E3), Color(0xFFFFF1DE), 1.02, 0.93, 0.95, 0.96, 0.45, 0.15, GroundTone.dawn,
+        Grade(0.035, 0.015, 0.025, 0.915, 0.975, 0.955, 1.0), Color(0xFFF9DDE0)),
+    DayPhase.day: Lighting(Color(0xFFCFE6F5), Color(0xFFFFF4E8), 1, 1, 1, 1, 0.0, 0.0, GroundTone.day,
+        Grade(0.012, 0.012, 0.020, 1.0, 0.992, 0.968, 1.0)),
+    DayPhase.dusk: Lighting(Color(0xFFF3BFA8), Color(0xFFD9C9F2), 1.04, 0.86, 0.82, 0.92, 0.85, 0.35, GroundTone.dusk,
+        Grade(0.045, 0.022, 0.044, 0.895, 0.955, 0.965, 1.06), Color(0xFFF0CBBB)),
+    DayPhase.night: Lighting(Color(0xFF1E1D3D), Color(0xFF4A3F78), 0.44, 0.47, 0.72, 0.78, 1.6, 1.0, GroundTone.night,
+        Grade(0.018, 0.020, 0.050, 1.020, 1.040, 1.020, 0.95), Color(0xFF3A3768)),
   };
 
   static Lighting lerp(Lighting a, Lighting b, double t) {
     double n(double x, double y) => x + (y - x) * t;
-    return Lighting(Color.lerp(a.sky1, b.sky1, t)!, Color.lerp(a.sky2, b.sky2, t)!, n(a.r, b.r), n(a.g, b.g), n(a.b, b.b), n(a.sat, b.sat), n(a.glow, b.glow), n(a.night, b.night), GroundTone.lerp(a.tone, b.tone, t));
+    return Lighting(Color.lerp(a.sky1, b.sky1, t)!, Color.lerp(a.sky2, b.sky2, t)!, n(a.r, b.r), n(a.g, b.g), n(a.b, b.b), n(a.sat, b.sat), n(a.glow, b.glow), n(a.night, b.night), GroundTone.lerp(a.tone, b.tone, t),
+        Grade.lerp(a.grade, b.grade, t), Color.lerp(a.haze, b.haze, t)!);
   }
 
   /// Friends stay easier to see in the dark than the scenery: brown and navy fur
   /// would turn into a muddy grey under the full night tint.
   Lighting get forFriends {
-    double up(double v) => v < 1 ? v + (1 - v) * 0.42 : v;
-    return Lighting(sky1, sky2, up(r), up(g), up(b), up(sat), glow, night, tone);
+    double up(double v) => v < 1 ? v + (1 - v) * 0.34 : v;
+    return Lighting(sky1, sky2, up(r), up(g), up(b), up(sat), glow, night, tone, grade, haze);
   }
 
-  ColorFilter get filter => ColorFilter.matrix(<double>[
-        r * (0.2126 + 0.7874 * sat), r * 0.7152 * (1 - sat), r * 0.0722 * (1 - sat), 0, 0,
-        g * 0.2126 * (1 - sat), g * (0.7152 + 0.2848 * sat), g * 0.0722 * (1 - sat), 0, 0,
-        b * 0.2126 * (1 - sat), b * 0.7152 * (1 - sat), b * (0.0722 + 0.9278 * sat), 0, 0,
-        0, 0, 0, 1, 0,
-      ]);
+  /// The light of the hour, then its grade, as one colour matrix.
+  ColorFilter get filter => hazed(0);
+
+  /// [filter], with [mist] of the air colour mixed in: things far away.
+  ColorFilter hazed(double mist) {
+    const lum = [0.2126, 0.7152, 0.0722];
+    double saturate(int row, int col, double s) => lum[col] * (1 - s) + (row == col ? s : 0);
+    final tint = [r, g, b], gain = [grade.gainR, grade.gainG, grade.gainB], lift = [grade.liftR, grade.liftG, grade.liftB];
+    final air = [haze.r, haze.g, haze.b];
+    final m = List<double>.filled(20, 0);
+    for (var row = 0; row < 3; row++) {
+      final scale = gain[row] * (1 - lift[row]) * (1 - mist);
+      for (var col = 0; col < 3; col++) {
+        var v = 0.0;
+        for (var k = 0; k < 3; k++) {
+          v += saturate(row, k, grade.sat) * tint[k] * saturate(k, col, sat);
+        }
+        m[row * 5 + col] = v * scale;
+      }
+      m[row * 5 + 4] = 255 * (lift[row] * (1 - mist) + air[row] * mist);
+    }
+    m[18] = 1;
+    return ColorFilter.matrix(m);
+  }
+}
+
+/// Grade of an hour: [liftR].. colours the shadows, [gainR].. holds the highlights
+/// below white, [sat] is the saturation on top of the light.
+class Grade {
+  final double liftR, liftG, liftB, gainR, gainG, gainB, sat;
+  const Grade(this.liftR, this.liftG, this.liftB, this.gainR, this.gainG, this.gainB, this.sat);
+  static const none = Grade(0, 0, 0, 1, 1, 1, 1);
+
+  static Grade lerp(Grade a, Grade b, double t) {
+    double n(double x, double y) => x + (y - x) * t;
+    return Grade(n(a.liftR, b.liftR), n(a.liftG, b.liftG), n(a.liftB, b.liftB), n(a.gainR, b.gainR), n(a.gainG, b.gainG), n(a.gainB, b.gainB), n(a.sat, b.sat));
+  }
+
+  (double, double, double, double, double, double, double) get _all => (liftR, liftG, liftB, gainR, gainG, gainB, sat);
+  @override
+  bool operator ==(Object other) => other is Grade && other._all == _all;
+  @override
+  int get hashCode => _all.hashCode;
 }
 
 // ---------------------------------------------------------------- sprite meta
@@ -758,7 +806,8 @@ class IslandGame extends FlameGame {
     _shaders.sweep();
     // the web's 96 MB hold the ground too; 80 are for the cache, 13 for the scenery
     if (kIsWeb) textures.reserved = math.max(0, groundArt.bytes - (3 << 20));
-    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: (actors.where((a) => !a.creature.moving).length << 20) + textures.reserved);
+    loops.sharp = !saver;
+    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: (actors.where((a) => !a.creature.moving).length << 20) + textures.reserved + _bloom.bytes);
   }
 
 
@@ -1646,16 +1695,22 @@ class IslandGame extends FlameGame {
     weatherPaint.beginFrame(budget);
     _leaves = 0;
     final vis = visibleCells(), view = Rect.fromCenter(center: cam, width: size.x / zoom, height: size.y / zoom);
-    final air = SceneLight(l.r, l.g, l.b, l.night, l.filter, (l.r, l.g, l.b, l.sat)), rich = !saver && !lowDetail;
+    final air = SceneLight(l.r * l.grade.gainR, l.g * l.grade.gainG, l.b * l.grade.gainB, l.night, l.filter, (l.r, l.g, l.b, l.sat, l.grade),
+            shade: l.tone.shadow, shadeStrength: 1 - 0.3 * l.night, hazed: l.hazed),
+        rich = !saver && !lowDetail;
     scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: saver ? null : shaders.fall, shaders: _shaders);
     _drawGround(canvas, vis, l);
     _chooseSpots();
     _drawPathOrnaments(canvas, vis, l);
+    _drawBuildingShadows(canvas, vis, l);
     if (!buildMode && !photoMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);
     _drawDistricts(canvas, vis, l);
-    if (!buildMode && !photoMode) _drawReady(canvas, vis);
     _drawLockedZones(canvas, view, l);
+    if (!saver && !buildMode) _drawHaze(canvas, view, l);
+    // what can be tapped or read is always above the haze
+    if (!buildMode && !photoMode) _drawReady(canvas, vis);
+    _drawZoneLabels(canvas, view);
     scenery.before(canvas, view, air, time, rich: rich, calm: calm);
     if (buildMode) _drawBuildOverlay(canvas, vis);
     for (final p in _particles) {
@@ -1940,7 +1995,7 @@ class IslandGame extends FlameGame {
       final src = Rect.fromLTWH(0, 0, puff.width.toDouble(), puff.height.toDouble());
       final p = Paint()
         ..colorFilter = l.filter
-        ..filterQuality = FilterQuality.low;
+        ..filterQuality = FilterQuality.medium;
       for (final (i, (at, w, flip)) in _tufts.indexed) {
         final r = Rect.fromCenter(center: at + Offset(calm ? 0 : 4 * math.sin(time * 0.3 + i), 0), width: flip ? -w : w, height: w * puff.height / puff.width);
         if (!Rect.fromCenter(center: at, width: w * 1.2, height: w).overlaps(view)) continue;
@@ -1960,6 +2015,17 @@ class IslandGame extends FlameGame {
       final z = zoneXY(e.key), path = _zonePath(z.zx, z.zy, grow: 0.6);
       _drawCloudSea(canvas, path.getBounds(), path, 1, dissolve: e.value, key: e.key);
     }
+  }
+
+  /// Air between the eye and the far (upper) end of the picture: barely there
+  /// close up, more when the whole island is in view.
+  void _drawHaze(Canvas canvas, Rect view, Lighting l) {
+    final k = ((1 - zoom) / 0.6).clamp(0.0, 1.0), a = 0.05 + 0.17 * k * k * (3 - 2 * k);
+    final area = Rect.fromLTRB(view.left, view.top, view.right, view.top + view.height * 0.45);
+    canvas.drawRect(area, Paint()..shader = ui.Gradient.linear(area.topCenter, area.bottomCenter, [l.haze.withValues(alpha: a), l.haze.withValues(alpha: 0)]));
+  }
+
+  void _drawZoneLabels(Canvas canvas, Rect view) {
     if (photoMode || sightseeing) return;
     for (final id in allZones()) {
       if (grid.unlocked.contains(id)) continue;
@@ -2080,6 +2146,22 @@ class IslandGame extends FlameGame {
     }
   }
 
+  /// Where a building meets the ground. Buildings on the lawn get theirs in one
+  /// pass before anything stands, so no shadow lies on a neighbour; those on a
+  /// terrace get it just before they are drawn, after the terrace itself.
+  void _buildingShadow(Canvas canvas, Placement p, Lighting l, {double alpha = 1}) {
+    final d = catalog[p.defId]!;
+    if (d.category == 'paths' || d.id == 'picnic_blanket') return;
+    ContactShadow.building(canvas, _middleOf(p, d), d.w * kTileW, d.h * kTileH, l, alpha: alpha);
+  }
+
+  void _drawBuildingShadows(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
+    for (final b in _inDepth(v)) {
+      final p = b.item;
+      if (p is Placement && grid.ground.heightAt(p.x, p.y) == 0) _buildingShadow(canvas, p, l);
+    }
+  }
+
   void _drawRoofShine(Canvas canvas, Placement p) {
     final d = catalog[p.defId]!, meta = metaFor(d), mask = _masks[d.id];
     if (meta == null || mask == null || d.category == 'paths' || d.category == 'water') return;
@@ -2144,12 +2226,19 @@ class IslandGame extends FlameGame {
   /// Decode size for the current zoom: half-size frames when zoomed out.
   int get _down => lowDetail || saver || zoom * pixelRatio < 1.35 ? 2 : 1;
 
+  final Map<String, int> _need = {};
+  final GlowStamps _bloom = GlowStamps();
+
+  @visibleForTesting
+  int get glowStamps => _bloom.length;
+
   /// Picture and light of a kind of building for this moment. Both are switched
   /// together and only when both are ready; until then the pair shown last stays.
   @visibleForTesting
   ({ui.Image image, ui.Image? light, double glow})? loopFrame(BuildingDef d, SpriteMeta meta, bool lit) {
-    loops.see(LoopNeed(d.id, meta.res, meta.frames, lit: lit), time);
-    final plan = loops.planOf(d.id), n = meta.frames, s = _shownLoops[d.id] ??= LoopShown();
+    final need = saver ? null : (_need[d.id] = needDown(meta.tileW / kTileW, zoom, pixelRatio, was: _need[d.id] ?? 1));
+    loops.see(LoopNeed(d.id, meta.res, meta.frames, lit: lit, down: need), time);
+    final plan = loops.planOf(d.id, down: need), n = meta.frames, s = _shownLoops[d.id] ??= LoopShown();
     // first of all one complete pair for every building, then the rest of the loops
     final first = s.base == null || (lit && s.light == null);
     final still = calm || first || plan.step >= n;
@@ -2188,9 +2277,7 @@ class IslandGame extends FlameGame {
   void _drawBuilding(Canvas canvas, Placement p, Lighting l, {double alpha = 1, bool ghost = false}) {
     final d = catalog[p.defId]!;
     final centre = _middleOf(p, d);
-    final shadow = Paint()..color = const Color(0xFF6E5A8A).withValues(alpha: 0.16 * alpha);
-    canvas.drawOval(Rect.fromCenter(center: centre + const Offset(0, 4), width: d.w * kTileW * 0.92, height: d.h * kTileH * 0.92),
-        shadow);
+    if (ghost || grid.ground.heightAt(p.x, p.y) > 0) _buildingShadow(canvas, p, l, alpha: alpha);
     final meta = metaFor(d);
     final pop = _placePop[p.id];
     final popScale = pop == null ? 1.0 : 1 + 0.12 * math.sin(pop * math.pi);
@@ -2219,8 +2306,16 @@ class IslandGame extends FlameGame {
         ..setFloat(4, l.b)
         ..setFloat(5, l.sat)
         ..setFloat(6, l.glow * frame.glow)
-        ..setFloat(7, calm ? 0 : (time * 1.7 + p.id * 0.9) % (2 * math.pi))
-        ..setFloat(8, 0.03)
+        // the light does not pulse: the pictures breathe already, and nothing flickers
+        ..setFloat(7, 0)
+        ..setFloat(8, 0)
+        ..setFloat(9, l.grade.liftR)
+        ..setFloat(10, l.grade.liftG)
+        ..setFloat(11, l.grade.liftB)
+        ..setFloat(12, l.grade.gainR)
+        ..setFloat(13, l.grade.gainG)
+        ..setFloat(14, l.grade.gainB)
+        ..setFloat(15, l.grade.sat)
         ..setImageSampler(0, img, filterQuality: _smooth)
         ..setImageSampler(1, lamp, filterQuality: FilterQuality.low);
       canvas.drawRect(whole, Paint()..shader = sh);
@@ -2252,6 +2347,10 @@ class IslandGame extends FlameGame {
       canvas.drawRect(whole, Paint()
         ..shader = sh
         ..blendMode = BlendMode.plus);
+    }
+    // a soft halo around windows and lamps
+    if (lamp != null && !saver && !lowDetail) {
+      _bloom.paint(canvas, d.id, lamp, whole, (d.category == 'lighting' ? 0.45 : 0.35) * math.min(1.0, l.glow / 1.6) * frame.glow * alpha);
     }
     canvas.restore();
   }
@@ -2348,8 +2447,7 @@ class IslandGame extends FlameGame {
     final step = own ? null : portraitStep(a.animT, walking: walking, still: c.stillAsleep || a.stop == Stop.nap, floats: a.floats);
     final drift = own && a.floats ? 9 + 3.5 * math.sin(a.animT * 1.7) : 0.0;
     final hopY = math.sin(a.hop * math.pi) * 14 + (step?.up ?? drift);
-    canvas.drawOval(Rect.fromCenter(center: feet, width: 30 - hopY * 0.6, height: 13 - hopY * 0.25),
-        Paint()..color = const Color(0xFF6E5A8A).withValues(alpha: 0.22));
+    ContactShadow.friend(canvas, feet, l, lift: hopY);
     if (shown == null) {
       // silhouette: a soft puff in the creature's colour
       final p = Paint()
@@ -2382,7 +2480,7 @@ class IslandGame extends FlameGame {
       canvas.drawImageRect(lamp, all(lamp), whole, Paint()
         ..blendMode = BlendMode.plus
         ..filterQuality = FilterQuality.low
-        ..color = Color.fromRGBO(0, 0, 0, (l.glow * (calm ? 0.8 : 0.76 + 0.07 * math.sin(time * 1.9 + a.x))).clamp(0, 1)));
+        ..color = Color.fromRGBO(0, 0, 0, (l.glow * 0.8).clamp(0, 1)));
     }
     canvas.restore();
     if (weatherShown && weather.rain > 0.15 && a.stop != Stop.shelter && a.mode != CreatureMode.held && _leaves < weatherBudget.leaves) {
@@ -2833,6 +2931,7 @@ class IslandGame extends FlameGame {
   @override
   void onRemove() {
     _shaders.clear();
+    _bloom.clear();
     groundArt.dispose();
     scenery.dispose();
     textures.dispose();
