@@ -11,16 +11,23 @@
 | 停用按鈕的淡紫 `#CFC3E0`、升級框的淡紫 `#F3ECFC`（`island_panels.dart`） | 換成暖木色票 |
 | 信封圖示 `#C9BDD8`、步道價格警示 `#D9708F`、藍圖提示條 `#F59AB5` | 換成暖木色票 |
 
+## 第二輪清掉（介面精修時一併處理）
+
+| 項目 | 說明 |
+|---|---|
+| 停用色 `#CFC3E0`、`#F1EDF6`、`#DCCFC6`、`#BDB2CC`，警示粉紅 `#F59AB5`、`#D9708F`（`workshop.dart`、`res_ui.dart`） | 換成 `Wood.off`／`offInk`／`rose`／`danger` |
+| 錯誤字色 `#C0607E`（`editor.dart`、`backup_dialogs.dart`） | 換成 `Wood.danger` |
+| 成就卡漸層 `#F1E2FB`、空星 `#D5CADF`、上鎖灰紫 `#B3A7C2` | 換成暖木色票 |
+| `assets/friends_preview/`（228 KB） | 十位都有 `avatar.webp`，連同備援程式與 pubspec 那行移除 |
+| 沒人用的常數 `periodNames`、`rhythmNames`、`kRimMost`、`appSchemaVersion` | 移除 |
+
 ## 沒動，建議之後處理
 
 | 項目 | 位置 | 沒動的原因 | 風險 |
 |---|---|---|---|
-| 粉紅警示 `#F59AB5`、`#D9708F` | `screens/island.dart`、`island/island_game.dart`、`screens/workshop.dart`、`widgets/res_ui.dart` | 本次禁改或其他分支正在改 | 低，換成 `Wood.rose` 即可 |
-| 停用色 `#CFC3E0`、`#F1EDF6` | `screens/workshop.dart` | 其他分支正在改 | 低 |
-| 錯誤字色 `#C0607E`、成就卡漸層 `#F1E2FB` | `editor.dart`、`achievements.dart` | 要看過畫面再決定 | 低 |
-| `assets/friends_preview/`（228 KB） | `widgets/res_ui.dart` 的備援圖 | 十位都有 `avatar.webp`，實際不會用到；但角色素材正在補齊，分享預覽圖的來源也是它 | 中 |
-| 沒人用的常數 `dayPhaseNames`、`periodNames`、`rhythmNames`、`kRimMost`、`appSchemaVersion` | `day_phase.dart`、`economy/rules.dart`、`economy/surprises.dart`、`land.dart`、`store.dart` | 刪了只省幾行，卻會和其他分支撞行 | 低 |
-| 對照總覽圖寫「諾亞星」 | `art/renders/friends10/_overview.png` | 要改算圖端的腳本再輸出（App 內已是「諾亞」；README 已不再嵌這張圖） | 低 |
+| 粉紅警示 `#F59AB5`、`#D9708F` | `screens/island.dart`、`island/island_game.dart` | 本次禁改 | 低，換成 `Wood.rose`／`Wood.danger` 即可 |
+| 沒人用的常數 `dayPhaseNames` | `island/day_phase.dart` | 本次禁改 | 低 |
+| 對照總覽圖寫「諾亞星」 | `art/renders/friends10/_overview.png` | 要改算圖腳本再輸出（本次禁改；App 內已是「諾亞」） | 低 |
 | `docs/GAME_DESIGN.md` 版本路線圖仍寫「v1.3.0（進行中）」 | 第 3、229 行 | 設計文件，由你決定要不要改寫 | 低 |
 
 ## 刻意保留（看起來像殘留，其實不能刪）

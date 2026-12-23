@@ -20,6 +20,48 @@ Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
       },
     );
 
+/// Sinks a little under the finger. Stays put when motion is turned down.
+class PressSink extends StatelessWidget {
+  const PressSink({super.key, required this.down, required this.child, this.depth = 0.975});
+  final bool down;
+  final double depth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedScale(
+      scale: down && !still ? depth : 1,
+      duration: Duration(milliseconds: still ? 0 : 120),
+      curve: Curves.easeOutCubic,
+      child: child,
+    );
+  }
+}
+
+/// A card that can be tapped: it answers the finger before the page turns.
+class Pressable extends StatefulWidget {
+  const Pressable({super.key, required this.onTap, required this.child});
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: PressSink(down: _down, child: widget.child),
+      );
+}
+
 /// "LUMI" wordmark: chunky rounded letters with a soft cream outline glow.
 class LumiTitle extends StatelessWidget {
   final double size;
@@ -121,9 +163,9 @@ class _PuffyButtonState extends State<PuffyButton> {
         setState(() => _down = false);
         widget.onTap();
       },
-      child: AnimatedScale(
-        scale: _down ? 0.95 : 1.0,
-        duration: const Duration(milliseconds: 120),
+      child: PressSink(
+        down: _down,
+        depth: 0.96,
         child: Container(
           height: widget.height,
           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -131,7 +173,8 @@ class _PuffyButtonState extends State<PuffyButton> {
           decoration: studyPaper(
               color: on ? Color.lerp(c, Wood.walnutDeep, 0.34)! : Wood.paper,
               edge: on ? Wood.walnutDeep : Wood.line,
-              cut: Wood.button + 2),
+              cut: Wood.button + 2,
+              lift: _down ? 0.3 : 1),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
             if (widget.icon != null) ...[
               Icon(widget.icon, color: on ? Wood.paper : c, size: widget.height * 0.42),
@@ -178,7 +221,7 @@ class Chip2 extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(Wood.chip),
         border: Border.all(color: color.withValues(alpha: 0.5), width: 1.4),
       ),
       child: Text(text,

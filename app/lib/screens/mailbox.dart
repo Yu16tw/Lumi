@@ -145,11 +145,11 @@ class _MailboxScreenState extends State<MailboxScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('漂浮信箱', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                      const Text('漂浮信箱', style: Wood.pageTitle),
                       Text('大約每 ${life.rhythm == Rhythm.relaxed ? 4 : 2} 小時飄來一封，放著也不會消失',
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                          style: Wood.pageSub),
                     ]),
                   ),
                 ]),
@@ -219,7 +219,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: Lumi.ink)),
                 Text(sub,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
               ]),
             ),
             const Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
@@ -314,7 +314,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 12, height: 1.2, fontWeight: FontWeight.w800, color: l == null ? const Color(0xFFB3A7C2) : Lumi.ink)),
+                      fontSize: 12, height: 1.2, fontWeight: FontWeight.w800, color: l == null ? Wood.offInk : Lumi.ink)),
             ]),
           ),
         );

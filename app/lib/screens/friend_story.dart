@@ -145,7 +145,7 @@ class _FriendStoryScreenState extends State<FriendStoryScreen> {
                   RoundBack(onTap: () => Navigator.of(context).pop()),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(f.nameZh, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                    child: Text(f.nameZh, style: Wood.pageTitle),
                   ),
                   const Icon(Icons.favorite_rounded, color: Color(0xFFC0746A)),
                   Text(' ${_bond(f.id)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Lumi.ink)),
@@ -235,7 +235,7 @@ class FriendLorePanel extends StatelessWidget {
       decoration: studyPaper(color: Wood.paper.withValues(alpha: open ? 0.9 : 0.55), edge: open ? Color.lerp(col, Wood.walnut, 0.45)! : Wood.line, lift: 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(open ? Icons.auto_stories_rounded : Icons.lock_rounded, size: 18, color: open ? deepen(col, 0.25) : const Color(0xFFB3A7C2)),
+          Icon(open ? Icons.auto_stories_rounded : Icons.lock_rounded, size: 18, color: open ? deepen(col, 0.25) : Wood.offInk),
           const SizedBox(width: 7),
           Expanded(
             child: Text('${s.no}. ${open ? s.title : '還沒說的故事'}',

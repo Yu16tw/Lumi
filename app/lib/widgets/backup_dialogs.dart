@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'study.dart';
 import '../core/backup.dart';
 import '../core/backup_code.dart';
 import '../core/backup_crypto.dart';
@@ -203,7 +204,7 @@ class _BackupExportDialogState extends State<BackupExportDialog> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, style: const TextStyle(color: Color(0xFFC0607E), fontWeight: FontWeight.w700)),
+              child: Text(_error!, style: const TextStyle(color: Wood.danger, fontWeight: FontWeight.w700)),
             ),
         ]),
         actions: [
@@ -270,7 +271,7 @@ class _BackupUnlockDialogState extends State<BackupUnlockDialog> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, key: const Key('backup-unlock-error'), style: const TextStyle(color: Color(0xFFC0607E), height: 1.5)),
+              child: Text(_error!, key: const Key('backup-unlock-error'), style: const TextStyle(color: Wood.danger, height: 1.5)),
             ),
         ]),
         actions: [

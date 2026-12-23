@@ -258,7 +258,7 @@ class _ReminderEditorState extends State<ReminderEditor> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(_isNew ? '寫一封新委託' : '修改委託',
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                      style: Wood.pageTitle),
                 ),
                 if (!_isNew)
                   IconButton(
@@ -436,7 +436,7 @@ class _ReminderEditorState extends State<ReminderEditor> {
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text(_error!, style: const TextStyle(color: Color(0xFFC0607E), fontWeight: FontWeight.w700)),
+                      child: Text(_error!, style: const TextStyle(color: Wood.danger, fontWeight: FontWeight.w700)),
                     ),
                 ],
               ),

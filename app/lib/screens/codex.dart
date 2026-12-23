@@ -38,17 +38,14 @@ class _CodexScreenState extends State<CodexScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('毛球圖鑑',
-                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Lumi.ink, letterSpacing: 2)),
+                          style: Wood.pageTitle),
                       Text(_tab == 0 ? '雲上魔法學院的小居民' : '十位朋友，不急著一次認識',
-                          style: const TextStyle(fontSize: 13, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                          style: Wood.pageSub),
                     ]),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Wood.paper.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
+                    decoration: studyTile(Wood.paper),
                     child: Text(_tab == 0 ? '${creatures.length} / ${creatures.length}' : '${friendColors.length} 位',
                         style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.deepLavender)),
                   ),
@@ -117,25 +114,28 @@ class CodexCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = creature;
-    return GestureDetector(
+    return Pressable(
       onTap: () => Navigator.of(context).push(fadeRoute(DetailScreen(creature: c))),
       child: Container(
-        decoration: BoxDecoration(
-          color: Wood.paper,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Wood.line, width: 3),
-          boxShadow: [BoxShadow(color: c.deep.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 8))],
-        ),
-        clipBehavior: Clip.antiAlias,
+        // a plate in the catalogue: the picture mounted inside the frame
+        decoration: studyPaper(),
+        padding: const EdgeInsets.all(7),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: Hero(
-              tag: 'card-${c.id}',
-              child: Image.asset(c.card, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(Wood.chip), border: Border.all(color: Wood.line)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(Wood.chip),
+                child: Hero(
+                  tag: 'card-${c.id}',
+                  child: Image.asset(c.card, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+                ),
+              ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            padding: const EdgeInsets.fromLTRB(7, 9, 7, 5),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Text('No.${(index + 1).toString().padLeft(2, '0')}',
@@ -148,12 +148,14 @@ class CodexCard extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 2),
-              Text('${c.zh}  ${c.name}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Lumi.ink)),
+              // the name is never cut: it shrinks to the card instead
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('${c.zh}  ${c.name}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Lumi.ink)),
+              ),
               Text(c.title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
             ]),

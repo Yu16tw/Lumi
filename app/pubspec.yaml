@@ -204,7 +204,6 @@ flutter:
     - assets/world/buildings/wishing_well/
     - assets/world/buildings/wooden_boardwalk/
     # LUMI-ASSETS-END
-    - assets/friends_preview/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

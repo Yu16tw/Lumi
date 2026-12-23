@@ -4,6 +4,7 @@ import '../core/models.dart';
 import '../data.dart';
 import 'status_mark.dart';
 import 'study.dart';
+import 'ui.dart';
 
 /// Small icons a reminder can wear. Keys are stored in the database.
 const iconChoices = <String, IconData>{
@@ -145,7 +146,7 @@ class PillTabs extends StatelessWidget {
                 decoration: ShapeDecoration(
                   color: i == index ? Wood.walnut : Wood.paperDeep,
                   shape: const BeveledRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(8)), side: BorderSide(color: Wood.walnut)),
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(7)), side: BorderSide(color: Wood.walnut)),
                 ),
                 alignment: Alignment.center,
                 child: Text(labels[i],
@@ -191,7 +192,7 @@ class SoftChoice extends StatelessWidget {
 }
 
 /// A floating note / magic letter card.
-class NoteCard extends StatelessWidget {
+class NoteCard extends StatefulWidget {
   final Widget child;
   final Color tint;
   final VoidCallback? onTap;
@@ -199,18 +200,31 @@ class NoteCard extends StatelessWidget {
   const NoteCard({super.key, required this.child, required this.tint, this.onTap, this.faded = false});
 
   @override
+  State<NoteCard> createState() => _NoteCardState();
+}
+
+class _NoteCardState extends State<NoteCard> {
+  bool _down = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: faded ? 0.72 : 1,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: studyPaper(color: Color.lerp(tint, Wood.paper, 0.72)!),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            customBorder: const StudyBorder(),
-            onTap: onTap,
-            child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 12, 12), child: child),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PressSink(
+        down: _down && widget.onTap != null,
+        child: Opacity(
+          opacity: widget.faded ? 0.72 : 1,
+          child: Container(
+            decoration: studyPaper(color: Color.lerp(widget.tint, Wood.paper, 0.72)!, lift: _down ? 0.4 : 1),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                customBorder: const StudyBorder(),
+                onTap: widget.onTap,
+                onHighlightChanged: (on) => setState(() => _down = on),
+                child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 12, 12), child: widget.child),
+              ),
+            ),
           ),
         ),
       ),
@@ -225,13 +239,13 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
         child: Row(children: [
-          const Icon(Icons.bookmark_rounded, size: 17, color: Wood.walnut),
+          const Icon(Icons.bookmark_rounded, size: 17, color: Wood.brass),
           const SizedBox(width: 6),
           Expanded(
               child: Text(text,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Lumi.ink))),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16.5, color: Lumi.ink, letterSpacing: 0.6))),
           ?trailing,
         ]),
       );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/cues.dart';
@@ -82,7 +84,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 const SizedBox(width: 12),
                 const Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('星光手札', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                    Text('星光手札', style: Wood.pageTitle),
                     Text('把靈感和心情收進小小的星光信紙', style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
                   ]),
                 ),
@@ -114,7 +116,7 @@ class _NotesScreenState extends State<NotesScreen> {
               ),
             ),
             SizedBox(
-              height: 46,
+              height: math.max(46, textRoom(context, 14) + 28),
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -364,7 +366,7 @@ class _NoteEditorState extends State<NoteEditor> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(n.id == null ? '寫一篇手札' : '手札',
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                        style: Wood.pageTitle),
                   ),
                   IconButton(
                     tooltip: n.isPinned ? '取消置頂' : '置頂',

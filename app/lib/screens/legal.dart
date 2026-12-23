@@ -37,7 +37,7 @@ class LegalScreen extends StatelessWidget {
                 Row(children: [
                   RoundBack(onTap: () => Navigator.of(context).pop()),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900))),
+                  Expanded(child: Text(title, style: Wood.pageTitle)),
                 ]),
                 const SizedBox(height: 12),
                 Container(
