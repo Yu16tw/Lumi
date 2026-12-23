@@ -65,7 +65,7 @@ class FriendStoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _WithBook(
-        waiting: const Center(child: HintBubble(text: '正在把故事書搬出來…')),
+        waiting: const Center(child: HintBubble(text: '正在把故事書搬下來，有點重…')),
         builder: (context, book) => ListView(
           key: const Key('friend-list'),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),

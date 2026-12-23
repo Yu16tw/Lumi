@@ -6,6 +6,7 @@ import '../core/cues.dart';
 import '../core/economy/drops.dart';
 import '../core/festival.dart';
 import '../core/economy/rules.dart';
+import '../core/flavor.dart';
 import '../core/economy/surprises.dart';
 import '../core/island.dart';
 import '../core/store.dart' show kStardustPerDone;
@@ -224,7 +225,7 @@ List<HandbookPage> handbookPages(StoryBook book, void Function(int chapter) goTo
           0,
           '目錄',
           (_) => _sheet('給新同學的一封信', [
-                _p('歡迎來到雲上的魔法學院。這本手冊不趕時間，想到什麼再翻到哪一章就好。'),
+                _p('歡迎來到雲上的魔法學院。這本手冊不趕時間，好奇什麼，再翻到哪一章就好。'),
                 for (var i = 0; i < handbookChapters.length; i++)
                   ListTile(
                     key: Key('handbook-toc-${i + 1}'),
@@ -258,7 +259,7 @@ List<HandbookPage> _chapter1() => [
       HandbookPage(1, '收成', (_) {
         final levels = [for (var l = 2; l <= kAcademyMax; l++) if (unlocksAt(l).isNotEmpty) l];
         return _sheet('收成與一鍵收成', kicker: '第一章｜初登雲端學院', [
-          _p('建築會自己慢慢生產。看到它發光，點一下就收下來。'),
+          _p('建築會自己慢慢忙。看到它發光，就是做好了，點一下收下來。'),
           _p('學院 Lv.$kHarvestCircleLevel 會學會「一鍵收成魔法陣」，一次把整座島收好。'),
           _p('離開再久也不會壞掉：最多累積 ${offlineCapMs(Crew.nobody) ~/ 3600000} 小時'
               '（妮夢駐點時 ${offlineCapMs(const Crew({'nimo'})) ~/ 3600000} 小時），滿了就停在那裡等你。'),
@@ -288,10 +289,10 @@ List<HandbookPage> _chapter2(StoryBook book) => [
           2,
           '十位夥伴',
           (_) => _sheet('十位夥伴', kicker: '第二章｜十位夥伴圖鑑', [
-                _p('每位朋友都有一個喜歡的崗位。請牠駐點，牠會幫上一點忙；不請也沒關係，沒有誰是「必選」。'),
+                _p('每位朋友都有一個喜歡的崗位。請牠駐點，牠會幫上一點忙；不請也沒關係，牠照樣在島上過得很好。'),
                 _p('朋友們照著自己的一天過日子：清晨、白天、黃昏、星空，下雨和起霧時又不一樣。島上沒有牠想去的地方也沒關係，牠會自己找地方散步。'),
                 _p('好感慢慢累積，牠們會想給你看東西：${BondKind.values.map((k) => '${k.affinity} ${k.nameZh}').join('、')}。給了就是你的，不會收回。'),
-                _p('往後翻，一頁認識一位。'),
+                _p('往後翻，一頁住著一位。'),
                 for (final f in friendSpecs.values) _row(f.nameZh, postNames[f.post]!, leading: FriendFace(f.id, size: 40)),
               ])),
       for (final f in friendSpecs.values) HandbookPage(2, f.nameZh, (context) => _friend(context, book, f)),
@@ -378,6 +379,7 @@ List<HandbookPage> _chapter3(BuildingCatalog catalog) => [
                 for (final r in recipes)
                   _row(
                     r.nameZh,
+                    '${recipeFlavor[r.id] ?? ''}\n'
                     '${r.cost}，${r.minutes} 分鐘${r.advanced ? '，學院 Lv.${r.level} 學會' : ''}\n'
                     '直接兌換 ${r.price} 星光，訂單約 ${(r.price * kOrderFactorMin).ceil()}–${(r.price * kOrderFactorMax).ceil()} 星光',
                     key: Key('handbook-recipe-${r.id}'),
@@ -454,7 +456,7 @@ List<HandbookPage> _chapter6() {
         (_) => _sheet('限定合成與特別訂單', kicker: '第六章｜四季、天氣與訪友', [
               _p('節慶期間到空島走走，就學會當季的兩種配方。學會以後全年都能做。'),
               for (final r in festivalRecipes)
-                _row(r.nameZh, '${festivalOfRecipe(r.id)!.nameZh}・${r.cost}，${r.minutes} 分鐘，直接兌換 ${r.price} 星光', key: Key('handbook-festival-recipe-${r.id}')),
+                _row(r.nameZh, '${recipeFlavor[r.id] ?? ''}\n${festivalOfRecipe(r.id)!.nameZh}・${r.cost}，${r.minutes} 分鐘，直接兌換 ${r.price} 星光', key: Key('handbook-festival-recipe-${r.id}')),
               _h('節慶訂單'),
               _p('同時最多 $kFestivalOrdersOpen 張；交完大約 ${kFestivalOrderGapMs ~/ 3600000} 小時後才有下一張。收到的訂單會一直留著，節慶結束後也能慢慢交。'),
               _h('紀念擺飾'),
@@ -600,7 +602,7 @@ class _BuildingIndexState extends State<BuildingIndex> with AutomaticKeepAliveCl
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
         sliver: SliverList.builder(
           itemCount: found.length,
-          itemBuilder: (_, i) => _row(found[i].nameZh, _about(found[i]), leading: BuildingThumb(found[i], 52)),
+          itemBuilder: (_, i) => _row(found[i].nameZh, '${buildingFlavor[found[i].id] ?? ''}\n${_about(found[i])}', leading: BuildingThumb(found[i], 52)),
         ),
       ),
     ]);

@@ -119,7 +119,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
     return switch (g.kind) {
       GiftKind.jackpot => '$name 找到一顆會唱歌的大星星，堅持要跟你平分！',
       GiftKind.event when _lore != null && g.event != null => _lore!.event(g.event!, g.friend),
-      _ => '$name 在路上撿到漂亮的東西，想送給你。',
+      _ => '$name 在路上撿到漂亮的東西，第一個想到你。',
     };
   }
 
@@ -181,7 +181,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
   Widget _empty(String text) => ListView(children: [const SizedBox(height: 60), HintBubble(text: text)]);
 
   Widget _new(List<LetterItem> fresh) {
-    if (fresh.isEmpty) return _empty('信箱出門散步了，等等會帶新的信回來。');
+    if (fresh.isEmpty) return _empty('信箱出門散步了。回來的時候，口袋裡應該會有信。');
     return ListView.builder(
       key: const Key('letters'),
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 28),
@@ -190,7 +190,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
         final l = fresh[i], t = _text(l);
         final (title, sub, color) = switch (l.kind) {
           MailKind.story => (t?.title ?? '一封信', '${_lore?.nameOf(t?.from ?? 'lumia') ?? '朋友'}寄來的信', friendColors[t?.from] ?? Lumi.pink),
-          MailKind.parcel => ('驚喜包裹', '綁著緞帶，搖起來沙沙響', Lumi.vanilla),
+          MailKind.parcel => ('驚喜包裹', '緞帶綁得有點歪，搖起來沙沙響', Lumi.vanilla),
           MailKind.urgent => ('特別急件訂單', '蓋著亮晶晶的星星郵戳', const Color(0xFFF2B27C)),
           MailKind.bond => (t?.title ?? '一封長信', '${friendSpecs[t?.from]?.nameZh ?? '朋友'}寫的長信', friendColors[t?.from] ?? Lumi.pink),
           MailKind.note => ('${_noteName(l)}的小紙條', '摺得小小的一張', friendColors[noteOf(l.letter ?? 0).friend] ?? Lumi.pink),
@@ -231,7 +231,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
 
   Widget _gifts() {
     final gifts = life.snap.gifts;
-    if (gifts.isEmpty) return _empty('小禮都收下了。朋友們每小時都會再找新的東西來。');
+    if (gifts.isEmpty) return _empty('小禮都收好了。朋友們每小時還會出去找找看。');
     return ListView.builder(
       key: const Key('gifts'),
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 28),
@@ -337,7 +337,7 @@ class _LetterDialog extends StatelessWidget {
     final t = text;
     final body = switch (item.kind) {
       MailKind.story => t?.text ?? '信紙上印著一朵小小的雲。',
-      MailKind.parcel => '拆開緞帶，裡面塞得滿滿的，還有一張紙條：「剛好想到你。」',
+      MailKind.parcel => '緞帶一鬆，東西差點滿出來。最上面壓著一張紙條：「剛好想到你。」',
       MailKind.urgent => '有人很想要你做的小禮物，報酬比平常更高。訂單已經貼到訂單板上了，想做再做就好。',
       MailKind.note => noteOf(item.letter ?? 0).text,
       MailKind.bond => t?.text ?? '信紙上印著一朵小小的雲。',

@@ -1,5 +1,7 @@
 # 進度紀錄
 
+- 2026-12-23：中文文筆潤飾（`feat/v1.5-living-world`）。風格準則 [writing_style_guide.md](writing_style_guide.md)；潤飾角色台詞、故事、信件、小劇場與介面文案；新增 100 棟建築＋18 種合成物短文（`core/flavor.dart`，手冊與建築面板顯示）。故事、數值、ID 不變；`dart analyze lib test` 0 errors、`flutter test` 440 項全過；畫面未目視。
+
 ## v1.5.0 總驗收（2026-12-23，`feat/v1.5-living-world`）
 
 - 內容：v10 地基、天氣與環境音、夥伴作息與好感、四季節慶、分享碼訪友、體感與無障礙，加上 v1.4 的地形美化、夜間護眼、三項安全必修（併到 `feat/v1.4-management` 的 `053bf92`；其後角色動畫素材要再併一次）。

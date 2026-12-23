@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/flavor.dart';
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
@@ -215,6 +216,7 @@ class BuildingDrawer extends StatelessWidget {
       Flexible(
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (buildingFlavor[def.id] case final line?) ...[Text(line, key: const Key('building-flavor'), style: _soft), const SizedBox(height: 8)],
             _yield(p),
             const SizedBox(height: 8),
             if (onPlay != null) ...[_game(), const SizedBox(height: 8)],

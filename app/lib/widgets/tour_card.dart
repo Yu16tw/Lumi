@@ -14,9 +14,9 @@ class TourStep {
 }
 
 const tourSteps = <TourStep>[
-  TourStep('歡迎來到雲海空島', '學院為你準備了一份見面禮，收下它，我們慢慢逛。', Icons.card_giftcard_rounded),
+  TourStep('歡迎來到雲海空島', '學院幫你留了一份見面禮。先收下，我們慢慢逛。', Icons.card_giftcard_rounded),
   TourStep('放下一棟建築', '點右上角的小屋，選一棟喜歡的放到草地上。旁邊有步道、燈飾或水景時，產量會更好。', Icons.home_work_rounded),
-  TourStep('摸摸毛球', '點一隻毛球摸摸牠。長按還可以把牠抱起來。', Icons.back_hand_rounded),
+  TourStep('摸摸毛球', '點一隻毛球，摸摸牠。長按可以抱起來，牠多半很樂意。', Icons.back_hand_rounded),
   TourStep('看看學院在忙什麼', '訂單板會有人想要你做的小禮物；星光手札可以記下今天的心情。選一個打開看看。', Icons.assignment_rounded),
 ];
 
