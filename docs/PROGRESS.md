@@ -2,35 +2,39 @@
 
 ## 待辦
 
-- 2026-12-23：《雲上的音樂盒》做出聲音並接進 App（分支 `claude/project-thread-goz3fi`）。
+- **[暫緩] PR #3（GitHub Actions 簽章 APK workflow）尚未合併，且 4 個 GitHub Secrets 尚未填入，因使用者目前手邊無電腦；待回到電腦前操作桌面 `LUMI-key-backup.zip` 再執行。**
+
+---
+
+- 2026-12-23：分支總整併進 `feat/v1.5-living-world`（依序）：建築搜尋與分享卡（`qac6as`，由該討論串併入）、雲上的音樂盒（`goz3fi`，含自製音效 `w3epit`、v1.5 審查 `hnxu42`、`feat/v1.4-management` 到 `9070169` 的尤莉安／薇拉／奇奇洛／諾亞動畫）、清空地面（`ejbcyo`）、雙人彩蛋與心情小卡（`9dd391`）、回歸卡與加密備份（`b3ymx4`）、空島擴充計畫文件（`x2v7ik`）。
+  - 手動解的衝突：`island.dart`（時段按鈕以「更多」抽屜的版本為準，保留手動切換時的音樂快速淡化）、`home.dart`（歡迎卡出現時先不顯示手冊提示）、`prefs.dart`（兩邊都留）、本檔。
+  - `db.dart`、Android 專案與版本號都沒有變動；沒有 `deleteDatabase`、UPSERT、金鑰或音檔。
+  - `dart analyze lib test` 0 errors 0 warnings、`flutter test` 511 項全過。未上實機、未打包、未部署。
+  - 未併：PR #3（`7mqccq`，暫緩）；菲歐娜、帕菲、桃莉絲、妮夢的動畫還沒算完，之後要再併一次 `feat/v1.4-management`。
+- 2026-12-23：《雲上的音樂盒》做出聲音並接進 App（分支 `claude/project-thread-goz3fi`，已併回）。
   - 合成：4 首分層（晨曦／白天三層、黃昏／星空兩層，共 10 檔）＋10 個角色動機，清單 109 筆；接點 S1–S6 全過、各首 -18 LUFS。
   - App：建造時鋪底 -6 dB；19:00–06:00 節奏層靜音；時段到了等樂句尾再淡化 4.0 秒（手動 2.4 秒），實際秒數記在除錯紀錄 `audio fade …`；動機接在完成委託、小劇場開口、摸頭。
   - 授權：清單、`bgm_credits.json`、App 內署名頁改為保留所有權利（署名頁移除已不再收錄的 VidAssets 等三行）。
   - 同時併入：聲音分支、開場三分鐘、角色動畫、v1.5 審查、通知權限修復。
   - 取捨：沒有實機，播放引擎維持 `audioplayers`（三層同時起播、每 10 秒校正超過 80 ms 的偏移），沒有加 `flutter_soloud`；鋪底與主層用 q5（q3 在接點有細微喀聲）。
   - 未做：任何實機試聽（循環空隙、三層同步、淡化秒數）；5 個通知聲仍未接到通知頻道。
-- **[暫緩] PR #3（GitHub Actions 簽章 APK workflow）尚未合併，且 4 個 GitHub Secrets 尚未填入，因使用者目前手邊無電腦；待回到電腦前操作桌面 `LUMI-key-backup.zip` 再執行。**
-
----
-
-- 2026-12-23：回歸卡、委託模板、雲島年鑑、備份加密、經濟模擬（分支 `claude/project-thread-b3ymx4`，從 `feat/v1.5-living-world` 切出，未併回）。不動資料庫。
+- 2026-12-23：回歸卡、委託模板、雲島年鑑、備份加密、經濟模擬（分支 `claude/project-thread-b3ymx4`，從 `feat/v1.5-living-world` 切出，已併回）。不動資料庫。
   - 超過 48 小時沒開：首頁出現夥伴歡迎卡（10 位各 2 句，不提天數）。升級後第一次打開不會出現。
   - 新委託頁有 4 組一鍵模板（只填表、按寄出才存）；同一分鐘有多筆啟用提醒時，編輯頁與今日頁各有一行提示。
   - 《雲島年鑑》`screens/yearbook.dart`：本月／上月；入口在紀錄頁與成就牆。大區、建築、庫存只能顯示目前值（沒有日期紀錄）。
   - 匯出備份先顯示隱私提醒，可選密碼（`core/backup_crypto.dart`：PBKDF2＋HMAC-SHA256 串流＋先加密後驗證）。忘記密碼無法救回；「備份碼」與自動備份仍未加密。
   - 經濟模擬見 [economy_sim_report.md](economy_sim_report.md)：認真收成約 5～18 天就買完，偏快；只寫建議，數值未改。
   - `dart analyze lib test` 0 errors 0 warnings、`flutter test` 477 項全過。未做：實機與畫面目視、手機網頁上的加解密速度。
-- 2026-12-23：雙人彩蛋、小遊戲、心情小卡（分支 `claude/project-thread-9dd391`，基於 `feat/v1.5-living-world`，未併回；不動資料庫）。
+- 2026-12-23：雙人彩蛋、小遊戲、心情小卡（分支 `claude/project-thread-9dd391`，基於 `feat/v1.5-living-world`，已併回；不動資料庫）。
   - `core/duets.dart`：10 對雙人小劇場（每對 2 段，每人出現在 2 對），兩人偶遇時七成播放專屬段落。
   - 兩款小遊戲：暖木窗框與盆栽托盤、晨光微粒、星座完成光環、結束花瓣雨與卡片淡入；「減少動態」時全部靜止。
   - 星光手札：今日心情夥伴貼紙（SharedPreferences `mood_stickers`，隨備份帶走）、單則手札「暖木收藏小卡」。
   - `dart analyze lib test` 0 errors 0 warnings、`flutter test` 全過；只用測試截圖看過，未上實機。台詞待你讀過。
-
-- 2026-12-23：乾淨空島（分支 `claude/project-thread-ejbcyo`，含開場三分鐘與最新 v1.5；未併回）。
+- 2026-12-23：乾淨空島（分支 `claude/project-thread-ejbcyo`，含開場三分鐘與最新 v1.5；已併回）。
   - 地上不再畫任何掉落物：夥伴的掉落由本人保管（夥伴旁一顆小泡泡，點一下全領），草地發現與夥伴保管的可從「星光籃」一次收（學院 Lv.5 起連建築一起）。掉落頻率、上限、離線補算與資料庫不變。
   - HUD 只剩返回、編輯、更多、手冊、資源列與有東西時的星光籃；小地圖、等級、時段、工坊、訂單、信箱收進「更多」。奇奇洛的「自動聚攏星塵」因此拿掉說明。
   - `dart analyze lib test` 0 errors 0 warnings、`flutter test` 478 項全過；網頁版在無頭 Chromium 看過畫面。未做：實機。
-- 2026-12-23：全套自製聲音（分支 `claude/project-thread-w3epit`，基於 v1.5）。BGM 4、環境音 7、音效 37、通知聲 5、夥伴配音 40，共 93 個，全部由 `art/audio/make_audio.py` 合成（保留所有權利，僅供 LUMI 使用），93/93 通過響度／接縫／峰值檢查。補上手冊、移動、鋪地、信件、快門、節慶、睡覺聲等觸發點。未做：實機試聽；通知聲尚未接到通知頻道；PR #3 的 workflow 仍只合成音樂與兩段天氣聲。
+- 2026-12-23：全套自製聲音（分支 `claude/project-thread-w3epit`，基於 v1.5，已併回）。BGM 4、環境音 7、音效 37、通知聲 5、夥伴配音 40，共 93 個，全部由 `art/audio/make_audio.py` 合成（保留所有權利，僅供 LUMI 使用），93/93 通過響度／接縫／峰值檢查。補上手冊、移動、鋪地、信件、快門、節慶、睡覺聲等觸發點。未做：實機試聽；通知聲尚未接到通知頻道；PR #3 的 workflow 仍只合成音樂與兩段天氣聲。
 - 2026-12-23：分享預覽卡、README／CHANGELOG、清理體檢（[audit_cleanup.md](audit_cleanup.md)），分支 `claude/project-thread-qac6as`。建築商店與收藏加上搜尋／★最愛／最近擺放（`widgets/shop_shelf.dart`，已接進 `screens/island.dart`；打字時收起上方列與分頁，360×640 不溢位）。「最近」取目前島上的建築，收回後不再列出。`dart analyze lib test` 0 errors、`flutter test` 全過；實機未測；網頁預覽卡要部署後才看得到。
 - 2026-12-23：前 3 分鐘與爽感回饋（審查 Top 10 第 3、4、8 項，分支 `claude/project-thread-p4xtt4`，已併回 `feat/v1.5-living-world`）。
   - 只有全新遊戲：首次進島 5 秒運鏡（雲海全島→南側廣場與飛瀑，點一下跳過）；雲屋一開始就能收成、第一顆雲朵糖 10 秒、訂單板第一張是露米婭的；導引走「收成→合成→交單→擺上島」，期間只留需要的按鈕。進度存在 `economy_state` 的 `first_loop`，沒有改資料庫結構；老玩家不受影響。
