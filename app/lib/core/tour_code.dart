@@ -149,7 +149,7 @@ TourIsland readTour(String text, BuildingCatalog catalog) {
   if (code.startsWith('LUMI1.') || code.startsWith('{')) {
     throw TourError('這是「備份」，不是分享碼。它裡面有你的私人資料，請不要傳給別人；要匯入請到設定');
   }
-  if (code.startsWith('LUMIHEART1.')) throw TourError('這是愛心回饋碼，不是空島分享碼');
+  if (code.startsWith(kHeartHead)) throw TourError('這是愛心回饋碼，請到「來訪紀念簿」貼上');
   if (!code.startsWith(kTourHead)) throw TourError('這不是空島分享碼');
   if (code.length > kMaxTourChars) throw TourError('這段內容太長了，不像是空島分享碼');
   try {
@@ -277,4 +277,42 @@ TourIsland _parse(Uint8List raw, BuildingCatalog catalog) {
     weather: pick(kTourWeathers, 1),
     skipped: skipped,
   );
+}
+
+// ---------------------------------------------------------- the heart reply
+
+const kHeartHead = 'LUMIHEART1.';
+
+/// Frozen like the tables above.
+const kStickers = ['heart', 'flower', 'star', 'leaf', 'cloud'];
+
+/// "I was on your island": which island, a sticker and a friend. No words, no
+/// name, no time. Anyone can make one, so it is never worth anything in the game.
+class HeartNote {
+  final String islandUid, heartId, sticker, friendId;
+  const HeartNote(this.islandUid, this.heartId, this.sticker, this.friendId);
+}
+
+String encodeHeart(HeartNote h) {
+  final data = [..._uidBytes(h.islandUid), ..._uidBytes(h.heartId), math.max(0, kStickers.indexOf(h.sticker)), math.max(0, kTourFriends.indexOf(h.friendId))];
+  return '$kHeartHead${base64Url.encode([...data, ...sha256.convert(data).bytes.take(4)]).replaceAll('=', '')}';
+}
+
+HeartNote readHeart(String text) {
+  if (text.length > 400) throw TourError('這段內容太長了，不像是愛心回饋碼');
+  final code = text.replaceAll(RegExp(r'[\s\uFEFF]'), '');
+  if (code.startsWith(kTourHead)) throw TourError('這是空島分享碼，請到「拜訪朋友的島」貼上');
+  if (!code.startsWith(kHeartHead)) throw TourError('這不是愛心回饋碼');
+  try {
+    final b = base64Url.decode(base64Url.normalize(code.substring(kHeartHead.length)));
+    if (b.length == 22) {
+      final sum = sha256.convert(b.sublist(0, 18)).bytes;
+      if (List.generate(4, (i) => sum[i] == b[18 + i]).every((ok) => ok)) {
+        // a sticker or friend from a newer version shows as the first one
+        return HeartNote(_hex(b.sublist(0, 8)), _hex(b.sublist(8, 16)), kStickers[b[16] < kStickers.length ? b[16] : 0],
+            kTourFriends[b[17] < kTourFriends.length ? b[17] : 0]);
+      }
+    }
+  } catch (_) {}
+  throw TourError('回饋碼不完整或損壞了，請重新複製整段');
 }

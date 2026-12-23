@@ -21,6 +21,7 @@ import '../core/services.dart';
 import '../core/starter.dart';
 import '../core/store.dart';
 import '../core/tour_code.dart';
+import '../core/visits.dart';
 import '../widgets/visit_dialogs.dart';
 import 'visit.dart';
 import '../core/themes.dart';
@@ -489,6 +490,7 @@ class _IslandScreenState extends State<IslandScreen> {
             store.prefs.ambienceOn ? Icons.graphic_eq_rounded : Icons.volume_off_rounded, const Color(0xFF6F869C), _toggleAmbience),
         MoreEntry('share-island', '分享我的空島', '產生觀光分享碼', Icons.ios_share_rounded, const Color(0xFF6F869C), () => unawaited(_shareIsland())),
         MoreEntry('visit-island', '拜訪朋友的島', '貼上分享碼去逛逛', Icons.travel_explore_rounded, const Color(0xFF6CB394), () => unawaited(_visitIsland())),
+        MoreEntry('visit-book', '來訪紀念簿', '收下朋友的回饋碼', Icons.favorite_rounded, const Color(0xFFC9788F), () => unawaited(_visitBook())),
         MoreEntry('open-achievements', '成就牆', '一起走過的里程碑', Icons.emoji_events_rounded, const Color(0xFFE0A33E),
             () => unawaited(Navigator.of(context).push(fadeRoute(const AchievementScreen())))),
       ]),
@@ -496,14 +498,19 @@ class _IslandScreenState extends State<IslandScreen> {
     if (mounted) pick?.call();
   }
 
-  /// A new island number each time until share_profile exists (v10).
+  VisitsRepo get _visits => VisitsRepo(store.db, clock: store.clock);
+
   Future<void> _shareIsland() async {
-    final g = _game!;
-    final uid = newIslandUid();
+    final g = _game!, visits = _visits;
+    final profile = await visits.profile();
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (_) => ShareIslandDialog(
-        codeFor: (name) => encodeTour(TourIsland(
+        profile: profile,
+        rename: visits.rename,
+        renewUid: visits.renewUid,
+        codeFor: (uid, name) => encodeTour(TourIsland(
           uid: uid,
           name: name,
           unlocked: g.grid.unlocked,
@@ -516,17 +523,36 @@ class _IslandScreenState extends State<IslandScreen> {
     );
   }
 
+  Future<void> _visitBook() async {
+    final visits = _visits, hearts = await _visits.received();
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (_) => VisitBookDialog(hearts: hearts, receive: visits.receive));
+  }
+
   Future<void> _visitIsland() async {
-    final catalog = _catalog!;
-    final island = await showDialog<TourIsland>(context: context, builder: (_) => VisitCodeDialog(catalog: catalog));
-    if (island == null || !mounted) return;
-    final p = store.prefs, json = widget.catalogJson;
+    final catalog = _catalog!, visits = _visits, saved = await _visits.saved();
+    if (!mounted) return;
+    final pick = await showDialog<VisitPick>(context: context, builder: (_) => VisitCodeDialog(catalog: catalog, saved: saved, forget: visits.forget));
+    if (pick == null || !mounted) return;
+    final island = pick.island, entry = SavedIsland(island.uid, island.name, pick.code);
+    // it may have just been taken off the shelf in the dialog
+    final kept = (await visits.saved()).any((i) => i.uid == island.uid);
+    if (kept) await visits.touch(entry);
+    if (!mounted) return;
+    final p = store.prefs, json = widget.catalogJson, friend = _game!.companionId ?? kTourFriends.first;
     // no transition: only one island is ever in memory
     unawaited(Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
       transitionDuration: Duration.zero,
       pageBuilder: (_, _, _) => VisitScreen(
         island: island,
         catalog: catalog,
+        kept: kept,
+        actions: VisitActions(
+          leftToday: () => visits.leftToday(island.uid),
+          leave: (sticker) => visits.leave(island.uid, sticker, friend),
+          keep: ({replacing}) => visits.keep(entry, replacing: replacing),
+          saved: visits.saved,
+        ),
         picture: VisitPicture(
           saver: p.qualityMode == 'saver',
           farLowFps: p.farLowFps,

@@ -12,6 +12,7 @@ import 'package:lumi/core/models.dart';
 import 'package:lumi/core/notes.dart';
 import 'package:lumi/core/services.dart';
 import 'package:lumi/core/tour_code.dart';
+import 'package:lumi/core/visits.dart';
 import 'package:lumi/screens/island.dart';
 import 'package:lumi/screens/island_camera.dart';
 import 'package:lumi/screens/visit.dart';
@@ -61,6 +62,7 @@ void main() {
     await tester.pumpWidget(app(IslandScreen(catalogJson: catalogJson)));
     await until(tester, () => shows('open-more') && shows('harvest-all'), 'the island opens');
     await openMore(tester, 'share-island');
+    await until(tester, () => shows('share-copy'), 'share dialog');
     await tester.tap(k('share-copy'));
     await until(tester, () => copied != null, 'code copied');
 
@@ -95,6 +97,7 @@ void main() {
     await until(tester, () => shows('open-more') && shows('harvest-all'), 'the island opens');
 
     await openMore(tester, 'visit-island');
+    await until(tester, () => shows('visit-code'), 'visit dialog');
     await tester.enterText(k('visit-code'), 'not a code');
     await tester.tap(k('visit-go'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -129,8 +132,62 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(await tester.runAsync(dump), before, reason: 'nothing written while visiting');
 
+    // a sticker and a bookmark write their own two tables, nothing else
+    await tester.tap(k('visit-sticker'));
+    await until(tester, () => shows('sticker-star'), 'picker');
+    await tester.tap(k('sticker-star'));
+    await until(tester, () => shows('heart-code'), 'reply code');
+    await tester.tap(k('heart-close'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(k('visit-keep'));
+    await until(tester, () => find.text('已收藏').evaluate().isNotEmpty, 'kept');
+    final was = jsonDecode(before!) as Map<String, dynamic>;
+    final is_ = jsonDecode((await tester.runAsync(dump))!) as Map<String, dynamic>;
+    expect([for (final t in is_.keys) if (jsonEncode(is_[t]) != jsonEncode(was[t])) t]..remove('sqlite_sequence'), ['visit_hearts', 'visited_islands']);
+
     await tester.tap(k('visit-home'));
     await until(tester, () => shows('harvest-all') && find.byType(VisitScreen).evaluate().isEmpty, 'home again');
+    await w.close(tester);
+  });
+
+  testWidgets('small phone, large text: visit controls, stickers and the visit book fit', (tester) async {
+    phone(tester);
+    final w = World();
+    await w.open(tester);
+    await tester.runAsync(() async {
+      await Services.store.prefs.setMinimapOpen(true);
+      final visits = VisitsRepo(Services.store.db);
+      final me = await visits.profile();
+      for (var i = 0; i < 12; i++) {
+        await visits.receive(encodeHeart(HeartNote(me.uid, '$i'.padLeft(16, '0'), kStickers[i % 5], kTourFriends[i % 10])));
+        await visits.keep(SavedIsland('$i'.padLeft(16, '0'), '很長很長的朋友島名稱喔$i', 'x'));
+      }
+    });
+    await tester.pumpWidget(app(IslandScreen(catalogJson: catalogJson), text: 1.5));
+    await until(tester, () => shows('open-more') && shows('harvest-all'), 'the island opens');
+    await openMore(tester, 'visit-book');
+    await until(tester, () => shows('heart-input'), 'the book opens');
+    await tester.enterText(k('heart-input'), 'nonsense');
+    await tester.ensureVisible(k('heart-take'));
+    await tester.tap(k('heart-take'));
+    await until(tester, () => shows('heart-message'), 'a gentle refusal');
+    await tester.ensureVisible(find.text('看更早的'));
+    await tester.tap(find.text('關閉'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await openMore(tester, 'visit-island');
+    await until(tester, () => shows('visit-code'), 'visit dialog');
+    await tester.enterText(k('visit-code'), encodeTour(TourIsland(uid: 'cd' * 8, name: '朋友的島名字很長很長喔', unlocked: {'zone_2_2'}, ground: IslandGround(), placements: const [])));
+    await tester.tap(k('visit-go'));
+    await until(tester, () => shows('visit-sticker'), 'arrived');
+    // the shelf is full: keeping asks which one makes way
+    await tester.tap(k('visit-keep'));
+    await until(tester, () => shows('replace-${'3'.padLeft(16, '0')}'), 'which one');
+    await tester.ensureVisible(k('replace-${'3'.padLeft(16, '0')}'));
+    await tester.tap(k('replace-${'3'.padLeft(16, '0')}'));
+    await until(tester, () => find.text('已收藏').evaluate().isNotEmpty, 'kept');
+    await tester.tap(k('visit-home'));
+    await until(tester, () => shows('harvest-all'), 'home again');
     await w.close(tester);
   });
 }
