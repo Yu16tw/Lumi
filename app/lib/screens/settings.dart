@@ -12,6 +12,7 @@ import '../core/backup_crypto.dart';
 import '../widgets/backup_dialogs.dart';
 import '../core/host.dart' show kWebApp;
 import '../core/db.dart';
+import '../core/economy/festival_repo.dart' show learnSnowRecipes;
 import '../core/festival.dart';
 import '../core/models.dart';
 import '../core/prefs.dart';
@@ -468,6 +469,17 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     ];
   }
 
+  Future<void> _setSnowy(bool on) async {
+    await store.prefs.setIslandLook(on ? IslandLook.snowyChristmas : IslandLook.none);
+    if (!on) return;
+    try {
+      await store.db.transaction((t) => learnSnowRecipes(t, store.clock().millisecondsSinceEpoch));
+    } catch (e) {
+      // the next visit to the island learns them (EconomyRepo.arrive)
+      debugPrint('snow recipes: $e');
+    }
+  }
+
   List<Widget> _festivalSection() => [
         const SectionTitle('季節與節慶'),
         _card([
@@ -475,8 +487,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               style: TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5)),
           _switch('節慶與季節氣氛', '關掉後不掛佈置、不送節慶訂單；已經學到和拿到的都還在。', store.prefs.festivalOn, store.prefs.setFestivalOn,
               key: const Key('festival-switch')),
-          _switch(kSnowyName, '空島披上奶油白的雪、掛起暖燈、飄起雪花。任何時候都能開關，只換外觀。', store.prefs.islandLook == IslandLook.snowyChristmas,
-              (v) => store.prefs.setIslandLook(v ? IslandLook.snowyChristmas : IslandLook.none), key: const Key('snowy-look')),
+          _switch(kSnowyName, '空島披上奶油白的雪、掛起暖燈、飄起雪花。任何時候都能開關；第一次打開會學到雪絨熱可可和雪燈。', store.prefs.islandLook == IslandLook.snowyChristmas,
+              _setSnowy, key: const Key('snowy-look')),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final f in Festival.values)

@@ -764,9 +764,12 @@ class _IslandScreenState extends State<IslandScreen> {
     await store.prefs.setIslandLook(next);
     final game = _game;
     if (!mounted || game == null) return;
-    if (on) cue(Cue.festival);
+    if (on) {
+      cue(Cue.festival);
+      unawaited(_learnSnow());
+    }
     if (store.prefs.reducedMotion) {
-      game.look = next;
+      game.look = store.prefs.islandLook;
       setState(() {});
       return;
     }
@@ -776,6 +779,17 @@ class _IslandScreenState extends State<IslandScreen> {
     // whatever was chosen last, also after two quick taps
     game.look = store.prefs.islandLook;
     setState(() => _veil = 0);
+  }
+
+  /// The first snow teaches hot cocoa and the snow lantern.
+  Future<void> _learnSnow() async {
+    try {
+      final fresh = await _life?.act((r) => r.learnSnow()) ?? const <Recipe>[];
+      if (mounted && fresh.isNotEmpty) _toast('學會了${fresh.map((r) => '「${r.nameZh}」').join('和')}，工坊隨時能做');
+    } catch (e) {
+      // the next visit learns them (EconomyRepo.arrive)
+      debugPrint('snow recipes: $e');
+    }
   }
 
   VisitsRepo get _visits => VisitsRepo(store.db, clock: store.clock);

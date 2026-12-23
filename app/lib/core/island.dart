@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'db.dart';
+import 'economy/festival_repo.dart' show kCocoaStand, learnSnowRecipes;
 import 'economy/rules.dart' show bandOf, bandOpen, PriceBand, rebalancedPrice;
 import 'ground.dart';
 import 'land.dart';
@@ -585,6 +586,7 @@ class IslandRepo {
         }
         await _spend(txn, d.cost);
         await _addInventory(txn, defId, 1);
+        if (defId == kCocoaStand) await learnSnowRecipes(txn, _now);
       });
 
   Future<int> _owned(DatabaseExecutor txn, String defId) async =>

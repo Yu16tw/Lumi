@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../island/day_phase.dart';
 import '../festival.dart';
 import '../island.dart';
+import '../look.dart' show kSnowyName;
 import '../theatre.dart';
 import 'drops.dart';
 import 'festival_repo.dart';
@@ -335,7 +336,7 @@ class EconomyRepo {
     if (r.level > level) throw IslandError('學院 Lv.${r.level} 會學到這個配方');
     final from = festivalOfRecipe(recipeId);
     if (from != null && !(await learnedFestivalRecipes(t)).contains(recipeId)) {
-      throw IslandError('${from.nameZh}期間到空島走走，就會學到這個配方');
+      throw IslandError(from == Festival.winter ? '打開「$kSnowyName」，就會學到這個配方' : '${from.nameZh}期間到空島走走，就會學到這個配方');
     }
     final busy = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM workshop_jobs')) ?? 0;
     if (busy >= workshopSlots(level)) throw IslandError('工坊的欄位都在忙，先收成品吧');
@@ -411,10 +412,14 @@ class EconomyRepo {
     return stars;
   });
 
+  /// The snow look was switched on: what is newly learned, empty after the first time.
+  Future<List<Recipe>> learnSnow() => db.transaction((t) => learnSnowRecipes(t, _now));
+
   // ---- surprises
   /// Lets everything arrive that is due: new order board, finds, gifts and mail.
   /// Safe to call as often as you like; one beat is only ever counted once.
-  Future<ArrivalReport> arrive({Rhythm rhythm = Rhythm.standard, bool festivals = true}) => db.transaction((t) async {
+  /// [snowy]: the snow look is on, so its two recipes are known as well.
+  Future<ArrivalReport> arrive({Rhythm rhythm = Rhythm.standard, bool festivals = true, bool snowy = false}) => db.transaction((t) async {
     final now = _now, hour = _hour;
     final crew = await _crew(t);
     final level = levelForXp(await _syncXp(t));
@@ -517,6 +522,7 @@ class EconomyRepo {
 
     // --- a festival, if one is on: its recipes and special orders
     if (festivals) await visitFestival(t, clock(), math.Random(seed ^ now));
+    if (snowy) await learnSnowRecipes(t, now);
 
     // --- order board: swaps what was not delivered, never charges for it
     final due = await _get(t, 'board_due');

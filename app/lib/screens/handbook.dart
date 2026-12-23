@@ -10,6 +10,7 @@ import '../core/economy/rules.dart';
 import '../core/flavor.dart';
 import '../core/economy/surprises.dart';
 import '../core/island.dart';
+import '../core/look.dart' show kSnowyName;
 import '../core/store.dart' show kStardustPerDone;
 import '../core/themes.dart';
 import '../data.dart';
@@ -484,7 +485,7 @@ List<HandbookPage> _chapter6() {
         6,
         '節慶合成與訂單',
         (_) => _sheet('限定合成與特別訂單', kicker: '第六章｜四季、天氣與訪友', [
-              _p('節慶期間到空島走走，就學會當季的兩種配方。學會以後全年都能做。'),
+              _p('節慶期間到空島走走，就學會當季的兩種配方。學會以後全年都能做。雪絨熱可可和雪燈，任何時候打開「$kSnowyName」也會學到。'),
               for (final r in festivalRecipes)
                 _row(r.nameZh, '${recipeFlavor[r.id] ?? ''}\n${festivalOfRecipe(r.id)!.nameZh}・${r.cost}，${r.minutes} 分鐘，直接兌換 ${r.price} 星光', key: Key('handbook-festival-recipe-${r.id}')),
               _h('節慶訂單'),

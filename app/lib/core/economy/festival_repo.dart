@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import '../festival.dart';
+import 'rules.dart' show Recipe;
 
 Future<void> _enter(DatabaseExecutor t, Festival f, String season, int now) => t.execute(
     'INSERT OR IGNORE INTO festival_log(season_key, festival, joined_at, orders_done) VALUES(?, ?, ?, 0)', [season, f.name, now]);
@@ -63,6 +64,22 @@ Future<void> countFestivalOrder(DatabaseExecutor t, Map<String, int> wants, Date
   if ((await festivalOrdersDone(t, f)) < kSouvenirOrders) return;
   await t.execute('INSERT OR IGNORE INTO festival_souvenirs(item_id, festival, obtained_at) VALUES(?, ?, ?)', [f.souvenirId, f.name, now]);
   await t.execute('INSERT OR IGNORE INTO progress(key, value) VALUES(?, ?)', [f.frameKey, now]);
+}
+
+/// The building that also teaches the snow recipes, in this version or a later
+/// one: it is not in the catalog yet. The id is kept in player data.
+const kCocoaStand = 'cocoa_stand';
+
+/// The snow look or the cocoa stand teaches the two winter recipes at any time
+/// of the year. No visit is noted and no order is drawn: that stays with the
+/// festival. Returns the recipes that are new.
+Future<List<Recipe>> learnSnowRecipes(DatabaseExecutor t, int now) async {
+  final known = await learnedFestivalRecipes(t);
+  final fresh = [for (final r in recipesOf(Festival.winter)) if (!known.contains(r.id)) r];
+  for (final r in fresh) {
+    await t.execute('INSERT OR IGNORE INTO festival_recipes(recipe_id, learned_at) VALUES(?, ?)', [r.id, now]);
+  }
+  return fresh;
 }
 
 /// Orders of this festival handed in, all years together.

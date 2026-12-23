@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../festival.dart';
 import '../island.dart' show BuildingDef;
+import '../look.dart';
 import '../prefs.dart';
 import 'repo.dart';
 import 'rules.dart';
@@ -55,7 +56,7 @@ class IslandLife extends ChangeNotifier {
 
   /// Lets everything arrive that is due and reads the island again.
   Future<ArrivalReport> arrive() async {
-    final r = await repo.arrive(rhythm: rhythm, festivals: prefs.festivalOn);
+    final r = await repo.arrive(rhythm: rhythm, festivals: prefs.festivalOn, snowy: prefs.islandLook == IslandLook.snowyChristmas);
     await repo.friendDrops(at: whereabouts?.call() ?? const {});
     await refresh();
     return r;
