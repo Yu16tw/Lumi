@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-from ... import face as F
+from ... import candy, face as F
 from ... import fur, geo, kit as K
 from ... import ultra as U
 from ...ultra import lin
@@ -136,7 +136,7 @@ def _pack(rg):
         o = U.ellipsoid(n, c, r, sh, seg=seg, rings=ring)
         co, _, _ = geo.mesh_arrays(o)
         w = (0.5 + 0.5 * np.sin(co[:, 2] * 9 + 2 * np.sin(co[:, 0] * 8)))[:, None] * 0.35 + 0.3 * fur.smoothstep(c[2] - r[2], c[2] + r[2], co[:, 2])[:, None]
-        U.paint(o, lin("#3F5B56") * (1 - w) + lin("#7F9890") * w)
+        U.paint(o, candy.cloth(rg.fit, lin("#3F5B56") * (1 - w) + lin("#7F9890") * w, (0.09, 0.012, 0.012)))
         o.data.materials.append(can)
         obs.append(o)
         return o

@@ -111,13 +111,13 @@ class Tone:
         return unlab(self.curve(s))
 
 
-def cloth(fit, rgb):
-    """Dyed cloth in the even light: the patches closer together, as dusty as the cloth in the picture."""
+def cloth(fit, rgb, d=(0.02, -0.032, 0.055)):
+    """Dyed cloth in the even light: the patches closer together, as dusty as the cloth in the picture. d: OKLab step."""
     if not on() or not fit or fit.mode == "hero":
         return rgb
     o = lab(np.asarray(rgb, float))
     m = o.mean(0)
-    return unlab(m + (o - m) * 0.6 + np.array([0.02, -0.032, 0.055]))
+    return unlab(m + (o - m) * 0.6 + np.array(d))
 
 
 def far(rgb, d=FAR):

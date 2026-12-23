@@ -8,7 +8,7 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-from ... import face as F
+from ... import candy, face as F
 from ... import fur, geo, kit as K
 from ... import ultra as U
 from ...ultra import lin
@@ -54,7 +54,7 @@ def _moon(name, r, m, thick=0.30):
     return K.tube(name, pts, r * thick, m, radii=rad)
 
 
-def _hat(gold):
+def _hat(gold, fit=None):
     """Felt wizard hat: wavy brim, crumpled cone that bends over, gold trim,
     embroidered stars and moons, tassel. Origin = middle of the head opening."""
     felt = U.velvet("NoaFelt", "#34479E", attr="skin_col", grain=0.50, scale=120, sss=0.05, sheen=0.55, sheen_tint="#A9C0F4", rough=0.72, bump=0.006)
@@ -76,7 +76,7 @@ def _hat(gold):
     for o in (cone, br):
         co, _, _ = geo.mesh_arrays(o)
         k = np.clip(0.45 + 0.40 * np.sin(co[:, 0] * 8 + 2.5 * np.sin(co[:, 2] * 9 + co[:, 1] * 6)) + 0.35 * (co[:, 2] - 0.2), 0, 1)[:, None]
-        U.paint(o, lin("#26357C") * (1 - k) + lin("#4E5CA8") * k)
+        U.paint(o, candy.cloth(fit, lin("#26357C") * (1 - k) + lin("#4E5CA8") * k, (0.11, 0.004, 0.045)))
     obs = [cone, br]
     trim = [brim(u, 1.0) for u in np.linspace(0, 1, 91)[:-1]]
     obs.append(K.tube("NoaBrimTrim", trim, 0.0115, gold, cyclic=True, res=3))
@@ -237,7 +237,7 @@ def build(pose="idle", expr=None, seed=711, hair_scale=1.0, props=True):
         M_ = Matrix.Translation(rg.H + Vector((s * 0.420, -0.06, 0.255))) @ Euler((math.radians(-6), math.radians(s * 36), math.radians(-s * 14))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef + [tufts], "head", "y", s * 8.0, to=M_)
 
-    hat, tas, t0 = _hat(gold)
+    hat, tas, t0 = _hat(gold, rg.fit)
     HM = Matrix.Translation(rg.H + Vector((0.0, 0.035, 0.330))) @ Euler((math.radians(-7), math.radians(2), 0)).to_matrix().to_4x4() @ Matrix.Scale(1.07, 4)
     rg.add("head", K.put(hat, HM))
     rg.joint("Tassel", tuple(HM @ t0), K.put(tas, HM), "head", "y", 16.0)
