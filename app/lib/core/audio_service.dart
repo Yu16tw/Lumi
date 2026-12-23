@@ -38,7 +38,10 @@ enum LoopSlot {
   ambience(AudioTrack.ambience),
 
   /// Something close to the camera: a fountain, a greenhouse, the cloud sea.
-  spot(AudioTrack.ambience);
+  spot(AudioTrack.ambience),
+
+  /// Rain or morning mist.
+  weather(AudioTrack.ambience);
 
   const LoopSlot(this.track);
   final AudioTrack track;
@@ -88,8 +91,10 @@ class AudioService extends ChangeNotifier {
   Set<String> _bundled = const {};
   final Map<LoopSlot, String?> _wanted = {};
   final Map<LoopSlot, List<_Lane>> _lanes = {for (final s in LoopSlot.values) s: []};
-  final Map<LoopSlot, double> _gain = {LoopSlot.bgm: 1, LoopSlot.ambience: 1, LoopSlot.spot: 0};
-  final Map<LoopSlot, double> _gainTo = {LoopSlot.bgm: 1, LoopSlot.ambience: 1, LoopSlot.spot: 0};
+  final Map<LoopSlot, double> _gain = {LoopSlot.bgm: 1, LoopSlot.ambience: 1, LoopSlot.spot: 0, LoopSlot.weather: 0};
+  final Map<LoopSlot, double> _gainTo = {LoopSlot.bgm: 1, LoopSlot.ambience: 1, LoopSlot.spot: 0, LoopSlot.weather: 0};
+  /// How much the general ambience steps back for something close, and for rain.
+  double _nearby = 0, _rainy = 0;
   final Map<String, DateTime> _lastShot = {};
   final List<DateTime> _burst = [];
   final Set<String> _reported = {};
@@ -121,7 +126,15 @@ class AudioService extends ChangeNotifier {
   }
 
   // ---- volumes
-  double volumeOf(AudioTrack t) => prefs.audioMuted ? 0 : prefs.audioVolume(t.name) / 100;
+  double volumeOf(AudioTrack t) =>
+      prefs.audioMuted || t == AudioTrack.ambience && !prefs.ambienceOn ? 0 : prefs.audioVolume(t.name) / 100;
+
+  /// The one switch for all ambient sounds; music and taps are not touched.
+  Future<void> setAmbienceOn(bool v) async {
+    await prefs.setAmbienceOn(v);
+    await _applyVolumes();
+    await _mix();
+  }
 
   Future<void> setVolume(AudioTrack t, int percent) async {
     await prefs.setAudioVolume(t.name, percent.clamp(0, 100));
@@ -246,14 +259,32 @@ class AudioService extends ChangeNotifier {
     }
     final k = best == null ? 0.0 : (near[best] ?? 0).clamp(0.0, 1.0);
     _gainTo[LoopSlot.spot] = k;
-    _gainTo[LoopSlot.ambience] = 1 - 0.5 * k;
+    _nearby = k;
+    _stepBack();
     await _loop(LoopSlot.spot, k <= 0.02 ? null : best);
     await _mix();
   }
 
+  /// The sound of the weather, 0..1 each. Under rain the general ambience steps
+  /// back to 40 %.
+  Future<void> weather({double rain = 0, double mist = 0}) async {
+    final id = rain > 0.02 && rain >= mist ? 'amb_soft_rain' : (mist > 0.02 ? 'amb_dawn_mist' : null);
+    final k = id == null ? 0.0 : (id == 'amb_soft_rain' ? rain : mist).clamp(0.0, 1.0);
+    _gainTo[LoopSlot.weather] = k;
+    // without the rain file there is nothing to make room for
+    _rainy = id == 'amb_soft_rain' && has(id!) ? k : 0;
+    _stepBack();
+    await _loop(LoopSlot.weather, id);
+    await _mix();
+  }
+
+  void _stepBack() => _gainTo[LoopSlot.ambience] = math.min(1 - 0.5 * _nearby, 1 - 0.6 * _rainy);
+
   Future<void> stopScene() async {
     _gainTo[LoopSlot.spot] = 0;
-    _gainTo[LoopSlot.ambience] = 1;
+    _gainTo[LoopSlot.weather] = 0;
+    _nearby = _rainy = 0;
+    _stepBack();
     for (final s in LoopSlot.values) {
       await _loop(s, null);
     }

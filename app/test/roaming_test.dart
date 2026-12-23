@@ -242,7 +242,7 @@ void main() {
       for (final e in went.entries) {
         expect(e.value.length, greaterThan(8), reason: '${e.key} stayed at home');
       }
-      expect(stops, containsAll(Stop.values));
+      expect(stops, containsAll(Stop.values.where((s) => s != Stop.shelter)));
       expect(most, inInclusiveRange(2, kMostWalking));
       expect(went.values.where((w) => w.any((c) => g.grid.ground.heightAt(c.x, c.y) == 1)).length, greaterThan(2), reason: 'the terrace is visited by its steps');
       expect(went['nimo']!.union(went['milulu']!).any((c) => g.grid.ground.isOpenWater(c.x, c.y)), isTrue, reason: 'floating friends cross the water');

@@ -13,6 +13,7 @@ import 'package:lumi/core/economy/repo.dart';
 import 'package:lumi/core/economy/rules.dart';
 import 'package:lumi/core/island.dart';
 import 'package:lumi/core/texture_cache.dart';
+import 'package:lumi/core/weather.dart';
 import 'package:lumi/island/island_game.dart';
 
 final catalog = BuildingCatalog.parse(File('assets/world/buildings_catalog.json').readAsStringSync());
@@ -66,20 +67,23 @@ void main() {
       Canvas(r).drawRect(const Rect.fromLTWH(0, 0, 8, 8), Paint());
       return r.endRecording().toImage(8, 8);
     }();
-    for (final (name, saver, zoom, at) in const [
-      ('flagship, close', false, 1.0, (36.0, 36.0)),
-      ('flagship, many buildings', false, 0.42, (36.0, 36.0)),
-      ('flagship, the whole island', false, 0.10, (36.0, 36.0)),
-      ('flagship, at the falls', false, 0.8, (37.0, 72.0)),
-      ('power saving, close', true, 1.0, (36.0, 36.0)),
-      ('power saving, the whole island', true, 0.10, (36.0, 36.0)),
+    for (final (name, saver, zoom, at, rain) in const [
+      ('flagship, close', false, 1.0, (36.0, 36.0), false),
+      ('flagship, many buildings', false, 0.42, (36.0, 36.0), false),
+      ('flagship, the whole island', false, 0.10, (36.0, 36.0), false),
+      ('flagship, at the falls', false, 0.8, (37.0, 72.0), false),
+      ('power saving, close', true, 1.0, (36.0, 36.0), false),
+      ('power saving, the whole island', true, 0.10, (36.0, 36.0), false),
+      ('flagship, close, rain', false, 1.0, (36.0, 36.0), true),
+      ('power saving, close, rain', true, 1.0, (36.0, 36.0), true),
     ]) {
       final (g, houses, cells) = heaviest(dot);
       g
         ..saver = saver
         ..zoom = zoom
         ..cam = gridToWorld(at.$1, at.$2)
-        ..forcedPhase = DayPhase.night;
+        ..forcedPhase = DayPhase.night
+        ..weatherOf = rain ? (_) => const Weather(rain: 1, wet: 1) : null;
       await g.onLoad();
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final times = <double>[];

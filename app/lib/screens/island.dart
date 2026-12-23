@@ -21,6 +21,7 @@ import '../core/services.dart';
 import '../core/starter.dart';
 import '../core/store.dart';
 import '../core/themes.dart';
+import '../core/weather.dart';
 import '../data.dart';
 import '../island/island_game.dart';
 import '../island/roaming.dart' show everyLine;
@@ -144,13 +145,19 @@ class _IslandScreenState extends State<IslandScreen> {
         ..saver = store.prefs.qualityMode == 'saver'
         ..farLowFps = store.prefs.farLowFps
         ..calm = store.prefs.reducedMotion
+        ..weatherShown = store.prefs.weatherShown
         ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1);
+      final seed = await _weatherSeed();
+      if (!mounted) return;
+      game.weatherOf = (forced) => weatherAt(store.clock(), seed, choice: weatherChoiceOf(store.prefs.weatherMode), forced: forced);
       unawaited(Services.audio?.scene(game.phase.name));
       Perf.extra = () => '圖片 ${(game.textures.bytes / (1 << 20)).toStringAsFixed(0)} MB｜倍率 ${game.zoom.toStringAsFixed(2)}';
       // the fountain, the greenhouse and the cloud sea get louder when the camera is close
       _ears = Timer.periodic(const Duration(milliseconds: 700), (_) {
         final here = (ModalRoute.of(context)?.isCurrent ?? true) ? game.soundscape() : const <String, double>{};
         unawaited(Services.audio?.surroundings(here));
+        final sky = store.prefs.weatherShown && (ModalRoute.of(context)?.isCurrent ?? true) ? game.weather : Weather.none;
+        unawaited(Services.audio?.weather(rain: sky.rain, mist: sky.mist));
       });
       game.changes.addListener(_onGameChange);
       if (!mounted) return;
@@ -185,6 +192,19 @@ class _IslandScreenState extends State<IslandScreen> {
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
+  }
+
+  /// The island's own seed, so that its weather is the same after a restart.
+  Future<int> _weatherSeed() async {
+    final rows = await store.db.query('economy_state', columns: ['value'], where: 'key = ?', whereArgs: ['seed']);
+    return rows.isEmpty ? 7 : (rows.first['value'] as num).toInt();
+  }
+
+  void _toggleAmbience() {
+    final on = !store.prefs.ambienceOn;
+    final audio = Services.audio;
+    unawaited(audio?.setAmbienceOn(on) ?? store.prefs.setAmbienceOn(on));
+    _toast(on ? '環境音打開了' : '環境音關掉了，音樂和音效照常');
   }
 
   /// Lays out every sign the friends may use, once, so that the letters are there in time.
@@ -445,6 +465,7 @@ class _IslandScreenState extends State<IslandScreen> {
     _game!
       ..posing(null)
       ..photoMode = false
+      ..weatherShown = store.prefs.weatherShown
       ..forcedPhase = _phaseOf(_time);
     setState(() => _photo = false);
   }
@@ -461,6 +482,8 @@ class _IslandScreenState extends State<IslandScreen> {
         MoreEntry('play-greenhouse', '晨露澆水', '約一分鐘・星露與花瓣', Icons.local_florist_rounded, const Color(0xFF6CB394), () => unawaited(_play(Minigame.greenhouse))),
         MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF6F869C), () => unawaited(_openBlueprints())),
         MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFB0705F), _openCamera),
+        MoreEntry('toggle-ambience', '環境音', store.prefs.ambienceOn ? '風聲雨聲・點一下關掉' : '已關掉・點一下打開',
+            store.prefs.ambienceOn ? Icons.graphic_eq_rounded : Icons.volume_off_rounded, const Color(0xFF6F869C), _toggleAmbience),
         MoreEntry('open-achievements', '成就牆', '一起走過的里程碑', Icons.emoji_events_rounded, const Color(0xFFE0A33E),
             () => unawaited(Navigator.of(context).push(fadeRoute(const AchievementScreen())))),
       ]),

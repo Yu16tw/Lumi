@@ -17,6 +17,9 @@ enum Stop {
 
   /// Simply stands there for a moment.
   rest,
+
+  /// Waits under the eaves until the rain is over.
+  shelter,
 }
 
 /// Where and how a friend likes to stroll. Weights are relative: 1 is indifferent.
@@ -131,7 +134,7 @@ Stroll? nextStroll({
     final d = w.$3 == null ? null : grid.catalog[grid.placements[w.$3]!.defId];
     final sleepy = h.naps * (phase == DayPhase.night ? 2 : 1) + (d?.category == 'rest' ? 0.25 : 0);
     final stop = rng.nextDouble() < sleepy ? Stop.nap : (d != null && rng.nextDouble() < 0.75 ? Stop.gaze : (rng.nextBool() ? Stop.look : Stop.rest));
-    final seconds = switch (stop) { Stop.nap => 9.0, Stop.gaze => 5.0, Stop.look => 3.6, Stop.rest => 2.0 } * (0.8 + rng.nextDouble() * 0.8);
+    final seconds = switch (stop) { Stop.nap => 9.0, Stop.gaze => 5.0, Stop.look => 3.6, Stop.rest => 2.0, Stop.shelter => 8.0 } * (0.8 + rng.nextDouble() * 0.8);
     return Stroll(way, stop, seconds, w.$3);
   }
   return null;

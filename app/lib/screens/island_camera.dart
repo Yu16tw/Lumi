@@ -253,6 +253,10 @@ class IslandCameraState extends State<IslandCamera> {
                   _chip('拍立得邊框', Icons.crop_portrait_rounded, _look == 'instant', () => _wear('instant'), const Key('camera-frame')),
                   _chip('暖木相框', Icons.auto_stories_rounded, _look == 'wood', () => _wear('wood'), const Key('camera-wood')),
                   for (final fr in _frames) _chip(fr.name, Icons.workspace_premium_rounded, _look == fr.key, () => _wear(fr.key), Key('camera-${fr.key}')),
+                  _chip('天氣', Icons.water_drop_rounded, game.weatherShown, () {
+                    cue(Cue.toggle);
+                    setState(() => game.weatherShown = !game.weatherShown);
+                  }, const Key('camera-weather')),
                   _chip('日期郵戳', Icons.local_post_office_rounded, _date, () => setState(() => _date = !_date), const Key('camera-date')),
                   _chip('隱藏介面', Icons.visibility_off_rounded, false, _hide, const Key('camera-hide')),
                 ]),

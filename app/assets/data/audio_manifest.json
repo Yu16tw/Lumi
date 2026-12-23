@@ -58,6 +58,18 @@
    "ready": true
   },
   {
+   "file": "assets/audio/ambience/amb_soft_rain.ogg",
+   "category": "ambience",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ambience/amb_dawn_mist.ogg",
+   "category": "ambience",
+   "loop": true,
+   "ready": true
+  },
+  {
    "file": "assets/audio/creatures/sfx_creature_greet.ogg",
    "category": "creatures",
    "loop": false,

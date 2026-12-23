@@ -16,6 +16,7 @@ import '../core/texture_cache.dart';
 import '../data.dart';
 import '../core/themes.dart';
 import '../core/theatre.dart';
+import '../core/weather.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
 import 'day_phase.dart';
 import 'ground_paint.dart';
@@ -25,6 +26,7 @@ import 'loops.dart';
 import 'moods.dart';
 import 'roaming.dart';
 import 'scenery.dart';
+import 'weather_paint.dart';
 
 export 'day_phase.dart';
 export 'iso.dart';
@@ -271,6 +273,66 @@ class IslandGame extends FlameGame {
   /// [calm] is the comfort setting "fewer moving things".
   bool saver = false, farLowFps = true, calm = false;
   double particleDensity = 1;
+
+  // weather: the screen says what the sky does, the game eases into it
+  Weather Function(DayPhase? forced)? weatherOf;
+  bool weatherShown = true;
+  Weather weather = Weather.none;
+  Weather? _sky;
+  double _skyAge = 0;
+  DayPhase? _skyPhase;
+  final WeatherPainter weatherPaint = WeatherPainter();
+  WeatherBudget get weatherBudget => WeatherBudget.of(saver: saver, far: lowDetail, calm: calm, density: particleDensity);
+  final Map<String, List<Offset>> _roofs = {};
+  int _leaves = 0;
+
+  void _turnTheWeather(double dt) {
+    _skyAge += dt;
+    if (_sky == null || _skyAge >= 1 || _skyPhase != forcedPhase) {
+      _skyAge = 0;
+      _skyPhase = forcedPhase;
+      final first = _sky == null;
+      _sky = weatherOf?.call(forcedPhase) ?? Weather.none;
+      // walking in, the rain is already there
+      if (first) weather = _sky!;
+    }
+    weather = weather.toward(_sky!, dt / kWeatherRamp);
+  }
+
+  bool get _raining => weatherShown && weather.rain > 0.3;
+
+  /// Every other friend looks for a roof; the rest walk about under a leaf.
+  bool sheltersFromRain(CreatureActor a) => actors.indexOf(a).isOdd;
+
+  /// Walks to a cell along the front of the nearest house.
+  bool _seekShelter(CreatureActor a) {
+    if (!_canMove(a)) return false;
+    final taken = _reserved(a);
+    final spots = <(int, math.Point<int>, int)>[];
+    for (final p in grid.placements.values) {
+      final d = catalog[p.defId];
+      if (d == null || d.w < 2 || d.category == 'paths' || d.category == 'water' || d.category == 'garden') continue;
+      for (final (x, y) in [for (var i = 0; i < d.w; i++) (p.x + i, p.y + d.h), for (var i = 0; i < d.h; i++) (p.x + d.w, p.y + i)]) {
+        final far = (x - a.cell.x).abs() + (y - a.cell.y).abs();
+        if (far <= 18 && grid.standable(x, y, floating: a.floats) && !taken.contains(IslandGrid.cellIndex(x, y))) {
+          spots.add((far, math.Point(x, y), p.id));
+        }
+      }
+    }
+    spots.sort((x, y) => x.$1.compareTo(y.$1));
+    for (final (_, cell, id) in spots.take(4)) {
+      final way = cell == a.cell ? [cell] : grid.path(a.cell, cell, floating: a.floats);
+      if (way.isEmpty || way.length > 45) continue;
+      a
+        ..stroll = Stroll(way, Stop.shelter, double.infinity, id)
+        ..path = way.sublist(1)
+        ..mode = CreatureMode.walk
+        ..waitsForWalk = 0
+        ..sittingOn = null;
+      return true;
+    }
+    return false;
+  }
 
   /// Clock of everything that only sways or shimmers.
   double get _t => calm ? 0 : time;
@@ -550,6 +612,7 @@ class IslandGame extends FlameGame {
     }
     time += dt;
     _turnTheSky(dt);
+    _turnTheWeather(dt);
     for (final k in _dissolving.keys.toList()) {
       _dissolving[k] = _dissolving[k]! + dt / 1.8;
       if (_dissolving[k]! >= 1) _dissolving.remove(k);
@@ -638,6 +701,11 @@ class IslandGame extends FlameGame {
       return;
     }
     if (a.mode != CreatureMode.idle) return;
+    if (a.stop == Stop.shelter && !_raining) {
+      a
+        ..stop = null
+        ..visiting = null;
+    }
     if (a.stop != null) {
       a.stopT -= dt;
       switch (a.stop!) {
@@ -646,7 +714,7 @@ class IslandGame extends FlameGame {
         case Stop.look:
           // left, right, and left again
           a.dir = (a.stopT / 0.9).floor().isEven ? 'fl' : 'fr';
-        case Stop.gaze || Stop.rest:
+        case Stop.gaze || Stop.rest || Stop.shelter:
           break;
       }
       if (a.stopT <= 0) {
@@ -661,6 +729,7 @@ class IslandGame extends FlameGame {
     if (following && a.id == companionId) return;
     // never everybody at once: a calm island, not a parade
     if (actors.where((o) => o.mode == CreatureMode.walk).length >= kMostWalking) return;
+    if (_raining && sheltersFromRain(a) && _seekShelter(a)) return;
     if (_canMove(a)) {
       final s = nextStroll(id: a.id, from: a.cell, phase: phase, grid: grid, rng: _rng, reserved: _reserved(a));
       if (s != null) {
@@ -697,7 +766,9 @@ class IslandGame extends FlameGame {
       ..stopT = s.seconds
       ..visiting = s.placement;
     final p = grid.placements[s.placement];
-    if (p != null && s.stop != Stop.look) {
+    if (s.stop == Stop.shelter) {
+      a.dir = 'fl'; // looking out at the rain
+    } else if (p != null && s.stop != Stop.look) {
       final d = catalog[p.defId]!;
       _face(a, p.x + d.w / 2 - a.x, p.y + d.h / 2 - a.y);
     }
@@ -1363,6 +1434,9 @@ class IslandGame extends FlameGame {
     canvas.translate(size.x / 2, size.y / 2);
     canvas.scale(zoom);
     canvas.translate(-cam.dx, -cam.dy);
+    final budget = weatherBudget;
+    weatherPaint.beginFrame(budget);
+    _leaves = 0;
     final vis = visibleCells(), view = Rect.fromCenter(center: cam, width: size.x / zoom, height: size.y / zoom);
     final air = SceneLight(l.r, l.g, l.b, l.night, l.filter, (l.r, l.g, l.b, l.sat)), rich = !saver && !lowDetail;
     scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: saver ? null : shaders.fall, shaders: _shaders);
@@ -1381,6 +1455,9 @@ class IslandGame extends FlameGame {
       canvas.restore();
     }
     canvas.restore();
+    if (weatherShown && weather != Weather.none) {
+      weatherPaint.overlay(canvas, Size(size.x, size.y), weather, budget, _t);
+    }
     if (!photoMode) _drawBubbles(canvas);
     if (!photoMode) _drawPops(canvas);
     super.render(canvas);
@@ -1793,6 +1870,7 @@ class IslandGame extends FlameGame {
         case final Placement p:
           if (p.level >= 4) _drawLevelRing(canvas, p);
           _drawBuilding(canvas, p, l);
+          if (weatherShown && weather.wet > 0) _drawRoofShine(canvas, p);
           if (p.level > 1 && !lowDetail) _drawLevelSparkle(canvas, p);
         case final CreatureActor a:
           _drawCreature(canvas, a, l);
@@ -1803,6 +1881,16 @@ class IslandGame extends FlameGame {
           if (low.contains(IslandGrid.cellIndex(x.toInt(), y.toInt()))) groundArt.highCell(canvas, grid, x.toInt(), y.toInt(), filter, l.glow);
       }
     }
+  }
+
+  void _drawRoofShine(Canvas canvas, Placement p) {
+    final d = catalog[p.defId]!, meta = metaFor(d), mask = _masks[d.id];
+    if (meta == null || mask == null || d.category == 'paths' || d.category == 'water') return;
+    final shape = _roofs[d.id] ??= roofPoints(mask.at);
+    final centre = _middleOf(p, d), scale = kTileW / meta.tileW, side = meta.res.toDouble();
+    weatherPaint.roof(canvas, [
+      for (final u in shape) centre + Offset((u.dx * side - meta.anchorX) * (p.flipped ? -scale : scale), (u.dy * side - meta.anchorY) * scale),
+    ], weather.wet, calm ? 0 : weather.rain, _t, p.id);
   }
 
   bool _coveredLater(List<DepthBox> all, int i, FoundItem f) {
@@ -2072,6 +2160,10 @@ class IslandGame extends FlameGame {
         ..color = Color.fromRGBO(0, 0, 0, (l.glow * (calm ? 0.8 : 0.76 + 0.07 * math.sin(time * 1.9 + a.x))).clamp(0, 1)));
     }
     canvas.restore();
+    if (weatherShown && weather.rain > 0.15 && a.stop != Stop.shelter && a.mode != CreatureMode.held && _leaves < weatherBudget.leaves) {
+      _leaves++;
+      WeatherPainter.leaf(canvas, feet - Offset(-4, 58 + hopY), ((weather.rain - 0.15) / 0.3).clamp(0.0, 1.0), step?.tilt ?? 0, light);
+    }
     if (!photoMode) _drawSign(canvas, a);
   }
 

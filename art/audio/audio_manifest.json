@@ -1,8 +1,8 @@
 {
  "app": "LUMI",
  "version": "1.4.0",
- "total": 78,
- "ready": 75,
+ "total": 80,
+ "ready": 77,
  "partial": 0,
  "missing": 3,
  "files": [
@@ -149,6 +149,32 @@
    "license": "VidAssets 免費方案：可用於自己的專案，需標示「Music/SFX by VidAssets — https://vidassets.io」，不可單獨散布音檔",
    "qc_pass": true,
    "qc_fail": []
+  },
+  {
+   "file": "assets/audio/ambience/amb_soft_rain.ogg",
+   "category": "ambience",
+   "duration_s": 48.0,
+   "loop": true,
+   "plugin": "LUMI",
+   "status": "ready",
+   "sample_rate": 44100,
+   "channels": 2,
+   "lufs": -24.0,
+   "source": "LUMI 原創：art/audio/compose_ambience.py 以程式合成（無取樣、無外部素材）",
+   "license": "專案自有原創，可公開散布"
+  },
+  {
+   "file": "assets/audio/ambience/amb_dawn_mist.ogg",
+   "category": "ambience",
+   "duration_s": 56.0,
+   "loop": true,
+   "plugin": "LUMI",
+   "status": "ready",
+   "sample_rate": 44100,
+   "channels": 2,
+   "lufs": -24.0,
+   "source": "LUMI 原創：art/audio/compose_ambience.py 以程式合成（無取樣、無外部素材）",
+   "license": "專案自有原創，可公開散布"
   },
   {
    "file": "assets/audio/creatures/sfx_creature_greet.ogg",

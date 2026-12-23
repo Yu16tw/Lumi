@@ -14,6 +14,7 @@ import '../core/models.dart';
 import '../core/services.dart';
 import '../core/store.dart';
 import '../core/version.dart';
+import '../core/weather.dart';
 import '../data.dart';
 import '../widgets/book_button.dart';
 import '../widgets/med_notice.dart';
@@ -388,6 +389,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       const SectionTitle('聲音'),
       _card([
         _switch('全部靜音', '只影響 App 裡的聲音，提醒通知照常響', p.audioMuted, (v) => audio?.setMuted(v) ?? p.setAudioMuted(v), key: const Key('audio-mute')),
+        _switch('環境音', '風聲、雨聲與身邊的聲音；關掉後音量會記住', p.ambienceOn, (v) => audio?.setAmbienceOn(v) ?? p.setAmbienceOn(v), key: const Key('ambience-on')),
         for (final t in AudioTrack.values)
           _slider(audioTrackNames[t]!, p.audioVolume(t.name), (v) => set(t, v), key: Key('audio-${t.name}'), enabled: !p.audioMuted),
       ]),
@@ -411,6 +413,13 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         const Text('空島時間', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
         const SizedBox(height: 6),
         _choices(const {'auto': '跟隨現實', 'dawn': '固定晨曦', 'day': '白天', 'dusk': '黃昏', 'night': '星空'}, p.islandTime, p.setIslandTime),
+        const SizedBox(height: 12),
+        _switch('顯示空島天氣', '晴光、細雨和晨霧；只是風景，不影響任何收穫和提醒', p.weatherShown, p.setWeatherShown, key: const Key('weather-show')),
+        const Text('天氣預覽', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+        const SizedBox(height: 6),
+        _choices({for (final e in weatherChoiceNames.entries) e.key.name: e.value}, p.weatherMode, p.setWeatherMode),
+        const SizedBox(height: 4),
+        const Text('固定一種天氣方便看看和拍照，下次走進空島時生效。', style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
         const SizedBox(height: 10),
         OutlinedButton.icon(
           key: const Key('replay-tour'),

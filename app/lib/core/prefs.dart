@@ -30,12 +30,15 @@ class Prefs {
     'tour_step',
     'book_tour_seen',
     'med_notice_seen',
+    'weather_show',
+    'weather_mode',
+    'ambience_on',
   };
 
   static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step'};
   static const _switches = {
     'onboarded', 'audio_muted', 'island_notices', 'far_low_fps', 'haptics', 'reduced_motion', 'high_contrast', //
-    'minimap_open', 'book_tour_seen', 'med_notice_seen',
+    'minimap_open', 'book_tour_seen', 'med_notice_seen', 'weather_show', 'ambience_on',
   };
 
   final SharedPreferences sp;
@@ -158,6 +161,18 @@ class Prefs {
   /// "Only a personal record, no medical advice" has been read.
   bool get medNoticeSeen => sp.getBool('med_notice_seen') ?? false;
   Future<void> setMedNoticeSeen(bool v) => sp.setBool('med_notice_seen', v);
+
+  // ---- 1.5.0: island weather (read with a fallback, nothing to migrate)
+  bool get weatherShown => sp.getBool('weather_show') ?? true;
+  Future<void> setWeatherShown(bool v) => sp.setBool('weather_show', v);
+
+  /// 'auto', 'sunny', 'rain' or 'mist'.
+  String get weatherMode => sp.getString('weather_mode') ?? 'auto';
+  Future<void> setWeatherMode(String v) => sp.setString('weather_mode', v);
+
+  /// Ambient sounds as a whole; the volume slider keeps its value.
+  bool get ambienceOn => sp.getBool('ambience_on') ?? true;
+  Future<void> setAmbienceOn(bool v) => sp.setBool('ambience_on', v);
 
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);

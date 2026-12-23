@@ -81,10 +81,10 @@ void main() {
       await audio.init(bundle: FileBundle(), bundled: ready);
     });
 
-    test('the manifest matches art/audio: 78 sounds, only music pieces may still be missing', () {
+    test('the manifest matches art/audio: 80 sounds, only music pieces may still be missing', () {
       final src = jsonDecode(File('../art/audio/audio_manifest.json').readAsStringSync()) as Map<String, dynamic>;
       expect({for (final f in src['files'] as List) (f as Map)['file']}, {for (final f in audio.files.values) f.asset});
-      expect(audio.files, hasLength(78));
+      expect(audio.files, hasLength(80));
       // art/pipeline/import_bgm.py marks a piece as ready once the owner has put one in
       expect({'bgm_dawn', 'bgm_dusk', 'bgm_night'}, containsAll(audio.files.values.where((f) => !f.ready).map((f) => f.id)));
     });
@@ -202,6 +202,58 @@ void main() {
       expect(fake.loops[LoopSlot.spot]!.$1, endsWith('amb_garden_windchime.ogg'));
       await audio.surroundings(const {});
       expect(fake.loops.keys, isNot(contains(LoopSlot.spot)));
+      expect(fake.loops[LoopSlot.ambience]!.$2, closeTo(0.5, 1e-6));
+    });
+
+    test('rain fades in over the ambience, mist takes its place, and a clear sky ends both', () async {
+      final slow = AudioService(prefs, fake, crossfade: const Duration(seconds: 2));
+      await slow.init(bundle: FileBundle(), bundled: ready);
+      addTearDown(slow.dispose);
+      await slow.scene('day');
+      await slow.advance(const Duration(seconds: 3));
+      await slow.weather(rain: 1);
+      await slow.advance(const Duration(milliseconds: 100));
+      expect(fake.loops[LoopSlot.weather]!.$2, lessThan(0.1), reason: 'no sudden rain');
+      await slow.advance(const Duration(seconds: 3));
+      expect(fake.loops[LoopSlot.weather]!.$1, endsWith('amb_soft_rain.ogg'));
+      expect(fake.loops[LoopSlot.weather]!.$2, closeTo(0.5, 1e-6));
+      expect(fake.loops[LoopSlot.ambience]!.$2, closeTo(0.5 * 0.4, 1e-6));
+      // standing by the fountain as well: the quieter of the two wishes wins
+      await slow.surroundings({'amb_water_fountain': 1});
+      await slow.advance(const Duration(seconds: 3));
+      expect(fake.loops[LoopSlot.ambience]!.$2, closeTo(0.5 * 0.4, 1e-6));
+
+      await slow.weather(mist: 1);
+      await slow.advance(const Duration(milliseconds: 500));
+      expect(fake.lanes.keys.where((k) => k.startsWith('weather')), hasLength(2), reason: 'a crossfade');
+      await slow.advance(const Duration(seconds: 3));
+      expect(fake.loops[LoopSlot.weather]!.$1, endsWith('amb_dawn_mist.ogg'));
+      await slow.weather();
+      await slow.surroundings(const {});
+      await slow.advance(const Duration(seconds: 3));
+      expect(fake.loops.keys, isNot(contains(LoopSlot.weather)));
+      expect(fake.loops[LoopSlot.ambience]!.$2, closeTo(0.5, 1e-6));
+      await slow.stopScene();
+      await slow.advance(const Duration(seconds: 3));
+    });
+
+    test('the ambience switch silences only ambient sounds and keeps the volume', () async {
+      await audio.scene('day');
+      await audio.weather(rain: 1);
+      await audio.setAmbienceOn(false);
+      expect(fake.loops.keys, [LoopSlot.bgm]);
+      expect(prefs.audioVolume('ambience'), 50);
+      await audio.setAmbienceOn(true);
+      expect(fake.loops.keys, containsAll([LoopSlot.ambience, LoopSlot.weather]));
+      expect(fake.loops[LoopSlot.weather]!.$2, closeTo(0.5, 1e-6));
+    });
+
+    test('a build without the rain file stays quiet and keeps the ambience', () async {
+      final bare = AudioService(prefs, fake, crossfade: Duration.zero);
+      await bare.init(bundle: FileBundle(), bundled: {for (final f in ready) if (!f.contains('amb_soft_rain')) f});
+      await bare.scene('day');
+      await bare.weather(rain: 1);
+      expect(fake.loops.keys, isNot(contains(LoopSlot.weather)));
       expect(fake.loops[LoopSlot.ambience]!.$2, closeTo(0.5, 1e-6));
     });
 
