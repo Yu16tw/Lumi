@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
+from PIL import Image  # noqa: E402
 from scipy.ndimage import gaussian_filter, map_coordinates  # noqa: E402
 from scipy.spatial import ConvexHull, cKDTree  # noqa: E402
 
@@ -34,6 +35,7 @@ GRASS = ("#A9D197", "#B6DA9D", "#CBE1A8", "#AFD8B6")          # deep, lime, butt
 PASTEL = ("#EFE4DA", "#E9D3DB", "#D8D0EA", "#EFDDC4", "#CFDCEC", "#E9D0C6")
 MOSS = ("#A2CE90", "#B8DB9F", "#92C48A", "#B0D9BB")
 WATER = ("PondWater", "PondBed")
+PAVED = ("path_tile", "plaza")                                 # the paving is the building itself: it stays
 S45 = math.sqrt(0.5)
 
 
@@ -156,6 +158,29 @@ def outline(obs, z0):
     return np.concatenate([a + (b - a) * np.linspace(0, 1, 24, endpoint=False)[:, None] for a, b in zip(h, np.roll(h, -1, 0))]), h
 
 
+def low_things(obs, z0):
+    """What lies flat on the ground (cobbles, paving, petals) and points on it: grass must not cover it."""
+    pts, low, dg = [], [], bpy.context.evaluated_depsgraph_get()
+    for o in obs:
+        if o.type != "MESH" or o.name.startswith(WATER):
+            continue
+        n = len(o.evaluated_get(dg).data.vertices)
+        if not n:
+            continue
+        v = np.empty(n * 3)
+        o.evaluated_get(dg).data.vertices.foreach_get("co", v)
+        m = np.array(o.matrix_world)
+        v = v.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+        if z0 - 0.03 < v[:, 2].max() < z0 + 0.075:
+            lo, hi = v[:, :2].min(0), v[:, :2].max(0)
+            a = [np.linspace(p, q, max(2, int((q - p) / 0.02) + 1)) for p, q in zip(lo, hi)]
+            q = np.stack(np.meshgrid(*a), -1).reshape(-1, 2)          # filled: a big paver has vertices only at its rim
+            h = v[:, :2][ConvexHull(v[:, :2]).vertices] if n > 3 and min(hi - lo) > 1e-4 else None
+            low.append(o)
+            pts += [v[:, :2]] + ([q[inside(h, q[:, 0], q[:, 1])]] if h is not None else [])
+    return np.concatenate(pts) if pts else None, low
+
+
 def inside(h, x, y):
     ok = np.ones(np.shape(x), bool)
     for a, b in zip(h, np.roll(h, -1, 0)):
@@ -172,15 +197,19 @@ def house(bid, out, spp, frames=None):
     bd = BT.build(spec)
     bd.animate(0.0)
     bpy.context.view_layer.update()
-    ground = [o for o in bpy.data.objects if o.name.startswith(("Plinth", "Paver", "Step"))]
+    paved = spec["base_mesh"] in PAVED
+    ground = [o for o in bpy.data.objects if o.name.startswith("Plinth" if paved else ("Plinth", "Paver", "Step"))]
     body = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE", "CURVES") and o not in ground and not o.hide_render and o.name in scn.objects
             and not any(c.name.startswith("Scatter_") for c in o.users_collection)]
     z0 = 0.12
+    flat, low = low_things(body, z0)
     ring, hull = outline([o for o in body if not o.name.startswith(("Smoke",))], z0)
     # 1. which pixels are ground (and grew on it), for every picture of the animation: smoke, flags and wheels
     #    pass in front of the ground. Only the alpha counts, so the light does not bounce.
     for o in ground:
         o.is_holdout = True
+        for m in [m for m in o.modifiers if m.type == "NODES"]:       # its moss may lean over a paver or a wall: no holes there
+            o.modifiers.remove(m)
     count = frames or spec["frame_count"]
     scn.cycles.samples, bounces, scn.cycles.max_bounces = 24, scn.cycles.max_bounces, 0
     for i in range(count):
@@ -215,17 +244,21 @@ def house(bid, out, spp, frames=None):
     d = tree.query(np.c_[X.ravel(), Y.ravel()])[0].reshape(X.shape)
     d[inside(hull, X, Y)] = 0
     a = np.arctan2(Y, X)
-    wide = 0.30 + 0.24 * (field(np.cos(a) * 1.1, np.sin(a) * 1.1, 0.5, 21) - 0.5) * 2
+    wide = 0.20 if paved else 0.30 + 0.24 * (field(np.cos(a) * 1.1, np.sin(a) * 1.1, 0.5, 21) - 0.5) * 2
     k = fur.smoothstep(1.0, 0.0, d / np.maximum(wide, 0.12))
     Z = z0 * k + cushions(X, Y) - 0.012
+    thin = None
+    if flat is not None:                                              # the lawn sinks under flat things and leaves them open
+        near = cKDTree(flat)
+        Z -= 0.045 * fur.smoothstep(0.035, 0.006, near.query(np.c_[X.ravel(), Y.ravel()])[0].reshape(X.shape))
+        thin = lambda p, *_: fur.smoothstep(0.0, 0.010, near.query(p[:, :2])[0])
     wet = [o for o in body if o.name.startswith(WATER)]             # a pond lies in the ground: no lawn on the water
     dry = np.ones(X.shape, bool)
     if wet:
         dry = ~inside(outline(wet, z0)[1], X, Y)
         Z = np.where(dry, Z, 0.0)
     mound = sheet("Mound", X, Y, Z, (d < wide + 0.16) & dry)
-    edge = lambda p: tree.query(p[:, :2])[0] - (0.30 + 0.24 * (field(np.cos(np.arctan2(p[:, 1], p[:, 0])) * 1.1, np.sin(np.arctan2(p[:, 1], p[:, 0])) * 1.1, 0.5, 21) - 0.5) * 2)
-    plush(mound, 34000, seed=2)
+    plush(mound, 34000, seed=2, thin=thin)
     rng = np.random.default_rng(spec["seed"] if "seed" in spec else 11)
     door = np.array([S45, -S45])
     top = lambda x, y: float(map_coordinates(Z, [[(y + R) / 0.012], [(x + R) / 0.012]], order=1, mode="nearest")[0])
@@ -236,6 +269,8 @@ def house(bid, out, spp, frames=None):
         th = math.tau * (i + rng.uniform(-0.3, 0.3)) / 46
         u = np.array([math.cos(th), math.sin(th)])
         front = float(u @ door)
+        if spec["base_mesh"] == "path_tile":                          # paths continue on all sides
+            break
         if front > 0.955 or (spec["is_walkable"] and front < -0.955):  # arches and bridges are open on both sides
             continue
         full = 0.35 + 0.65 * max(0.0, math.sin(3 * th + 0.8)) ** 0.7
@@ -255,6 +290,8 @@ def house(bid, out, spp, frames=None):
     K.scatter(mound, "flowers", density=34, seed=6, min_nz=0.6, noise_lo=0.56, noise_scale=1.7, scale=(0.45, 0.75))
     for o in body:
         o.visible_camera = False
+    for o in low:                                                     # no black gaps between pavers
+        o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
     scn.cycles.samples = spp
     ortho = cam.data.ortho_scale
     grow = 1.30                                                      # the garden may be wider than the picture of the building
@@ -265,7 +302,14 @@ def house(bid, out, spp, frames=None):
     for o in body:
         o.visible_camera = True
         o.is_holdout = True
-    render(os.path.join(out, "garden_front.png"))
+    # the part in front of the building has the same light: only its outline is new
+    scn.cycles.samples, scn.cycles.max_bounces = 24, 0
+    path = os.path.join(out, "garden_front.png")
+    render(path)
+    a = np.asarray(Image.open(path).convert("RGBA"))[..., 3]
+    im = np.array(Image.open(os.path.join(out, "garden_under.png")).convert("RGBA"))
+    im[..., 3] = np.minimum(a, im[..., 3])
+    Image.fromarray(im).save(path)
     side = scn.render.resolution_x
     json.dump(dict(id=bid, footprint=[n, n], tile_w_px=meta["tile_w_px"] * 1.5, resolution_px=side,
                    anchor_px=[side / 2, (0.5 + (meta["anchor_px"][1] / res - 0.5) / grow) * side], bushes=balls,
