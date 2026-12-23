@@ -1,80 +1,126 @@
 #!/usr/bin/env python3
-"""Four little pieces for dawn, day, dusk and night, written for LUMI and played by
-this script: sine pads, a music box and a soft bass. No samples, no loops and no
-melody from anywhere else, so all rights belong to LUMI: All Rights Reserved.
+"""The music of LUMI, "The Music Box on the Clouds": one theme, four
+arrangements (dawn, day, dusk, night), each split into layers the app mixes
+while it plays. The notes are read from docs/music_box_score.md, so the score
+and the sound cannot drift apart. No samples, no drums. All Rights Reserved,
+for LUMI only.
 
-    python art/audio/compose_bgm.py            # writes app/assets/audio/bgm/
+    python art/audio/compose_bgm.py            # writes app/assets/audio/bgm/ and checks it
+    python art/audio/compose_bgm.py --check    # only checks what is there
     python art/audio/compose_bgm.py --out DIR  # somewhere else
 
-Needs numpy and ffmpeg. The pieces loop without a seam because everything that
-rings past the end (notes and room) is folded back to the beginning.
+Needs numpy, scipy and ffmpeg. Every piece is 40 bars of 3/4: gate (2) - theme
+(16) - interlude (4) - theme (16) - gate (2). The two gates are the same notes,
+and what rings past the end is folded back to the beginning, so it loops.
 """
 import argparse
+import functools
+import json
 import os
+import re
 import sys
 
 import numpy as np
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "art", "pipeline"))
-import import_bgm as BGM  # noqa: E402  (loudness meter and checks)
+import import_bgm as BGM  # noqa: E402  (ffmpeg and the loudness meter)
+import instruments as I  # noqa: E402
 
-SR = BGM.SR
-NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+SR = I.SR
+SCORE = os.path.join(ROOT, "docs", "music_box_score.md")
+BARS = 40
+T1, T2 = 2, 22                      # first bar (counted from 0) of the two themes
+GATE = (0, 1, 38, 39)
+LUFS, PEAK = -18.0, -1.5
 
-
-def hz(note):
-    """'F#4' -> frequency."""
-    step = NAMES[note[0]] + note.count("#") - note[1:].count("b")
-    return 440.0 * 2 ** ((step + 12 * (int(note[-1]) + 1) - 69) / 12)
-
-
-# one chord per bar: bass note, then the notes of the pad
 PIECES = {
-    "dawn": dict(bpm=72, seed=11, bell=0.20, pad=0.085, every=0.5, chance=0.72, chords=[
-        ("F2", "A3 C4 E4"), ("E2", "G3 C4 E4"), ("D2", "A3 C4 F4"), ("Bb1", "A3 D4 F4"),
-        ("F2", "A3 C4 F4"), ("A1", "A3 C4 E4"), ("Bb1", "Bb3 D4 F4"), ("C2", "G3 D4 E4")]),
-    "day": dict(bpm=84, seed=19, bell=0.21, pad=0.075, every=0.5, chance=0.78, chords=[
-        ("C2", "G3 C4 E4"), ("A1", "A3 C4 E4"), ("F2", "A3 C4 E4"), ("G2", "B3 D4 G4"),
-        ("E2", "G3 B3 E4"), ("A1", "G3 C4 E4"), ("F2", "A3 D4 F4"), ("G2", "B3 D4 E4")]),
-    "dusk": dict(bpm=64, seed=23, bell=0.17, pad=0.11, every=0.5, chance=0.55, chords=[
-        ("G2", "B3 D4 F#4"), ("F#2", "A3 C#4 E4"), ("E2", "G3 B3 D4"), ("D2", "F#3 A3 C#4"),
-        ("G2", "B3 D4 F#4"), ("A2", "C#4 E4 G4"), ("B1", "A3 D4 F#4"), ("A1", "G3 B3 E4")]),
-    "night": dict(bpm=52, seed=37, bell=0.14, pad=0.12, every=1.0, chance=0.5, chords=[
-        ("C2", "E3 G3 B3"), ("A1", "E3 G3 C4"), ("F2", "E3 A3 C4"), ("G2", "D3 G3 E4"),
-        ("E2", "D3 G3 B3"), ("A1", "E3 G3 C4"), ("D2", "F3 A3 C4"), ("G1", "D3 F3 B3")]),
+    "dawn": dict(bpm=72, chords="chords_dawn", layers=("main", "bed", "pulse"), room=(2.4, .25), seed=101),
+    "day": dict(bpm=84, chords="chords_day", layers=("main", "bed", "pulse"), room=(2.0, .22), seed=103),
+    "dusk": dict(bpm=63, chords="chords_dusk", layers=("main", "bed"), room=(3.0, .32), seed=107),
+    "night": dict(bpm=54, chords="chords_night", layers=("main", "bed"), room=(3.8, .38), seed=109),
 }
-ROUNDS = 3  # the eight bars are played three times, the music box differently each time
+# how loud each layer is, compared with the whole piece
+BALANCE = {"main": -3.0, "bed": -6.0, "pulse": -14.0}
+QUALITY = {"main": 5, "bed": 5, "pulse": 4}      # lower settings leave a tick at the loop point
 
 
-def voice(f, seconds, partials, attack, decay=None, release=0.0):
-    t = np.arange(int(seconds * SR)) / SR
-    x = sum(a * np.sin(2 * np.pi * f * k * t + k) * (1 if decay is None else np.exp(-t * d / decay)) for k, a, d in partials)
-    env = np.minimum(1, t / attack)
-    if release:
-        env *= np.clip((seconds - t) / release, 0, 1)
-    else:
-        env *= np.clip((seconds - t) / 0.05, 0, 1)
-    return x * env
+def blocks(path=SCORE):
+    """The ```score blocks of the score: id -> (kind, text)."""
+    text = open(path, encoding="utf-8").read()
+    return {m[1]: (m[2], m[3]) for m in re.finditer(r"```score id=(\w+)(?: kind=(\w+))?[^\n]*\n(.*?)```", text, re.S)}
 
 
-def lay(mix, x, at, pan=0.0):
-    """Adds a mono note at [at] seconds; what runs over the end comes back at the start."""
-    i = (int(at * SR) + np.arange(len(x))) % len(mix)
-    left, right = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
-    np.add.at(mix[:, 0], i, x * left)
-    np.add.at(mix[:, 1], i, x * right)
+def bars_of(text):
+    return [b.split() for b in text.replace("\n", " ").split("|") if b.strip()]
+
+
+def melody(text):
+    """16 bars of [(beat in the bar, MIDI note, beats)]."""
+    out = []
+    for bar in bars_of(text):
+        at, notes = 0.0, []
+        for item in bar:
+            name, beats = item.split(":")
+            beats = float(beats)
+            if name != "r":
+                notes.append((at, I.midi(name), beats))
+            at += beats
+        assert abs(at - 3) < 1e-9, bar
+        out.append(notes)
+    assert len(out) == 16
+    return out
+
+
+def chord_bars(text):
+    """Bars of [(beat, chord name, beats)]."""
+    out = []
+    for bar in bars_of(text):
+        at, names = 0.0, []
+        for item in bar:
+            name, _, beats = item.partition(":")
+            beats = float(beats) if beats else 3.0
+            names.append((at, name, beats))
+            at += beats
+        out.append(names)
+    return out
+
+
+def voicings(text):
+    out = {}
+    for line in text.strip().split("\n"):
+        name, rest = line.split("=")
+        bass, upper = rest.split("|")
+        out[name.strip()] = (I.midi(bass.strip()), [I.midi(n) for n in upper.split()])
+    return out
+
+
+class Layer:
+    """One stem: notes are laid on a ring, so tails come back at the start."""
+
+    def __init__(self, samples):
+        self.dry = np.zeros((samples, 2))
+        self.far = np.zeros((samples, 2))    # what gets twice the room (the horn)
+
+    def lay(self, x, at, level=1.0, pan=0.0, far=False):
+        buf = self.far if far else self.dry
+        i = (int(round(at * SR)) + np.arange(len(x))) % len(buf)
+        np.add.at(buf[:, 0], i, x * level * np.cos((pan + 1) * np.pi / 4))
+        np.add.at(buf[:, 1], i, x * level * np.sin((pan + 1) * np.pi / 4))
 
 
 def room(x, seconds, wet, seed):
-    """A soft hall: decaying noise, convolved around the loop."""
+    """A soft hall, convolved around the loop. The same seed for every layer of a
+    piece, so the layers add up to exactly the hall of the whole."""
     n = int(seconds * SR)
     rng = np.random.default_rng(seed)
     t = np.arange(n) / SR
     out = np.empty_like(x)
     for c in range(2):
         ir = rng.standard_normal(n) * np.exp(-t * 4.0 / seconds)
-        ir = np.convolve(ir, np.ones(12) / 12, "same")
+        ir = np.convolve(ir, np.ones(12) / 12, "same") * np.clip(t / .012, 0, 1)
         ir /= np.sqrt((ir ** 2).sum())
         full = np.zeros(len(x))
         full[:n] = ir
@@ -82,54 +128,299 @@ def room(x, seconds, wet, seed):
     return x * (1 - wet) + out * wet
 
 
-def piece(p):
+@functools.lru_cache(maxsize=None)
+def play(instrument, note, seconds, **kw):
+    return getattr(I, instrument)(I.hz(note), seconds, **kw)
+
+
+def arrange(name, score=None, gate_level=(1.0, 1.0)):
+    """The dry layers of one piece. [gate_level] is how firmly the opening and the
+    closing gate are played (see [settle])."""
+    p = PIECES[name]
+    score = score or blocks()
     beat = 60 / p["bpm"]
-    bar = 4 * beat
-    bars = p["chords"] * ROUNDS
-    mix = np.zeros((int(round(len(bars) * bar * SR)), 2))
+    bar = 3 * beat
+    samples = int(round(BARS * bar * SR))
+    layers = {k: Layer(samples) for k in p["layers"]}
+    main, bed, pulse = layers["main"], layers["bed"], layers.get("pulse")
+    theme = melody(score["theme_night" if name == "night" else "theme"][1])
+    voice = voicings(score["voicings"][1])
+    body = chord_bars(score[p["chords"]][1])
+    gate, between = [[(0.0, "Cadd9", 3.0)]], chord_bars("Fmaj7 | C/E | Dm7 | Gsus4")
+    chords = gate * 2 + body + between + body + gate * 2
+    assert len(chords) == BARS
     rng = np.random.default_rng(p["seed"])
-    last = 1
-    for i, (bass, chord) in enumerate(bars):
-        start = i * bar
-        for j, n in enumerate(chord.split()):
-            f = hz(n)
-            for detune, pan in ((0.9985, -0.45), (1.0015, 0.45)):
-                lay(mix, p["pad"] * voice(f * detune, bar + 1.4, [(1, 1.0, 1), (2, 0.16, 1), (3, 0.05, 1)], 1.3, release=1.5), start, pan * (1 if j % 2 else -1))
-        lay(mix, 0.17 * voice(hz(bass), bar, [(1, 1.0, 1), (2, 0.2, 1)], 0.12, decay=bar * 0.8, release=0.4), start)
-        # the music box walks up and down the chord, an octave or two higher
-        ladder = sorted(hz(n) * m for n in chord.split() for m in (2, 4))
-        steps = int(round(4 / p["every"]))
-        for s in range(steps):
-            strong = s == 0
-            if not strong and rng.random() > p["chance"]:
-                continue
-            last = int(np.clip(last + rng.choice([-2, -1, 1, 1, 2]), 0, len(ladder) - 1))
-            soft = 1.0 if strong else 0.55 + 0.3 * rng.random()
-            x = voice(ladder[last], 2.6, [(1, 1.0, 1), (2.0, 0.30, 1.8), (3.01, 0.10, 3.0), (4.2, 0.05, 5.0)], 0.004, decay=0.75)
-            lay(mix, p["bell"] * soft * x, start + s * p["every"] * beat + rng.random() * 0.012, float(rng.uniform(-0.35, 0.35)))
-    return room(mix, 2.8, 0.30, p["seed"] + 1)
+
+    def put(layer, instrument, note, b, at, beats, level=1.0, pan=0.0, human=True, far=False, **kw):
+        """A note in bar [b] at beat [at]. A fixed seed moves it a little in time
+        and strength; the gates are never touched."""
+        t, v = b * bar + at * beat, level
+        if b in GATE:
+            v *= gate_level[0] if b < 2 else gate_level[1]
+            if at == 0 and b in (0, 38) and instrument in ("harp", "piano"):
+                t += .1                              # nothing is plucked on the joint itself
+        elif human:
+            t += rng.uniform(-.012, .012)
+            v *= rng.uniform(.92, 1.08)
+        layer.lay(play(instrument, int(note), round(beats * beat, 4), **kw), t, v, pan, far)
+
+    def tones(b, at=0.0):
+        """Bass note and upper voicing of the chord sounding at [at] in bar [b]."""
+        chord = [c for c in chords[b] if c[0] <= at + 1e-9][-1][1]
+        return voice[chord]
+
+    def sing(layer, instrument, start, which, octave, level, pan=0.0, **kw):
+        for i in which:
+            for at, m, beats in theme[i]:
+                put(layer, instrument, m + 12 * octave, start + i, at, beats, level, pan, **kw)
+
+    phrase_end = (3, 7, 11, 15)
+
+    if name == "dawn":
+        sing(main, "music_box", T1, range(16), 1, .30, -.1)
+        for i in phrase_end:                                   # the recorder answers
+            put(main, "recorder", tones(T1 + i)[1][-1] + 12, T1 + i, 1.0, 1.8, .11, .3)
+        sing(main, "music_box", T2, list(range(4)) + list(range(12, 16)), 1, .30, -.1)
+        sing(main, "recorder", T2, range(4, 12), 1, .22, .15)
+        for b in range(BARS):
+            bass, up = tones(b)
+            soft = .65 + .35 * min(1.0, (b - T1) / 4) if T1 <= b < T1 + 4 else (.65 if b < T1 else 1.0)
+            if b in GATE:
+                soft = .65
+            for at, m in ((0, bass), (.5, bass + 7), (1, bass + 12), (2, up[-1] + (12 if up[-1] < bass + 15 else 0))):
+                put(bed, "harp", m, b, at, 1.0, .16 * soft, -.25)
+            for at, chord, beats in chords[b]:
+                for j, m in enumerate(voice[chord][1]):
+                    put(bed, "strings", m, b, at, beats, .060 * soft, (-.4, 0, .4)[j % 3], human=False, attack=.9)
+            if b not in GATE:
+                put(pulse, "harp", bass, b, 0, .8, .2, .1, decay=.6)
+
+    if name == "day":
+        sing(main, "music_box", T1, range(16), 1, .28, -.15)
+        scale = [I.midi(n + str(o)) for o in (3, 4, 5, 6) for n in "CDEFGAB"]
+        for i in range(8, 12):                                 # the flute walks under the B phrase
+            for at, m, beats in theme[i]:
+                low = scale[scale.index(m + 12) - 2]
+                put(main, "flute", low, T1 + i, at, beats, .085, .25)
+        sing(main, "flute", T2, range(16), 1, .20, .1)
+        for i in phrase_end:                                   # the box only echoes the ends
+            for at, m, beats in theme[i][-2:]:
+                put(main, "music_box", m + 12, T2 + i, at + .5, beats, .11, -.35)
+        for i in phrase_end:
+            top = [n + 24 for n in tones(T1 + i, 2.0)[1]]
+            top = [n for n in top if I.midi("C6") <= n <= I.midi("G6")] or [I.midi("C6")]
+            put(main, "celesta", top[-1], T1 + i, 2.0, 1.0, .09, .4)
+            put(main, "windchime", top[0], T2 + i, 2.0, 1.0, .045, -.4)
+        for b in range(BARS):
+            bass, up = tones(b)
+            tenth = up[-1] + (12 if up[-1] < bass + 15 else 0)
+            for k in range(6):
+                m = (tones(b, k / 2)[0], tones(b, k / 2)[0] + 7, tones(b, k / 2)[0] + 12, tenth, bass + 12, bass + 7)[k]
+                put(bed, "harp", m, b, k / 2, .6, .13, -.25, decay=1.1)
+            for at, chord, beats in chords[b]:
+                for j, m in enumerate(voice[chord][1]):
+                    put(bed, "strings", m, b, at, beats, .055, (-.4, 0, .4)[j % 3], human=False, attack=.6)
+            if b not in GATE:
+                low = bass
+                while low < I.midi("F2"):
+                    low += 12
+                put(pulse, "pizz", low, b, 0, .9, .3, .15)
+                if b % 2:
+                    put(pulse, "pizz", low + 7, b, 2.0, .9, .18, .15)
+
+    if name == "dusk":
+        for start in (T1, T2):
+            sing(main, "bowed", start, range(16), -1, .16, -.05)
+        sing(main, "music_box", T2, range(12, 16), 1, .085, .35)
+        for b in range(BARS):
+            for at, chord, beats in chords[b]:
+                bass, up = voice[chord]
+                sounding = [m for s in (T1, T2) if s <= b < s + 16 for _, m, _ in theme[b - s]]
+                low = bass - 12 if any(m - 12 == bass for m in sounding) else bass
+                right = [n + 12 if n < I.midi("C4") else n for n in up]
+                for k, m in enumerate((low, sorted(right)[0], sorted(right)[-1])):
+                    if at + k < at + beats:
+                        put(bed, "piano", m, b, at + k, 1.0, (.17, .11, .10)[k], (-.2, .1, .3)[k])
+            if b % 2 == 0:                                      # the horn, far across the island
+                bass = tones(b)[0]
+                m = bass % 12 + 48
+                while m < I.midi("G3"):
+                    m += 12
+                while m > I.midi("E4"):
+                    m -= 12
+                put(bed, "horn", m, b, 0, 6.0, .07, -.45, human=False, far=True)
+
+    if name == "night":
+        sing(main, "music_box", T1, range(16), 1, .30, -.1)
+        for i in range(16):
+            for at, m, beats in theme[i]:
+                put(main, "choir", m, T2 + i, at, beats, .34, .05, human=False,
+                    vowel="a" if m == I.midi("C5") else "u", attack=.8, seed=5)
+        put(main, "glockenspiel", I.midi("G5"), T1 + 7, 2.0, 1.0, .10, .45)
+        put(main, "glockenspiel", I.midi("E5"), T2 + 11, 2.0, 1.0, .10, -.45)
+        for b in range(0, BARS, 2):
+            bass, up = tones(b)
+            put(bed, "harp", bass, b, 0, 3.0, .18, -.2)
+            put(bed, "harp", bass + 7, b, 1.0, 3.0, .12, .2)
+            if b < T2 - 4 or b in GATE:                         # the pad stops once the choir has the tune
+                inside = [n for n in up if I.midi("G3") <= n <= I.midi("E4")]
+                for j, m in enumerate((inside or up)[:2]):      # one breath over the two bars
+                    put(bed, "choir", m, b, 0, 6.0, .62, (-.35, .35)[j], human=False, attack=1.5, seed=9)
+
+    out = {}
+    for key, layer in layers.items():
+        length, wet = p["room"]
+        out[key] = room(layer.dry, length, wet, p["seed"] + 1) + room(layer.far, length, min(1, 2 * wet), p["seed"] + 1)
+    return out
 
 
-def write(name, out, lufs=-18.0, peak=-1.5):
-    x = piece(PIECES[name])
-    for _ in range(3):
-        now, tp = BGM.loudness(x)
-        gain = min(lufs - now, peak - tp - 0.3)
-        x = x * 10 ** (gain / 20)
-    os.makedirs(out, exist_ok=True)
-    path = os.path.join(out, f"bgm_{name}.ogg")
-    BGM.ffmpeg("-v", "error", *BGM.RAW, "-c:a", "libvorbis", "-q:a", "4", "-map_metadata", "-1", "-y", path, data=x.astype(np.float32).tobytes())
-    r = BGM.check(path, lufs)
-    print(("OK  " if r["ok"] else "BAD ") + name, r)
-    return r["ok"]
+def rms(x):
+    return float(np.sqrt(np.mean(np.square(x))) + 1e-12)
+
+
+def db(a, b=1.0):
+    return float(20 * np.log10((a + 1e-12) / (b + 1e-12)))
+
+
+def limit(total, ceiling):
+    """One slow gain curve from the sum; used on every layer, so they still add up."""
+    peak = np.abs(total).max(1)
+    need = np.minimum(1.0, ceiling / (peak + 1e-12))
+    if need.min() >= 1:
+        return np.ones(len(need))
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+    g = minimum_filter1d(need, int(.02 * SR), mode="wrap")
+    return uniform_filter1d(g, int(.01 * SR), mode="wrap")
+
+
+def balance(layers):
+    """Sets the layers against each other, then ONE gain for the whole piece."""
+    reference = rms(layers["main"])
+    for key, x in layers.items():
+        loud = np.abs(x).max(1) > np.abs(x).max() * .02          # a sparse layer is judged where it plays
+        layers[key] = x * (reference * 10 ** ((BALANCE[key] - BALANCE["main"]) / 20) / rms(x[loud]))
+    ceiling = 10 ** ((PEAK - .7) / 20)
+    for _ in range(5):
+        total = sum(layers.values())
+        lufs, tp = BGM.loudness(total)
+        if abs(lufs - LUFS) < .1 and tp <= PEAK - .3:
+            break
+        g = 10 ** ((LUFS - lufs) / 20)
+        curve = limit(total * g, ceiling)[:, None] * g
+        layers = {k: v * curve for k, v in layers.items()}
+    return layers
+
+
+def encode(x, path, quality):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    BGM.ffmpeg("-v", "error", *BGM.RAW, "-c:a", "libvorbis", "-q:a", str(quality), "-map_metadata", "-1", "-y", path,
+               data=x.astype(np.float32).tobytes())
+
+
+def decode(path):
+    raw, _ = BGM.ffmpeg("-v", "error", "-i", path, "-ac", "2", "-ar", str(SR), "-f", "f32le", "-")
+    return np.frombuffer(raw, np.float32).reshape(-1, 2).astype(np.float64)
+
+
+def samples_of(name):
+    return int(round(BARS * 3 * 60 / PIECES[name]["bpm"] * SR))
+
+
+def seam_checks(x, original, name):
+    """S1 and S3-S6 of the score, on the decoded file."""
+    r = dict(samples=len(x), s1=len(x) == samples_of(name))
+    if not r["s1"]:
+        return r
+    two_bars = int(round(6 * 60 / PIECES[name]["bpm"] * SR))
+    w = int(.05 * SR)
+    ring = lambda a: np.concatenate([a[-w:], a[:w]])
+    one = lambda a: (a[-SR:], a[:SR])
+    silent = all(db(rms(part)) < -60 for part in one(x))
+    r["silent_at_seam"] = silent
+    if silent:
+        r["s3"] = r["s4"] = r["s5"] = r["s6"] = True
+        return r
+    r["wave_db"] = round(db(rms(ring(x) - ring(original)), rms(ring(original))), 1)
+    jump = lambda a: float(np.abs(np.diff(a, 2, axis=0)).max())
+    rng = np.random.default_rng(3)
+    usual = max(jump(x[i:i + 130]) for i in rng.integers(0, len(x) - 130, 200))
+    r["click"] = round(jump(np.concatenate([x[-64:], x[:64]])) / (usual + 1e-12), 2)
+    before, after = one(x)
+    r["rms_1s_db"] = round(abs(db(rms(before), rms(after))), 2)
+    r["rms_gate_db"] = round(abs(db(rms(x[:two_bars]), rms(x[-two_bars:]))), 2)
+    r.update(s3=r["wave_db"] <= -20, s4=r["click"] <= 2, s5=r["rms_1s_db"] <= 1.5, s6=r["rms_gate_db"] <= 1.0)
+    return r
+
+
+def passed(r):
+    return all(r.get(k, False) for k in ("s1", "s3", "s4", "s5", "s6"))
+
+
+def settle(name, score):
+    """Arranges, levels and checks; while the two ends differ in strength, the
+    louder gate is played a little softer (at most 1 dB a round, 3 rounds)."""
+    levels = [1.0, 1.0]
+    two_bars = int(round(6 * 60 / PIECES[name]["bpm"] * SR))
+    for round_ in range(4):
+        layers = balance(arrange(name, score, tuple(levels)))
+        total = sum(layers.values())
+        tilt = db(rms(total[:two_bars]), rms(total[-two_bars:]))
+        last = db(rms(total[-SR:]), rms(total[:SR]))
+        if (abs(tilt) <= .8 and abs(last) <= 1.3) or round_ == 3:
+            return layers, levels, round_
+        worst = tilt if abs(tilt) > .8 else -last
+        step = 10 ** (-min(1.0, abs(worst)) / 20)
+        levels[0 if worst > 0 else 1] *= step
+
+
+def check_piece(name, out, originals=None):
+    """Every layer and their sum. Without [originals] the wave check (S3) compares
+    with the file itself and is skipped."""
+    report, total, total_orig = {}, 0, 0
+    for key in PIECES[name]["layers"]:
+        path = os.path.join(out, f"bgm_{name}_{key}.ogg")
+        if not os.path.isfile(path):
+            return {key: dict(s1=False, missing=True)}, False
+        x = decode(path)
+        orig = x if originals is None else originals[key]
+        report[key] = seam_checks(x, orig, name)
+        total, total_orig = total + x, total_orig + orig
+    report["all"] = seam_checks(total, total_orig, name)
+    lufs, tp = BGM.loudness(total)
+    report["all"].update(lufs=lufs, true_peak=tp)
+    loud = abs(lufs - LUFS) <= .5 and tp <= PEAK
+    return report, loud and all(passed(r) for r in report.values())
+
+
+def compose(name, out, score):
+    layers, levels, rounds = settle(name, score)
+    for key, x in layers.items():
+        encode(x, os.path.join(out, f"bgm_{name}_{key}.ogg"), QUALITY[key])
+    report, ok = check_piece(name, out, layers)
+    print(("OK  " if ok else "BAD ") + f"{name} ({samples_of(name) / SR:.1f} s, gate fixes {rounds}: " +
+          ", ".join(f"{db(v):+.2f} dB" for v in levels) + ")")
+    for key, r in report.items():
+        print("     ", key.ljust(6), {k: v for k, v in r.items() if not re.fullmatch(r"s\d", k)},
+              "failed: " + " ".join(k for k in ("s1", "s3", "s4", "s5", "s6") if not r.get(k)) if not passed(r) else "")
+    return report, ok
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", default=os.path.join(ROOT, BGM.OUT))
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--report", help="write the numbers of every check to this JSON file")
+    ap.add_argument("pieces", nargs="*", default=[])
     a = ap.parse_args()
-    ok = [write(n, a.out) for n in PIECES]
-    sys.exit(0 if all(ok) else 1)
+    score = blocks()
+    result = {n: check_piece(n, a.out) if a.check else compose(n, a.out, score) for n in (a.pieces or PIECES)}
+    if a.check:
+        for n, (r, ok) in result.items():
+            print(("OK  " if ok else "BAD ") + n, r)
+    if a.report:
+        with open(a.report, "w") as f:
+            json.dump({n: r for n, (r, _) in result.items()}, f, indent=1, default=float)
+    sys.exit(0 if all(ok for _, ok in result.values()) else 1)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ this on the machine that builds the app, then `sync_assets.py --audio`.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -18,6 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "art", "pipeline"))
 import import_bgm as BGM  # noqa: E402
+sys.path.insert(0, HERE)
+import compose_bgm  # noqa: E402
 
 APP = os.path.join(ROOT, "app")
 AUDIO = os.path.join(APP, "assets", "audio")
@@ -33,7 +36,8 @@ def make():
     def run(script, *args):
         subprocess.run([sys.executable, os.path.join(HERE, script), *args], check=True)
 
-    run("compose_bgm.py")
+    run("compose_bgm.py")        # fails by itself if a loop point is not clean
+    run("compose_motifs.py")
     run("compose_ambience.py")
     run("compose_sfx.py")
     run("voices.py", os.path.join(AUDIO, "creatures"))
@@ -43,8 +47,19 @@ def check():
     """Every file of the manifest: there, right loudness or peak, clean ends and loop points."""
     files = json.load(open(os.path.join(HERE, "audio_manifest.json"), encoding="utf-8"))["files"]
     bad = []
+    stems = {os.path.basename(f["file"]) for f in files if re.search(r"bgm_[a-z]+_(main|bed|pulse)\.ogg$", f["file"])}
+    # the layers of the music are judged together (docs/music_box_score.md, section 5)
+    for piece in compose_bgm.PIECES:
+        report, ok = compose_bgm.check_piece(piece, os.path.join(AUDIO, "bgm"))
+        if ok:
+            all_ = report["all"]
+            print(f"bgm_{piece:23} {all_['samples'] / BGM.SR:7.2f}s {all_['lufs']:6.1f} LUFS  peak {all_['true_peak']:5.1f}  loop OK")
+        else:
+            bad.append(f"bgm_{piece}: {report}")
     for f in files:
         p, name = path_of(f["file"]), os.path.basename(f["file"])
+        if name in stems:
+            continue
         if not os.path.isfile(p):
             bad.append(f"{name}: missing")
             continue
@@ -61,6 +76,13 @@ def check():
         power = np.abs(np.fft.rfft(x[:, 0])) ** 2
         high = power[np.fft.rfftfreq(len(x), 1 / BGM.SR) > 8000].sum() / power.sum()
         seconds = len(x) / BGM.SR
+        if f["category"] == "motif":
+            # 2-4 seconds, its own level (Nimo is asleep and quieter)
+            target = -13.0 if name == "motif_nimo.ogg" else -9.0
+            peak += 20 * np.log10(np.sqrt(2))        # a mono file, upmixed by _decode, reads 3 dB low
+            if not (abs(peak - target) <= 1.0 and edge < 0.05 and high < 0.05 and 2.0 <= seconds <= 4.0):
+                bad.append(f"{name}: peak {peak:.1f} edge {edge:.3f} above 8 kHz {high:.3f} {seconds:.2f}s")
+            continue
         # not clipped, not too quiet, no click at either end, nothing shrill, short
         if not (-12 <= peak <= -4 and edge < 0.05 and high < 0.05 and 0.08 <= seconds <= 2.6):
             bad.append(f"{name}: peak {peak:.1f} edge {edge:.3f} above 8 kHz {high:.3f} {seconds:.2f}s")

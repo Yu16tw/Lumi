@@ -92,7 +92,7 @@
 - **其餘 8 隻**：仍是靜態立繪。尤莉安、薇拉、奇奇洛、諾亞、菲歐娜、帕菲、桃莉絲、妮夢都還沒開始，每隻約 1～1.5 小時。
 - 接續方式：`LUMI_PY=<有 bpy 的 python> art/pipeline/friends_run.sh pass1 yulian vera ...`（完成的會略過）。原始圖在雲端容器的 `lumi_raw`，容器回收就要重算未匯出的部分。
 - 注意：跑 `sync_assets.py` 前要先用 `compose_bgm.py` 產生音檔，否則會把三首配樂標回不可用。
-- 配樂三首（晨曦、黃昏、星空）：原創程式合成，可公開散布，來源記在 `art/audio/bgm_credits.json`。音檔不進 git，打包 APK 前跑 `python art/audio/compose_bgm.py`；網頁版聽不到。
+- 配樂三首（晨曦、黃昏、星空）：原創程式合成，保留所有權利（All Rights Reserved，僅供 LUMI 使用），來源記在 `art/audio/bgm_credits.json`。音檔不進 git，打包 APK 前跑 `python art/audio/compose_bgm.py`；網頁版聽不到。
 
 ### 4. 改動與檢查
 - 改動：`git diff f0c1b4f..feat/v1.4-management --stat`（約 55 檔）。主要是 `app/lib/core/`（hit、perf、theatre、demo_layouts、backup_code、postcard、home_widget）、`screens/`、小工具的 Kotlin 與版面、`art/audio/`、`tools/web_measure.js`。新增套件 `archive`、`crypto`。

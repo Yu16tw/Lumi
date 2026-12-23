@@ -1,13 +1,13 @@
 {
  "app": "LUMI",
  "version": "1.5.0",
- "total": 93,
- "ready": 93,
+ "total": 109,
+ "ready": 109,
  "partial": 0,
  "missing": 0,
  "files": [
   {
-   "file": "assets/audio/bgm/bgm_dawn.ogg",
+   "file": "assets/audio/bgm/bgm_dawn_main.ogg",
    "category": "bgm",
    "loop": true,
    "plugin": "art/audio/compose_bgm.py",
@@ -16,7 +16,7 @@
    "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
-   "file": "assets/audio/bgm/bgm_day.ogg",
+   "file": "assets/audio/bgm/bgm_dawn_bed.ogg",
    "category": "bgm",
    "loop": true,
    "plugin": "art/audio/compose_bgm.py",
@@ -25,7 +25,7 @@
    "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
-   "file": "assets/audio/bgm/bgm_dusk.ogg",
+   "file": "assets/audio/bgm/bgm_dawn_pulse.ogg",
    "category": "bgm",
    "loop": true,
    "plugin": "art/audio/compose_bgm.py",
@@ -34,7 +34,61 @@
    "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
-   "file": "assets/audio/bgm/bgm_night.ogg",
+   "file": "assets/audio/bgm/bgm_day_main.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_bgm.py",
+   "status": "ready",
+   "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_day_bed.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_bgm.py",
+   "status": "ready",
+   "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_day_pulse.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_bgm.py",
+   "status": "ready",
+   "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_dusk_main.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_bgm.py",
+   "status": "ready",
+   "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_dusk_bed.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_bgm.py",
+   "status": "ready",
+   "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_night_main.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_bgm.py",
+   "status": "ready",
+   "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_night_bed.ogg",
    "category": "bgm",
    "loop": true,
    "plugin": "art/audio/compose_bgm.py",
@@ -881,6 +935,96 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_lumia.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_puffy.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_fiona.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_noah.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_milulu.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_yulian.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_nimo.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_vera.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_doris.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/motifs/motif_chichiro.ogg",
+   "category": "motif",
+   "loop": false,
+   "plugin": "art/audio/compose_motifs.py",
+   "status": "ready",
+   "source": "art/audio/compose_motifs.py（LUMI 原創合成）",
    "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   }
  ]

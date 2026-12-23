@@ -1,28 +1,65 @@
 {
  "format": "lumi-audio",
  "version": 1,
+ "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）（自製聲音）",
  "note": "由 art/audio/audio_manifest.json 產生（art/pipeline/sync_assets.py）。ready=false 或檔案不在 App 裡時，AudioService 會安靜略過。",
  "files": [
   {
-   "file": "assets/audio/bgm/bgm_dawn.ogg",
+   "file": "assets/audio/bgm/bgm_dawn_main.ogg",
    "category": "bgm",
    "loop": true,
    "ready": true
   },
   {
-   "file": "assets/audio/bgm/bgm_day.ogg",
+   "file": "assets/audio/bgm/bgm_dawn_bed.ogg",
    "category": "bgm",
    "loop": true,
    "ready": true
   },
   {
-   "file": "assets/audio/bgm/bgm_dusk.ogg",
+   "file": "assets/audio/bgm/bgm_dawn_pulse.ogg",
    "category": "bgm",
    "loop": true,
    "ready": true
   },
   {
-   "file": "assets/audio/bgm/bgm_night.ogg",
+   "file": "assets/audio/bgm/bgm_day_main.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_day_bed.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_day_pulse.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_dusk_main.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_dusk_bed.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_night_main.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_night_bed.ogg",
    "category": "bgm",
    "loop": true,
    "ready": true
@@ -558,6 +595,66 @@
   {
    "file": "assets/audio/island/sfx_build_paint.ogg",
    "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_lumia.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_puffy.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_fiona.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_noah.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_milulu.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_yulian.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_nimo.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_vera.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_doris.ogg",
+   "category": "motif",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/motifs/motif_chichiro.ogg",
+   "category": "motif",
    "loop": false,
    "ready": true
   }
