@@ -148,8 +148,9 @@ void main() {
 
       // an early "done" for 20:30 moves the daily alarm to tomorrow
       await store.act(store.reminderById(med.id!)!, DateTime(2026, 12, 21, 20, 30), OccStatus.done);
-      final evening = backend.scheduled[med.id! * kSlots + 1]!;
-      expect(occKey(evening.at), '2026-12-22T20:30');
+      // tonight is done: the next evening alarm the system will ring is tomorrow's
+      final evenings = backend.forReminder(med.id!).where((s) => s.at.hour == 20).map((s) => occKey(s.at)).toList()..sort();
+      expect(evenings.first, '2026-12-22T20:30');
     });
 
     test('statuses: today stays pending, past days become unconfirmed, never auto-done', () async {

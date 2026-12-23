@@ -70,6 +70,8 @@ class SilentNotifBackend implements AppNotifBackend {
   @override
   Future<void> cancel(int id) async {}
   @override
+  Future<void> cancelAll() async {}
+  @override
   Future<void> schedule(NotifSpec s) async {}
 }
 
@@ -157,6 +159,9 @@ class AndroidNotifBackend implements AppNotifBackend {
 
   @override
   Future<void> cancel(int id) => plugin.cancel(id: id);
+
+  @override
+  Future<void> cancelAll() => plugin.cancelAll();
 
   @override
   Future<void> schedule(NotifSpec s) async {
@@ -318,6 +323,11 @@ Future<String?> handleTap(({NotifTarget target, String? action}) t) async {
   final s = Services.store;
   final r = s.reminderById(t.target.reminderId);
   if (r == null || r.deleted) return null;
+  // an alert from before an import may carry the number of another reminder
+  final at = t.target.occurrence;
+  if (t.target.uid != null && t.target.uid != r.uid) return null;
+  // only a time the rule really has can be answered from an alert
+  if (!r.occursOn(at) || !r.times.contains(at.hour * 60 + at.minute)) return 'open';
   if (t.action == 'done') {
     await s.act(r, t.target.occurrence, OccStatus.done);
     return 'done';
