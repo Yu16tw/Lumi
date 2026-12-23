@@ -65,7 +65,7 @@ class MainActivity : FlutterActivity() {
                     }
                     // which button of the widget opened the app; asked once per start
                     "opened" -> {
-                        result.success(intent?.getStringExtra(LumiWidget.EXTRA_OPEN))
+                        result.success(intent?.let { asked(it) })
                         intent?.removeExtra(LumiWidget.EXTRA_OPEN)
                     }
                     else -> result.notImplemented()
@@ -76,10 +76,15 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val open = intent.getStringExtra(LumiWidget.EXTRA_OPEN) ?: return
+        val open = asked(intent) ?: return
         intent.removeExtra(LumiWidget.EXTRA_OPEN)
         widgetChannel?.invokeMethod("open", open)
     }
+
+    /** Reopening from "recent apps" replays the old intent; a button is pressed only once. */
+    private fun asked(intent: Intent): String? =
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null
+        else intent.getStringExtra(LumiWidget.EXTRA_OPEN)
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

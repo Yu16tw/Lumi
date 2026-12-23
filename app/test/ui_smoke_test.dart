@@ -94,6 +94,8 @@ void main() {
     final page = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.byKey(const Key('audio-sfx')), 300, scrollable: page);
     expect(find.text('背景音樂'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('audio-mute')));
+    await settle();
     await tester.tap(find.byKey(const Key('audio-mute')));
     await settle();
     expect(Services.store.prefs.audioMuted, isTrue);

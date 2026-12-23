@@ -140,7 +140,12 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
       theme: studyTheme(),
       home: b == null
           ? const Scaffold(body: SkyBackdrop(tint: Lumi.lavender, child: Center(child: LumiTitle())))
-          : b.store == null
+          : b.busy
+              ? AnotherTabScreen(onRetry: () {
+                  setState(() => _boot = null);
+                  _start();
+                })
+              : b.store == null
               ? SafeModeScreen(
                   boot: b,
                   onRetry: () {

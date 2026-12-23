@@ -12,6 +12,9 @@ const kCodeHead = 'LUMI1.';
 /// Larger than any honest backup; stops a wrong paste from filling memory.
 const kMaxBackupChars = 8 * 1000 * 1000;
 
+/// A short code must not unpack into something that fills the memory.
+const kMaxUnpackedBytes = 24 * 1000 * 1000;
+
 /// The same words for the same data on every platform: keys in order, and
 /// whole numbers without ".0" (the browser writes them that way).
 String _canonical(Object? v) => switch (v) {
@@ -41,7 +44,8 @@ Map<String, dynamic> readBackup(String text) {
     if (!t.startsWith('{')) {
       final code = t.replaceAll(RegExp(r'\s'), '');
       if (!code.startsWith(kCodeHead)) throw BackupError('這不是 LUMI 的備份碼或備份檔');
-      t = utf8.decode(GZipDecoder().decodeBytes(base64Url.decode(base64Url.normalize(code.substring(kCodeHead.length))), verify: true));
+      final packed = base64Url.decode(base64Url.normalize(code.substring(kCodeHead.length)));
+      t = utf8.decode(const GZipDecoder().decodeBytes(packed, verify: true, maxOutputSize: kMaxUnpackedBytes));
     }
     data = jsonDecode(t);
   } on BackupError {
@@ -50,8 +54,11 @@ Map<String, dynamic> readBackup(String text) {
     throw BackupError('備份內容不完整或損壞了，請重新複製整段（或改用備份檔）');
   }
   if (data is! Map<String, dynamic> || data['format'] != 'lumi-backup' || data['tables'] is! Map) throw BackupError('這不是 LUMI 的備份檔');
+  final version = data['format_version'] is num ? (data['format_version'] as num).toInt() : 1;
+  if (version > 2) throw BackupError('這份備份來自較新版本的 LUMI，請先更新 App 再匯入');
   final sum = data['checksum'];
   // backups made before 1.4.0 carry none
+  if (sum == null && version >= 2) throw BackupError('備份缺少檢查碼，可能不完整，沒有匯入任何東西');
   if (sum != null && sum != checksumOf(data)) throw BackupError('備份內容和產生時不一樣（檢查碼不符），沒有匯入任何東西');
   return data;
 }

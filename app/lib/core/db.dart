@@ -524,26 +524,47 @@ Future<void> moveToTheMiddle(DatabaseExecutor db) async {
     await db.execute('UPDATE $t SET grid_x = grid_x + ?, grid_y = grid_y + ?', [_by, _by]);
   }
   for (final r in await db.query('island_state')) {
-    final zones = {...(jsonDecode(r['unlocked_zones_json'] as String) as List).cast<String>(), ...kStartZones}.map(_zoneV9).toList()..sort();
+    List<String> zones;
+    try {
+      zones = {...(jsonDecode(r['unlocked_zones_json'] as String) as List).cast<String>(), ...kStartZones}.map(_zoneV9).toList()..sort();
+    } catch (_) {
+      // the list is unreadable: open the squares on which something stands, so
+      // that nothing is left under the clouds (rows are moved already)
+      final used = <String>{...kStartZones};
+      for (final table in const ['island_placements', 'creature_states']) {
+        for (final row in await db.query(table, columns: ['grid_x', 'grid_y'])) {
+          final x = ((row['grid_x'] as int) - _by) ~/ 12, y = ((row['grid_y'] as int) - _by) ~/ 12;
+          if (x >= 0 && x < 4 && y >= 0 && y < 4) used.add('zone_${x}_$y');
+        }
+      }
+      zones = used.map(_zoneV9).toList()..sort();
+    }
     await db.update('island_state', {
       'map_width': 72, 'map_height': 72, 'unlocked_zones_json': jsonEncode(zones), //
       'camera_x': (r['camera_x'] as num) + _by, 'camera_y': (r['camera_y'] as num) + _by,
     }, where: 'id = ?', whereArgs: [r['id']]);
   }
   for (final r in await db.query('island_blueprints')) {
-    final layout = [
-      for (final j in jsonDecode(r['layout_json'] as String) as List)
-        if (j case [final Object id, final num x, final num y, ...final rest]) [id, x + _by, y + _by, ...rest] else j,
-    ];
-    final ground = r['ground_json'] as String?;
-    await db.update('island_blueprints', {
-      'layout_json': jsonEncode(layout),
-      if (ground != null)
-        'ground_json': jsonEncode([
-          for (final j in jsonDecode(ground) as List)
-            if (j case [final int c, ...final rest]) [cellV9(c), ...rest] else j,
-        ]),
-    }, where: 'slot = ?', whereArgs: [r['slot']]);
+    final Map<String, Object?> moved;
+    try {
+      final layout = [
+        for (final j in jsonDecode(r['layout_json'] as String) as List)
+          if (j case [final Object id, final num x, final num y, ...final rest]) [id, x + _by, y + _by, ...rest] else j,
+      ];
+      final ground = r['ground_json'] as String?;
+      moved = {
+        'layout_json': jsonEncode(layout),
+        if (ground != null)
+          'ground_json': jsonEncode([
+            for (final j in jsonDecode(ground) as List)
+              if (j case [final int c, ...final rest]) [cellV9(c), ...rest] else j,
+          ]),
+      };
+    } catch (_) {
+      // a damaged drawing stays exactly as it is; it must not stop the update
+      continue;
+    }
+    await db.update('island_blueprints', moved, where: 'slot = ?', whereArgs: [r['slot']]);
   }
 }
 
@@ -680,7 +701,7 @@ Future<DbOpenResult> openLumiDb({
       ),
     );
     if (migrations == null && target == kDbVersion && await needsAdoption(db)) {
-      if (from > 0) backup ??= await backupDbFile(path, backupDir, 'before-friends10');
+      if (from > 0) backup ??= await copyAside(path, backupDir, 'before-friends10');
       await db.transaction((txn) => adoptFriends(txn));
     }
     return DbOpenResult(db: db, fromVersion: from, backupPath: backup);

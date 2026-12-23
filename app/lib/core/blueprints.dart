@@ -60,9 +60,17 @@ class BlueprintRepo {
   final EconomyRepo eco;
   Database get db => eco.db;
 
-  Future<Map<int, Blueprint>> all() async => {
-    for (final r in await db.query('island_blueprints', orderBy: 'slot')) r['slot'] as int: Blueprint.fromRow(r),
-  };
+  Future<Map<int, Blueprint>> all() async {
+    final out = <int, Blueprint>{};
+    for (final r in await db.query('island_blueprints', orderBy: 'slot')) {
+      try {
+        out[r['slot'] as int] = Blueprint.fromRow(r);
+      } catch (_) {
+        // a damaged drawing shows as an empty place; the row stays
+      }
+    }
+    return out;
+  }
 
   static String cleanName(String s, int slot) {
     final t = s.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -119,7 +127,12 @@ class BlueprintRepo {
   Future<SwitchResult> apply(int slot) => db.transaction((t) async {
     final row = await t.query('island_blueprints', where: 'slot = ?', whereArgs: [slot]);
     if (row.isEmpty) throw IslandError('這一格還沒有藍圖');
-    final plan = Blueprint.fromRow(row.first);
+    final Blueprint plan;
+    try {
+      plan = Blueprint.fromRow(row.first);
+    } catch (_) {
+      throw IslandError('這張藍圖讀不出來，可以重新存一張蓋過去');
+    }
     final harvested = await eco.harvestAllIn(t);
     final owned = await _owned(t), levels = await _levels(t);
     final now = await _layout(t);

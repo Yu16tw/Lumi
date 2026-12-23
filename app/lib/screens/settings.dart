@@ -1,3 +1,5 @@
+import 'dart:io' show File, FileSystemException;
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
@@ -34,6 +36,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   int _schema = 0;
   String _busy = '';
 
+  /// The data as it was before the last import.
+  String? _undo;
+
   @override
   void initState() {
     super.initState();
@@ -60,11 +65,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       await Services.notif.refreshPermissions();
     } catch (_) {}
     final v = await store.schemaVersion;
+    String? undo;
+    try {
+      undo = await Services.undo?.read();
+    } catch (_) {}
     if (mounted) {
       setState(() {
         _notifOn = on;
         _exact = Services.notif.exact;
         _schema = v;
+        _undo = undo;
       });
     }
   }
@@ -76,6 +86,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     setState(() => _busy = label);
     try {
       await f();
+    } on BackupPartly catch (e) {
+      _toast(e.message);
     } catch (e) {
       _toast('$label沒有成功：$e');
     } finally {
@@ -210,6 +222,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     ),
                   ]),
                   const Text(
+                    '有結束日期、每隔幾天、每月 29～31 日的提醒，一次只能排好前面一段（最多 45 天）；'
+                    '偶爾打開 LUMI 就會自動補上。\n'
                     '重新開機或更新 App 後，提醒會自動恢復。若在系統設定裡「強制停止」LUMI，'
                     'Android 會暫停所有提醒，直到你再次打開 App。部分手機的省電模式也可能延遲通知，'
                     '可以在系統設定中把 LUMI 設為「不限制」。',
@@ -286,6 +300,22 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   const Text('換裝置（Android 和 iPhone 網頁版都可以）：舊裝置按「備份碼」複製，到新裝置按「貼上碼」。',
                       style: TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.5)),
                   const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 4, children: [
+                    if (_undo != null)
+                      TextButton.icon(
+                        key: const Key('backup-undo'),
+                        icon: const Icon(Icons.undo_rounded, size: 18),
+                        label: const Text('復原上一次匯入'),
+                        onPressed: _busy.isNotEmpty ? null : () => _offer(_undo!),
+                      ),
+                    if (snapshotsPossible)
+                      TextButton.icon(
+                        key: const Key('backup-restore-auto'),
+                        icon: const Icon(Icons.history_rounded, size: 18),
+                        label: const Text('從自動備份還原'),
+                        onPressed: _busy.isNotEmpty ? null : _fromSnapshot,
+                      ),
+                  ]),
                   if (snapshotsPossible)
                     Text('自動備份 ${listSnapshots(Services.backupDir).length} 份・最近一次 ${store.prefs.lastAutoBackup ?? '尚未'}',
                       style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
@@ -443,10 +473,40 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     final ok = await showDialog<bool>(context: context, builder: (_) => BackupPreviewDialog(theirs: theirs, mine: mine));
     if (ok != true) return;
     await _run('匯入備份', () async {
-      await importJson(text);
-      _nick.text = store.prefs.nickname;
-      _toast('匯入完成，提醒已重新排定');
+      try {
+        await importJson(text);
+        _toast('匯入完成，提醒已重新排定');
+      } finally {
+        _nick.text = store.prefs.nickname;
+      }
     });
+    await _refresh();
+  }
+
+  /// The phone's daily copies, newest first.
+  Future<void> _fromSnapshot() async {
+    final files = [for (final f in listSnapshots(Services.backupDir)) if (!f.path.contains('before-import-')) f];
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('從自動備份還原'),
+        children: [
+          if (files.isEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: Text('還沒有自動備份。')),
+          for (final f in files)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, f.path),
+              child: Text(f.uri.pathSegments.last.replaceAll('auto-', '').replaceAll('.json', '')),
+            ),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    try {
+      await _offer(await File(picked).readAsString());
+    } on FileSystemException {
+      _toast('這份備份讀不出來');
+    }
   }
 
   Future<void> _copyCode() => _run('產生備份碼', () async {
@@ -517,6 +577,36 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   Widget _card(List<Widget> children) => SoftCard(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      );
+}
+
+/// The web version is open twice: nothing is read or written here.
+class AnotherTabScreen extends StatelessWidget {
+  final VoidCallback onRetry;
+  const AnotherTabScreen({super.key, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SkyBackdrop(
+          tint: Lumi.lavender,
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const CompanionFace(creature: 'doris', expression: 'shy', size: 120),
+                  const SizedBox(height: 16),
+                  const Text('LUMI 已在另一個分頁開著', key: Key('another-tab'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  const Text('兩個分頁同時寫資料會弄壞它。請回到原本那個分頁，或把它關掉後再按下面的按鈕。',
+                      textAlign: TextAlign.center, style: TextStyle(color: Lumi.inkSoft, height: 1.5)),
+                  const SizedBox(height: 20),
+                  FilledButton(onPressed: onRetry, child: const Text('再試一次')),
+                ]),
+              ),
+            ),
+          ),
+        ),
       );
 }
 

@@ -32,6 +32,12 @@ class Prefs {
     'med_notice_seen',
   };
 
+  static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step'};
+  static const _switches = {
+    'onboarded', 'audio_muted', 'island_notices', 'far_low_fps', 'haptics', 'reduced_motion', 'high_contrast', //
+    'minimap_open', 'book_tour_seen', 'med_notice_seen',
+  };
+
   final SharedPreferences sp;
   Prefs(this.sp);
 
@@ -168,9 +174,14 @@ class Prefs {
     for (final e in m.entries) {
       if (!_exportable.contains(e.key)) continue;
       final v = e.value;
-      if (v is String) await sp.setString(e.key, v);
-      if (v is int) await sp.setInt(e.key, v);
-      if (v is bool) await sp.setBool(e.key, v);
+      // a value of the wrong kind would break every later read, so it is left out
+      if (_switches.contains(e.key)) {
+        if (v is bool) await sp.setBool(e.key, v);
+      } else if (_numbers.contains(e.key)) {
+        if (v is num) await sp.setInt(e.key, v.toInt());
+      } else if (v is String) {
+        await sp.setString(e.key, v);
+      }
     }
   }
 }

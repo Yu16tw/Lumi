@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:sqflite_common/sqlite_api.dart';
@@ -7,6 +9,7 @@ import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:web/web.dart' as web;
 
 import 'db.dart';
+import 'undo_store.dart';
 
 /// Web: the same SQLite, compiled to WebAssembly; the browser keeps the file in
 /// IndexedDB. The same migrations run, and a copy is put aside before each one.
@@ -14,23 +17,84 @@ const bool kWebApp = true;
 
 typedef HostStorage = ({DatabaseFactory factory, String dbPath, String dbBackups, String snapshots, CopyAside copyAside, bool shared});
 
-Future<HostStorage> hostStorage() async => (
-  // a shared worker needs Safari 16; the plain worker runs everywhere
-  factory: databaseFactoryFfiWebBasicWebWorker,
-  dbPath: kDbFile,
-  dbBackups: 'backup',
-  snapshots: '',
-  copyAside: _copyAside,
-  shared: true,
-);
+/// Each tab keeps the whole database in its own memory and writes it back, so
+/// only one tab may have it. The lock lasts as long as the page. Browsers from
+/// before Web Locks (Safari 15.4) go on without it.
+Future<bool> hostLock() {
+  if (!(web.window.navigator as JSObject).has('locks')) return Future.value(true);
+  final got = Completer<bool>();
+  JSPromise<JSAny?> hold(web.Lock? lock) {
+    if (!got.isCompleted) got.complete(lock != null);
+    // a promise that never ends keeps the lock
+    return (lock == null ? Future<JSAny?>.value() : Completer<JSAny?>().future).toJS;
+  }
 
-/// Browsers have no folders: one spare copy under another name is kept.
+  web.window.navigator.locks.request('lumi-data', web.LockOptions(ifAvailable: true), hold.toJS);
+  return got.future;
+}
+
+/// Pages published before the lock existed do not know it and may still be open.
+/// They keep writing [kDbFile]; from 1.4.0 on the data lives under a new name,
+/// which they never touch. The old file is copied once and then left alone.
+const _dbFile = 'lumi-2.db', _copied = 'lumi-2.copied';
+
+Future<void> _moveOnce(DatabaseFactory f) async {
+  if (await f.databaseExists(_copied) || !await f.databaseExists(kDbFile)) return;
+  for (final ext in ['', '-journal']) {
+    if (await f.databaseExists('$kDbFile$ext')) await f.writeDatabaseBytes('$_dbFile$ext', await f.readDatabaseBytes('$kDbFile$ext'));
+  }
+  final db = await f.openDatabase(_dbFile);
+  final ok = await db.rawQuery('PRAGMA quick_check');
+  await db.close();
+  if (ok.length != 1 || ok.single.values.single != 'ok') {
+    throw StateError('舊資料複製得不完整。請關掉其他 LUMI 分頁，再重新整理。');
+  }
+  await f.writeDatabaseBytes(_copied, Uint8List.fromList([1]));
+}
+
+Future<HostStorage> hostStorage() async {
+  // a shared worker needs Safari 16; the plain worker runs everywhere
+  final f = databaseFactoryFfiWebBasicWebWorker;
+  await _moveOnce(f);
+  return (factory: f, dbPath: _dbFile, dbBackups: 'backup', snapshots: '', copyAside: _copyAside, shared: true);
+}
+
+/// Browsers have no folders: a spare copy per upgrade step is kept under another name.
 Future<String> _copyAside(String path, String dir, String tag) async {
   final f = databaseFactoryFfiWebBasicWebWorker;
-  final dest = '$dir-$path';
+  final dest = '$dir-$tag-$path';
   await f.writeDatabaseBytes(dest, await f.readDatabaseBytes(path));
   return dest;
 }
+
+/// The browser keeps the copies from before an import as two more files next to
+/// the database: the newest, and the one before it.
+class _WebUndoStore implements UndoStore {
+  static const _now = 'lumi-before-import.json', _old = 'lumi-before-import-older.json';
+  DatabaseFactory get _f => databaseFactoryFfiWebBasicWebWorker;
+
+  Future<Uint8List?> _bytes(String name) async => await _f.databaseExists(name) ? _f.readDatabaseBytes(name) : null;
+
+  @override
+  Future<String?> read() async {
+    final b = await _bytes(_now);
+    return b == null || b.isEmpty ? null : utf8.decode(b);
+  }
+
+  @override
+  Future<void> write(String json) async {
+    final before = await _bytes(_now);
+    if (before != null) await _f.writeDatabaseBytes(_old, before);
+    final bytes = utf8.encode(json);
+    await _f.writeDatabaseBytes(_now, bytes);
+    if ((await _bytes(_now))?.length != bytes.length) throw StateError('copy not kept');
+  }
+
+  @override
+  Future<void> discard() async => _f.writeDatabaseBytes(_now, await _bytes(_old) ?? Uint8List(0));
+}
+
+UndoStore hostUndoStore(String snapshots) => _WebUndoStore();
 
 web.File _file(Uint8List bytes, String name, String type) => web.File([bytes.toJS].toJS, name, web.FilePropertyBag(type: type));
 
