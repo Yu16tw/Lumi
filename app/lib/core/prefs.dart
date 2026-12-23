@@ -5,7 +5,7 @@ import '../data.dart' show heirOf;
 /// User preferences (SharedPreferences), versioned like the database: a newer
 /// app only ever adds missing defaults and never resets a value the user set.
 class Prefs {
-  static const version = 3;
+  static const version = 4;
   static const _exportable = <String>{
     'nickname',
     'default_companion',
@@ -30,12 +30,16 @@ class Prefs {
     'tour_step',
     'book_tour_seen',
     'med_notice_seen',
+    'weather_mode',
+    'ambience_on',
+    'festival_on',
+    'text_size',
   };
 
-  static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step'};
+  static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step', 'text_size'};
   static const _switches = {
     'onboarded', 'audio_muted', 'island_notices', 'far_low_fps', 'haptics', 'reduced_motion', 'high_contrast', //
-    'minimap_open', 'book_tour_seen', 'med_notice_seen',
+    'minimap_open', 'book_tour_seen', 'med_notice_seen', 'ambience_on', 'festival_on',
   };
 
   final SharedPreferences sp;
@@ -79,7 +83,14 @@ class Prefs {
       await def('tour_step', 0);
       await def('med_notice_seen', false);
     }
-    // Future versions: `if (v < 4) { ... }`: add, never clear.
+    if (v < 4) {
+      // 1.5.0: weather, its sound, festivals and text size
+      await def('weather_mode', 'auto');
+      await def('ambience_on', true);
+      await def('festival_on', true);
+      await def('text_size', 100);
+    }
+    // Future versions: `if (v < 5) { ... }`: add, never clear.
     if (v != version) await sp.setInt('prefs_version', version);
   }
 
@@ -163,6 +174,31 @@ class Prefs {
   /// "Only a personal record, no medical advice" has been read.
   bool get medNoticeSeen => sp.getBool('med_notice_seen') ?? false;
   Future<void> setMedNoticeSeen(bool v) => sp.setBool('med_notice_seen', v);
+
+  // ---- 1.5.0
+  static const weatherModes = ['auto', 'clear', 'rain', 'mist'];
+  static const textSizes = [100, 115, 130];
+
+  String get weatherMode {
+    final v = sp.getString('weather_mode');
+    return weatherModes.contains(v) ? v! : 'auto';
+  }
+
+  Future<void> setWeatherMode(String v) => sp.setString('weather_mode', v);
+
+  /// Weather and island ambience; the volume itself is kept while off.
+  bool get ambienceOn => sp.getBool('ambience_on') ?? true;
+  Future<void> setAmbienceOn(bool v) => sp.setBool('ambience_on', v);
+  bool get festivalOn => sp.getBool('festival_on') ?? true;
+  Future<void> setFestivalOn(bool v) => sp.setBool('festival_on', v);
+
+  /// The app's own text size in percent, on top of the phone's.
+  int get textSize {
+    final v = sp.getInt('text_size');
+    return textSizes.contains(v) ? v! : 100;
+  }
+
+  Future<void> setTextSize(int v) => sp.setInt('text_size', v);
 
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);

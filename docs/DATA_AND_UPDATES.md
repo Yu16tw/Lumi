@@ -33,6 +33,7 @@ LUMI 的核心承諾：**更新 App 永遠不會讓使用者的資料遺失或�
   | v7 | 1.4.0 | 毛球掉落物 |
   | v8 | 1.4.0 | 地形與高度（`island_terrain`）、步道（`island_paths`）、已解鎖的步道款式（`island_styles`）、擺放的主題系列（`theme_series`）、藍圖的地面（`ground_json`）、開局小廣場（`starter_layout_applied`） |
   | v9 | 1.4.0 | 空島 48×48 → 72×72（26 大區）。舊島整塊平移 (+12,+12)；`island_placements`、`island_terrain`、`island_paths` 換成新範圍的表，舊表改名 `*_48` 保留不刪 |
+  | v10 | 1.5.0 | 只新增 8 張表：好感獎勵（`bond_rewards`、`friend_keepsakes`）、節慶（`festival_log`、`festival_recipes`、`festival_souvenirs`）、訪友（`share_profile`、`visited_islands`、`visit_hearts`） |
 
 - **v9 的平移規則：** `grid_x/y` 各 +12；`cell` 由 `y*48+x` 改成 `(y+12)*72+(x+12)`；大區 `zone_x_y` → `zone_{x+1}_{y+1}`；鏡頭 +12。藍圖一起平移。匯入 v8 以前的備份走同一組轉換。
 - 缺資料時的修補：`backfillV4` 只給 v4 遷移和小島備份用（座標凍結在舊島）；大島用 `seedIslandV9`，角色只會補在已開放的大區。

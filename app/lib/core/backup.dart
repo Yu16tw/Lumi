@@ -44,6 +44,14 @@ const backupTables = [
   'island_terrain',
   'island_paths',
   'island_styles',
+  'bond_rewards',
+  'friend_keepsakes',
+  'festival_log',
+  'festival_recipes',
+  'festival_souvenirs',
+  'share_profile',
+  'visited_islands',
+  'visit_hearts',
 ];
 
 /// The data is in, but something after it did not work.
