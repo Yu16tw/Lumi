@@ -5,6 +5,26 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart';
 
 import 'host.dart';
+import 'links.dart';
+
+/// The shapes a postcard comes in. [photo] is the 4:5 instant picture; the
+/// other two come out in exactly the size the platforms show.
+enum CardShape {
+  photo('4:5', null),
+  story('9:16', 9 / 16),
+  square('1:1', 1);
+
+  const CardShape(this.label, this.ratio);
+  final String label;
+
+  /// Width over height of the finished picture; null: it follows the finder.
+  final double? ratio;
+}
+
+/// The invitation in the corner of every postcard.
+const kCardName = 'LUMI';
+const kCardTitle = '雲上的魔法學院';
+const kCardInvite = '來雲上逛逛・$kWebPlayShort';
 
 /// Turns a picture of the island into a postcard: cropped to the view finder,
 /// optionally in an instant-camera frame with caption and date.
@@ -12,8 +32,21 @@ class Postcard {
   static const width = 1200.0;
   static const side = 64.0, foot = 210.0;
 
+  /// The finished [CardShape.story] and [CardShape.square] pictures are this wide.
+  static const sharedWidth = 1080.0;
+
+  /// Width over height of the view finder, so that what is inside it is exactly
+  /// what ends up in the picture.
+  static double photoAspect(CardShape shape, {required bool frame}) {
+    final r = shape.ratio;
+    if (r == null) return 4 / 5;
+    return frame ? (width - 2 * side) / (width / r - side - foot) : r;
+  }
+
   /// Size of the finished picture for a view finder of the given shape.
-  static Size sizeFor(double aspect, {required bool frame}) {
+  static Size sizeFor(double aspect, {required bool frame, CardShape shape = CardShape.photo}) {
+    final r = shape.ratio;
+    if (r != null) return Size(sharedWidth, (sharedWidth / r).roundToDouble());
     final inner = frame ? width - 2 * side : width;
     return Size(width, (inner / aspect + (frame ? side + foot : 0)).roundToDouble());
   }
@@ -24,10 +57,13 @@ class Postcard {
   ///
   /// [wood] turns the frame into the warm study one: its colour is the line
   /// around the picture (a collected frame brings its series' colour).
-  static Future<ui.Image> compose(ui.Image shot, Rect crop, {required bool frame, DateTime? stamp, String caption = '雲海空島', Color? wood}) async {
-    final size = sizeFor(crop.width / crop.height, frame: frame);
+  static Future<ui.Image> compose(ui.Image shot, Rect crop, {required bool frame, DateTime? stamp, String caption = '雲海空島', Color? wood, CardShape shape = CardShape.photo}) async {
+    final out = sizeFor(crop.width / crop.height, frame: frame, shape: shape);
+    // drawn on a [width] wide sheet, then scaled to the size that goes out
+    final scale = shape.ratio == null ? 1.0 : sharedWidth / width;
+    final size = out / scale;
     final rec = ui.PictureRecorder();
-    final c = Canvas(rec, Offset.zero & size);
+    final c = Canvas(rec, Offset.zero & out)..scale(scale);
     final photo = frame ? Rect.fromLTWH(side, side, width - 2 * side, size.height - side - foot) : Offset.zero & size;
     if (frame && wood != null) {
       _woodBehind(c, size, photo, wood);
@@ -53,6 +89,10 @@ class Postcard {
     }
     c.restore();
 
+    // a story is covered at the very top and bottom by the app showing it
+    final clear = !frame && shape == CardShape.story ? 190.0 : 0.0;
+    _plaque(c, photo.bottomLeft + Offset(frame ? 22 : 40, -(frame ? 22 : 40) - clear));
+
     void write(String t, Offset at, double px, Color color, {bool right = false, List<Shadow>? shadows}) {
       final tp = TextPainter(
         text: TextSpan(text: t, style: TextStyle(fontSize: px, color: color, fontWeight: FontWeight.w700, letterSpacing: px * 0.04, shadows: shadows)),
@@ -71,14 +111,41 @@ class Postcard {
       }
       if (stamp != null) _postmark(c, Offset(width - side - 106, photo.bottom + foot / 2 - 4), stamp, const Color(0xFF9A5F55));
     } else if (stamp != null) {
-      _postmark(c, Offset(width - 126, size.height - 126), stamp, const Color(0xFFFFEBC2));
+      _postmark(c, Offset(width - 126, size.height - 126 - clear), stamp, const Color(0xFFFFEBC2));
     }
     final pic = rec.endRecording();
     try {
-      return await pic.toImage(size.width.round(), size.height.round());
+      return await pic.toImage(out.width.round(), out.height.round());
     } finally {
       pic.dispose();
     }
+  }
+
+  /// The small wooden sign: whose island this is, and where to try it.
+  static void _plaque(Canvas c, Offset bottomLeft) {
+    TextPainter words(String t, double px, Color color, FontWeight w) => TextPainter(
+          text: TextSpan(text: t, style: TextStyle(fontSize: px, color: color, fontWeight: w)),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          ellipsis: '…',
+        )..layout(maxWidth: 560);
+    final name = words(kCardName, 40, const Color(0xFFFFEBC2), FontWeight.w900);
+    final title = words(kCardTitle, 26, const Color(0xFFFFF4E8), FontWeight.w700);
+    final invite = words(kCardInvite, 25, const Color(0xFFF8E4A8), FontWeight.w600);
+    final w = math.max(name.width + 16 + title.width, invite.width) + 44;
+    final box = Rect.fromLTWH(bottomLeft.dx, bottomLeft.dy - 108, w, 108);
+    final shape = RRect.fromRectAndRadius(box, const Radius.circular(16));
+    c
+      ..drawRRect(shape, Paint()..color = const Color(0xE66E4C31))
+      ..drawRRect(
+          shape.deflate(5),
+          Paint()
+            ..color = const Color(0xFFD8B063)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5);
+    name.paint(c, box.topLeft + const Offset(22, 13));
+    title.paint(c, box.topLeft + Offset(38 + name.width, 24));
+    invite.paint(c, box.topLeft + const Offset(22, 62));
   }
 
   /// Warm wood around parchment, with brass at the corners.
@@ -147,10 +214,11 @@ class Postcard {
     return 'LUMI_${n.year}${two(n.month)}${two(n.day)}_${two(n.hour)}${two(n.minute)}${two(n.second)}.png';
   }
 
-  /// The view finder in the middle of the screen, 4:5 like an instant photo.
-  static Rect finder(Size screen) {
-    final w = math.min(screen.width - 40, screen.height * 0.50 * 4 / 5);
-    return Rect.fromCenter(center: Offset(screen.width / 2, screen.height * 0.38), width: w, height: w * 5 / 4);
+  /// The view finder in the middle of the screen; 4:5 unless a shape asks
+  /// otherwise. Never more than half the screen high.
+  static Rect finder(Size screen, [double aspect = 4 / 5]) {
+    final w = math.min(screen.width - 40, screen.height * 0.50 * aspect);
+    return Rect.fromCenter(center: Offset(screen.width / 2, screen.height * 0.38), width: w, height: w / aspect);
   }
 }
 

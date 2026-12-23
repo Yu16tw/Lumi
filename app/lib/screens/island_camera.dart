@@ -45,6 +45,11 @@ class IslandCamera extends StatefulWidget {
 class IslandCameraState extends State<IslandCamera> {
   bool _date = true, _busy = false, _flash = false, _bare = false, _hint = false;
 
+  CardShape _shape = CardShape.photo;
+
+  /// Where the camera was before 整座島, to go back to.
+  (Offset, double)? _before;
+
   /// null: no frame; `instant`, `wood`, or the key of a collected frame.
   String? _look = 'instant';
   List<Frame> _frames = const [];
@@ -69,6 +74,11 @@ class IslandCameraState extends State<IslandCamera> {
   @override
   void dispose() {
     _hintOff?.cancel();
+    if (_before case final v?) {
+      game
+        ..cam = v.$1
+        ..zoom = v.$2;
+    }
     super.dispose();
   }
 
@@ -78,6 +88,17 @@ class IslandCameraState extends State<IslandCamera> {
   void _wear(String look) {
     cue(Cue.toggle);
     setState(() => _look = _look == look ? null : look);
+  }
+
+  Rect _finder(Size screen) => Postcard.finder(screen, Postcard.photoAspect(_shape, frame: _look != null));
+
+  /// One press puts the whole island into the view finder.
+  void _wholeIsland() {
+    cue(Cue.toggle);
+    final box = widget.view.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || !game.hasLayout) return;
+    _before ??= (game.cam, game.zoom);
+    game.frameIsland(_finder(box.size));
   }
 
   /// Puts every button away, for a clean look (or the phone's own screenshot).
@@ -116,7 +137,7 @@ class IslandCameraState extends State<IslandCamera> {
     try {
       final box = widget.view.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       // sharp on every phone, but never a picture that eats the memory
-      final f = Postcard.finder(box.size);
+      final f = _finder(box.size);
       final enough = Postcard.width / f.width;
       final ratio = math.max(1.0, math.min(enough, math.sqrt(8e6 / (box.size.width * box.size.height))));
       final shot = await box.toImage(pixelRatio: ratio);
@@ -127,6 +148,7 @@ class IslandCameraState extends State<IslandCamera> {
         wood: _wood,
         caption: _collected?.name ?? widget.caption,
         stamp: _date ? widget.clock() : null,
+        shape: _shape,
       );
       shot.dispose();
       png = await Postcard.png(card);
@@ -153,7 +175,7 @@ class IslandCameraState extends State<IslandCamera> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, c) {
-          final f = Postcard.finder(c.biggest);
+          final f = _finder(c.biggest);
           if (_bare) {
             // nothing but the island; it can still be dragged and pinched
             return Stack(fit: StackFit.expand, children: [
@@ -186,6 +208,9 @@ class IslandCameraState extends State<IslandCamera> {
             ]);
           }
           return Stack(fit: StackFit.expand, children: [
+            // the web version fetches Chinese letters only once they are laid
+            // out, so the words of the postcard are laid out before the shutter
+            Offstage(child: Text('$kCardTitle $kCardInvite 雲海郵局 ${_collected?.name ?? widget.caption}', style: const TextStyle(fontWeight: FontWeight.w700))),
             IgnorePointer(child: CustomPaint(painter: _FinderPainter(f, _look != null))),
             if (_flash) const IgnorePointer(child: ColoredBox(color: Color(0x66FFFFFF))),
             SafeArea(
@@ -227,6 +252,15 @@ class IslandCameraState extends State<IslandCamera> {
                       cue(Cue.toggle);
                       setState(() => game.forcedPhase = p);
                     }, Key('filter-${p.name}')),
+                ]),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final s in CardShape.values)
+                    _chip(s.label, s == CardShape.story ? Icons.crop_portrait_rounded : Icons.crop_rounded, _shape == s, () {
+                      cue(Cue.toggle);
+                      setState(() => _shape = s);
+                    }, Key('shape-${s.name}')),
+                  _chip('整座島', Icons.zoom_out_map_rounded, false, _wholeIsland, const Key('camera-whole')),
                 ]),
                 const SizedBox(height: 8),
                 SizedBox(

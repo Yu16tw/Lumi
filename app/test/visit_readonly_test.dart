@@ -81,6 +81,17 @@ void main() {
     expect(tags[1], 8 + utf8.encode(kDefaultIslandName).length, reason: 'number and name only');
     expect((tags[2], tags[3], tags[6], tags[7]), (4, 26 * 144, 20, 2));
     expect(readTour(copied!, catalog).placements.length, 3);
+
+    // the link is the very same code behind "#", so it can carry nothing more
+    final code = copied!;
+    await tester.tap(k('share-link'));
+    await until(tester, () => copied != code, 'link copied');
+    expect(copied, tourLink(code));
+    expect(Uri.parse(copied!).fragment, 'tour=$code');
+    expect(Uri.parse(copied!).query, isEmpty);
+    for (final secret in ['祕密', Uri.encodeComponent('祕密'), '小米', 'nickname']) {
+      expect(copied!.contains(secret), isFalse, reason: secret);
+    }
     await tester.tap(find.text('關閉'));
     await tester.pump(const Duration(milliseconds: 500));
     await w.close(tester);

@@ -11,6 +11,13 @@
   - 小地圖新安裝預設收合；首頁手冊提示移到標題下方。
   - 升級、交單、開新區、完成提醒有光圈、星塵與跳動數字（資源列也會滾動）；「減少動態」開啟時只顯示文字。慶典音效未加（由音效那條提供）。
   - `dart analyze lib test` 0 errors 0 warnings、`flutter test` 全過（新增 `test/first_loop_test.dart`）。**實機手感、動畫流暢度與效能未測。**
+- 2026-12-23：《雲海圖鑑》（審查第 9 項，`feat/v1.5-living-world`）：`assets/world/cloud_atlas_v1.json` 26 區各一頁（每頁 120～180 字）、`core/atlas.dart`、`screens/atlas.dart`；入口在《學院手冊》與空島小地圖。解鎖直接讀現有的大區紀錄，老玩家自動點亮，不動資料庫。`dart analyze lib test` 0 errors 0 warnings、`flutter test` 全過。未做：實機目視；開區後自動翻到新頁；26 篇文字待你讀過。
+- 2026-12-23：分享傳播與上架合規（`feat/v1.5-living-world`，不動資料庫與算圖）。
+  - 明信片：4:5（原樣）／9:16（1080×1920）／1:1（1080×1080）、「整座島」一鍵取景、左下角固定 LUMI 木牌與 `yu16tw.github.io/Lumi`。
+  - 觀光連結 `#tour=`：分享視窗「複製觀光連結」，網頁版打開直接唯讀逛島；壞連結顯示提示。
+  - 設定頁加「隱私權政策」「音訊與開源署名」；「六位好朋友」改「十位」；開區里程碑加到 21、26。
+  - 無頭 Chromium 上開過好／壞連結、拍過 9:16；實機、LINE／IG 長連結截斷、Android 分享未測。
+  - **待你**：網頁版要部署這個分支，連結和明信片網址才打得開；政策的提供者、聯絡信箱、生效日期還是空白。
 - 2026-12-23：精品標準審查寫好了，見 [audit_top10_standard.md](audit_top10_standard.md)（只有文件，沒有改程式；依程式碼與截圖判斷，未上實機）。最先要補：提醒權限只在設定頁才會詢問、打包版大多沒有聲音、前 3 分鐘走不完一次循環。
 - 2026-12-23：中文文筆潤飾（`feat/v1.5-living-world`）。風格準則 [writing_style_guide.md](writing_style_guide.md)；潤飾角色台詞、故事、信件、小劇場與介面文案；新增 100 棟建築＋18 種合成物短文（`core/flavor.dart`，手冊與建築面板顯示）。故事、數值、ID 不變；`dart analyze lib test` 0 errors、`flutter test` 440 項全過；畫面未目視。
 
