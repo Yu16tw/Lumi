@@ -230,6 +230,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     style: TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.5),
                   ),
                 ]),
+                if (!kWebApp) ..._widgetSection(),
                 ..._soundSection(),
                 ..._islandSection(),
                 ..._comfortSection(),
@@ -379,6 +380,15 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         for (final e in all.entries)
           SoftChoice(label: e.value, selected: now == e.key, onTap: () => set(e.key).then((_) => store.touch())),
       ]);
+
+  List<Widget> _widgetSection() => [
+        const SectionTitle('桌面小工具'),
+        _card([
+          _switch('顯示提醒標題', '打開後，看得到手機桌面的人也看得到下一件提醒的標題（包含藥名）。關著時只顯示件數。', store.prefs.widgetTitles,
+              store.prefs.setWidgetTitles,
+              key: const Key('widget-titles')),
+        ]),
+      ];
 
   List<Widget> _soundSection() {
     final p = store.prefs;

@@ -20,7 +20,7 @@ import java.util.Locale
  * Home screen widget: how many notices are left today, the companion with a gentle line,
  * a button that completes the next one (through the app), and shortcuts. The app writes ready-made texts for the coming
  * days (see lib/core/home_widget.dart), so the widget is right after midnight without
- * starting the app. It never shows titles or medicine names: a home screen is seen by others.
+ * starting the app. Titles only appear when the user switched that on: a home screen is seen by others.
  */
 class LumiWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
