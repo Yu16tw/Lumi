@@ -11,6 +11,7 @@ import '../data.dart';
 import '../widgets/book_button.dart';
 import '../widgets/fx.dart';
 import '../widgets/sprite.dart';
+import '../widgets/welcome_back.dart';
 import '../widgets/ui.dart';
 import 'codex.dart';
 import 'detail.dart';
@@ -33,7 +34,7 @@ class _Spawn {
   _Spawn(this.x, this.y, this.unitH);
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _fx = GlobalKey<FxLayerState>();
   Map<String, _Spawn>? _spawns;
   double _creatureScale = 0.62;
@@ -58,12 +59,31 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() => _bookHint = false);
   }
 
+  /// Set after a long while away, until the card is put away.
+  ({String friend, String line})? _welcome;
+
+  /// Greets after a long absence, then remembers this visit.
+  void _seen() {
+    final s = Services.store;
+    final now = s.clock();
+    if (shouldWelcomeBack(s.prefs.lastSeen, now)) _welcome = pickWelcome();
+    s.prefs.setLastSeen(now);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) setState(_seen);
+    if (state == AppLifecycleState.paused) Services.store.prefs.setLastSeen(Services.store.clock());
+  }
+
   String _hint = '點一點毛球們，牠們會開心地跳起來！長按可以看介紹';
 
   @override
   void initState() {
     super.initState();
     _load();
+    _seen();
+    WidgetsBinding.instance.addObserver(this);
     Services.store.addListener(_summary);
     _summary();
   }
@@ -98,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     Services.store.removeListener(_summary);
     _float.dispose();
     super.dispose();
@@ -161,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               Transform.translate(offset: Offset(0, dy), child: Stack(children: placed)),
               FxLayer(key: _fx),
               child!,
-              if (_bookHint)
+              if (_bookHint && _welcome == null)
                 Positioned(
                   right: 0,
                   top: 0,
@@ -177,6 +198,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                     ),
                   ),
+                ),
+              if (_welcome case final w?)
+                WelcomeBackCard(
+                  friend: w.friend,
+                  line: w.line,
+                  onClose: () => setState(() => _welcome = null),
+                  onIsland: () {
+                    setState(() => _welcome = null);
+                    Navigator.of(context).push(fadeRoute(const IslandScreen()));
+                  },
                 ),
             ]);
           },

@@ -220,6 +220,11 @@ class Prefs {
 
   Future<void> setTextSize(int v) => sp.setInt('text_size', v);
 
+  /// When the app was last in front, for the welcome-back card. Belongs to this
+  /// phone, never in a backup.
+  int? get lastSeen => sp.getInt('last_seen');
+  Future<void> setLastSeen(DateTime v) => sp.setInt('last_seen', v.millisecondsSinceEpoch);
+
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);
 
