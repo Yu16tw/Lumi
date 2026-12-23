@@ -42,6 +42,10 @@ class ShopShelf extends StatefulWidget {
   /// Height of the card row; lower while the keyboard takes half the screen.
   final double height;
 
+  /// Name of a material the lists were already narrowed to, so that an empty
+  /// row says why.
+  final String? material;
+
   const ShopShelf({
     super.key,
     required this.visible,
@@ -50,6 +54,7 @@ class ShopShelf extends StatefulWidget {
     required this.card,
     this.empty = '收藏還是空的，去建築商店看看吧',
     this.height = 128,
+    this.material,
   });
 
   @override
@@ -94,6 +99,8 @@ class _ShopShelfState extends State<ShopShelf> {
   }
 
   String get _nothing {
+    final m = widget.material;
+    if (m != null) return '這裡沒有符合的$m建築，換個素材看看';
     if (_search.text.trim().isNotEmpty) return '找不到這個名字，換個詞試試看';
     return switch (_view) {
       ShopView.favorites => '點卡片右上角的星星，就會收到這裡',
