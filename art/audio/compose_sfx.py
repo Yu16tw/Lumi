@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every short sound of LUMI, played by this script: sine partials and filtered
-noise, no samples from anywhere, so the result may be shared freely.
+noise, no samples from anywhere, so all rights belong to LUMI: All Rights Reserved.
 
     python art/audio/compose_sfx.py            # writes app/assets/audio/ and res/raw/
     python art/audio/compose_sfx.py --out DIR  # assets go under DIR instead

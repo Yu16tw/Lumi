@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The seven looping sounds of LUMI's surroundings, played by this script: breeze,
 fountain, garden wind chimes, night meadow, cloud sea, soft rain and dawn mist.
-Filtered noise and sines only; no samples, so the result may be shared freely.
+Filtered noise and sines only; no samples, so all rights belong to LUMI: All Rights Reserved.
 
     python art/audio/compose_ambience.py            # writes app/assets/audio/ambience/
     python art/audio/compose_ambience.py --out DIR  # somewhere else

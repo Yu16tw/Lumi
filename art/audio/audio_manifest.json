@@ -13,7 +13,7 @@
    "plugin": "art/audio/compose_bgm.py",
    "status": "ready",
    "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/bgm/bgm_day.ogg",
@@ -22,7 +22,7 @@
    "plugin": "art/audio/compose_bgm.py",
    "status": "ready",
    "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/bgm/bgm_dusk.ogg",
@@ -31,7 +31,7 @@
    "plugin": "art/audio/compose_bgm.py",
    "status": "ready",
    "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/bgm/bgm_night.ogg",
@@ -40,7 +40,7 @@
    "plugin": "art/audio/compose_bgm.py",
    "status": "ready",
    "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ambience/amb_sky_breeze.ogg",
@@ -49,7 +49,7 @@
    "plugin": "art/audio/compose_ambience.py",
    "status": "ready",
    "source": "art/audio/compose_ambience.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ambience/amb_water_fountain.ogg",
@@ -58,7 +58,7 @@
    "plugin": "art/audio/compose_ambience.py",
    "status": "ready",
    "source": "art/audio/compose_ambience.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ambience/amb_garden_windchime.ogg",
@@ -67,7 +67,7 @@
    "plugin": "art/audio/compose_ambience.py",
    "status": "ready",
    "source": "art/audio/compose_ambience.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ambience/amb_night_meadow.ogg",
@@ -76,7 +76,7 @@
    "plugin": "art/audio/compose_ambience.py",
    "status": "ready",
    "source": "art/audio/compose_ambience.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ambience/amb_cloud_mist.ogg",
@@ -85,7 +85,7 @@
    "plugin": "art/audio/compose_ambience.py",
    "status": "ready",
    "source": "art/audio/compose_ambience.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ambience/amb_soft_rain.ogg",
@@ -94,7 +94,7 @@
    "plugin": "art/audio/compose_ambience.py",
    "status": "ready",
    "source": "art/audio/compose_ambience.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ambience/amb_dawn_mist.ogg",
@@ -103,7 +103,7 @@
    "plugin": "art/audio/compose_ambience.py",
    "status": "ready",
    "source": "art/audio/compose_ambience.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/creatures/sfx_creature_greet.ogg",
@@ -112,7 +112,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_build_select.ogg",
@@ -121,7 +121,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_build_place.ogg",
@@ -130,7 +130,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_build_invalid.ogg",
@@ -139,7 +139,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_build_flip.ogg",
@@ -148,7 +148,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_build_recall.ogg",
@@ -157,7 +157,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_zone_unlock.ogg",
@@ -166,7 +166,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_feed_toss.ogg",
@@ -175,7 +175,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_feed_eat.ogg",
@@ -184,7 +184,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_camera_focus.ogg",
@@ -193,7 +193,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_building_tap.ogg",
@@ -202,7 +202,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_ui_tap.ogg",
@@ -211,7 +211,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_ui_open_sheet.ogg",
@@ -220,7 +220,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_ui_close_sheet.ogg",
@@ -229,7 +229,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_ui_toggle.ogg",
@@ -238,7 +238,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_notice_complete.ogg",
@@ -247,7 +247,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_notice_snooze.ogg",
@@ -256,7 +256,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_notice_skip.ogg",
@@ -265,7 +265,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_med_taken.ogg",
@@ -274,7 +274,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_med_low_stock.ogg",
@@ -283,7 +283,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_starlight_gain.ogg",
@@ -292,7 +292,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_achievement_unlock.ogg",
@@ -301,7 +301,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_note_open_page.ogg",
@@ -310,7 +310,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_note_save_pin.ogg",
@@ -319,7 +319,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "android_raw/notif_starbell.ogg",
@@ -328,7 +328,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "android_raw/notif_musicbox.ogg",
@@ -337,7 +337,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "android_raw/notif_waterdrop.ogg",
@@ -346,7 +346,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "android_raw/notif_cloud_chime.ogg",
@@ -355,7 +355,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "android_raw/notif_warm_chord.ogg",
@@ -364,7 +364,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/creatures/lumia_pet.ogg",
@@ -373,7 +373,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "lumia 摸摸"
   },
   {
@@ -383,7 +383,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "lumia 開心"
   },
   {
@@ -393,7 +393,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "lumia 抱起來"
   },
   {
@@ -403,7 +403,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "lumia 睡覺"
   },
   {
@@ -413,7 +413,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "puffy 摸摸"
   },
   {
@@ -423,7 +423,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "puffy 開心"
   },
   {
@@ -433,7 +433,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "puffy 抱起來"
   },
   {
@@ -443,7 +443,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "puffy 睡覺"
   },
   {
@@ -453,7 +453,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "fiona 摸摸"
   },
   {
@@ -463,7 +463,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "fiona 開心"
   },
   {
@@ -473,7 +473,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "fiona 抱起來"
   },
   {
@@ -483,7 +483,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "fiona 睡覺"
   },
   {
@@ -493,7 +493,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "noah 摸摸"
   },
   {
@@ -503,7 +503,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "noah 開心"
   },
   {
@@ -513,7 +513,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "noah 抱起來"
   },
   {
@@ -523,7 +523,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "noah 睡覺"
   },
   {
@@ -533,7 +533,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "milulu 摸摸"
   },
   {
@@ -543,7 +543,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "milulu 開心"
   },
   {
@@ -553,7 +553,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "milulu 抱起來"
   },
   {
@@ -563,7 +563,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "milulu 睡覺"
   },
   {
@@ -573,7 +573,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "yulian 摸摸"
   },
   {
@@ -583,7 +583,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "yulian 開心"
   },
   {
@@ -593,7 +593,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "yulian 抱起來"
   },
   {
@@ -603,7 +603,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "yulian 睡覺"
   },
   {
@@ -613,7 +613,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "nimo 摸摸"
   },
   {
@@ -623,7 +623,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "nimo 開心"
   },
   {
@@ -633,7 +633,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "nimo 抱起來"
   },
   {
@@ -643,7 +643,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "nimo 睡覺"
   },
   {
@@ -653,7 +653,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "vera 摸摸"
   },
   {
@@ -663,7 +663,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "vera 開心"
   },
   {
@@ -673,7 +673,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "vera 抱起來"
   },
   {
@@ -683,7 +683,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "vera 睡覺"
   },
   {
@@ -693,7 +693,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "doris 摸摸"
   },
   {
@@ -703,7 +703,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "doris 開心"
   },
   {
@@ -713,7 +713,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "doris 抱起來"
   },
   {
@@ -723,7 +723,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "doris 睡覺"
   },
   {
@@ -733,7 +733,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "chichiro 摸摸"
   },
   {
@@ -743,7 +743,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "chichiro 開心"
   },
   {
@@ -753,7 +753,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "chichiro 抱起來"
   },
   {
@@ -763,7 +763,7 @@
    "plugin": "art/audio/voices.py",
    "status": "ready",
    "source": "art/audio/voices.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣",
    "prompt_or_search": "chichiro 睡覺"
   },
   {
@@ -773,7 +773,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_ui_page.ogg",
@@ -782,7 +782,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_ui_book_open.ogg",
@@ -791,7 +791,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_item_pickup.ogg",
@@ -800,7 +800,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_craft_start.ogg",
@@ -809,7 +809,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_craft_done.ogg",
@@ -818,7 +818,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_order_deliver.ogg",
@@ -827,7 +827,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_academy_levelup.ogg",
@@ -836,7 +836,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_mail_new.ogg",
@@ -845,7 +845,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_camera_shutter.ogg",
@@ -854,7 +854,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/ui/sfx_festival_bell.ogg",
@@ -863,7 +863,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_build_move.ogg",
@@ -872,7 +872,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
    "file": "assets/audio/island/sfx_build_paint.ogg",
@@ -881,7 +881,7 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
-   "license": "CC0-1.0（本專案自行合成，不含任何外部取樣，可公開發布）"
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   }
  ]
 }

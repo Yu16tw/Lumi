@@ -87,7 +87,7 @@ void main() {
       expect(audio.files, hasLength(93));
       expect(audio.files.values.where((f) => !f.ready), isEmpty);
       for (final f in src['files'] as List) {
-        expect((f as Map)['license'], startsWith('CC0-1.0'), reason: '${f['file']}');
+        expect((f as Map)['license'], startsWith('保留所有權利'), reason: '${f['file']}');
       }
       for (final friend in ['lumia', 'puffy', 'fiona', 'noah', 'milulu', 'yulian', 'nimo', 'vera', 'doris', 'chichiro']) {
         for (final kind in ['pet', 'happy', 'pickup', 'sleep']) {

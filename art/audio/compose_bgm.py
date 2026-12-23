@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Four little pieces for dawn, day, dusk and night, written for LUMI and played by
 this script: sine pads, a music box and a soft bass. No samples, no loops and no
-melody from anywhere else, so the result may be shared freely.
+melody from anywhere else, so all rights belong to LUMI: All Rights Reserved.
 
     python art/audio/compose_bgm.py            # writes app/assets/audio/bgm/
     python art/audio/compose_bgm.py --out DIR  # somewhere else
