@@ -2,7 +2,7 @@
 # 用法：Actions → 打包 Android 正式版 → Run workflow。設定金鑰見 docs/HOW_TO_SETUP_APK_SECRETS.md。
 #
 # 這是公開倉庫：Artifact 任何登入 GitHub 的人都能下載，所以只保留 3 天。
-# 倉庫裡沒有授權音檔，這裡打出來的 APK 只有本專案自己合成的聲音。
+# 倉庫裡沒有音檔，打包時用 art/audio/ 的腳本現場合成。
 name: 打包 Android 正式版
 
 on:
@@ -92,12 +92,17 @@ jobs:
       - name: 合成音樂並列入素材（只在這台機器上，不 commit）
         run: |
           command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
-          pip install -q 'numpy<2'
-          python art/audio/compose_bgm.py
-          if [ -f art/audio/compose_ambience.py ]; then python art/audio/compose_ambience.py; fi
+          pip install -q 'numpy<2' scipy
+          # 1.5 起用 make_audio.py 合成並檢查全部聲音；較舊的版本只有音樂（與天氣聲）
+          if [ -f art/audio/make_audio.py ]; then
+            python art/audio/make_audio.py
+          else
+            python art/audio/compose_bgm.py
+            if [ -f art/audio/compose_ambience.py ]; then python art/audio/compose_ambience.py; fi
+          fi
           python art/pipeline/sync_assets.py --audio
           for n in dawn dusk night; do
-            test -s "app/assets/audio/bgm/bgm_$n.ogg" || { echo "::error::少了 bgm_$n.ogg"; exit 1; }
+            compgen -G "app/assets/audio/bgm/bgm_$n*.ogg" >/dev/null || { echo "::error::少了 $n 的背景音樂"; exit 1; }
           done
 
       - name: 還原金鑰、打包、立刻刪除金鑰
@@ -158,10 +163,11 @@ jobs:
           grep -qF "package: name='$APP_ID' versionCode='$CODE'" "$RUNNER_TEMP/badging.txt" \
             || { echo "::error::APK 裡的 applicationId 或 versionCode 不對"; exit 1; }
           unzip -Z1 "$apk" > "$RUNNER_TEMP/files.txt"
-          for n in dawn dusk night; do
-            grep -qF "assets/flutter_assets/assets/audio/bgm/bgm_$n.ogg" "$RUNNER_TEMP/files.txt" \
-              || { echo "::error::APK 裡沒有 bgm_$n.ogg"; exit 1; }
-          done
+          # 剛才合成的每一個音檔都要在 APK 裡
+          (cd app && find assets/audio -name '*.ogg') | sed 's#^#assets/flutter_assets/#' > "$RUNNER_TEMP/sounds.txt"
+          lost=$(grep -vxFf "$RUNNER_TEMP/files.txt" "$RUNNER_TEMP/sounds.txt" || true)
+          [ -s "$RUNNER_TEMP/sounds.txt" ] && [ -z "$lost" ] \
+            || { echo "::error::APK 裡少了音檔：$lost"; exit 1; }
           mkdir -p dist
           name="lumi-$VERSION-vc$CODE.apk"
           cp "$apk" "dist/$name"
