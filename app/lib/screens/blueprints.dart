@@ -11,6 +11,7 @@ import '../data.dart';
 import '../widgets/demo_section.dart';
 import '../widgets/minimap.dart' show Minimap, paintGroundMap;
 import '../widgets/notice_ui.dart';
+import '../widgets/study.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 
@@ -127,7 +128,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: warn ? const Color(0xFFF59AB5) : Lumi.deepLavender,
+      backgroundColor: warn ? Wood.rose : Lumi.deepLavender,
       content: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
       duration: const Duration(seconds: 3),
     ));

@@ -6,6 +6,7 @@
 
 ---
 
+- 2026-12-23：分享預覽卡、README／CHANGELOG、清理體檢（[audit_cleanup.md](audit_cleanup.md)），分支 `claude/project-thread-qac6as`。建築搜尋／最愛／最近擺放做成 `widgets/shop_shelf.dart`（有測試），**還沒接進空島畫面**：清單在 `screens/island.dart`，本次不准改；接法是非地形分頁改用 `ShopShelf(visible: list, all: …, placements: game.grid.placements.values, card: …)`。`dart analyze lib test` 0 errors、`flutter test` 473 項全過；網頁預覽卡要部署後才看得到。
 - 2026-12-23：高清電影感畫質升級藍圖寫好了，見 [plan_hd_visual_polish.md](plan_hd_visual_polish.md)（只有規劃，未改程式、未算圖、未上實機）。查出三個現有問題：夜晚陰影幾乎看不見、黃昏亮部爆色、夜空星點每 2 秒整批跳位。建議先做 H2（陰影＋分級）。
 - 2026-12-23：提醒通知權限修復（`feat/v1.5-living-world`，審查第 1 項）。第一次存提醒時夥伴先說明再要通知權限，用藥或單次提醒再問一次精確鬧鐘；拒絕照樣存檔、不重複詢問；通知沒開時星光委託所頂端常駐提示。`flutter test` 465 項全過，未上實機。
 - 2026-12-23：《雲上的音樂盒》配樂與混音規格書寫好了，見 [music_box_score.md](music_box_score.md)（只有規格：主旋律、四時段編制、10 個角色動機、分層與循環檢測；樂譜的音域、拍數、和弦與長度已用程式驗算，還沒有聲音可聽）。實作前要先定播放引擎；授權標註還有三處沒改（規格第 7 節）。

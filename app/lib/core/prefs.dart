@@ -36,6 +36,7 @@ class Prefs {
     'festival_on',
     'text_size',
     'bold_marks',
+    'building_favorites',
   };
 
   static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step', 'text_size'};
@@ -219,6 +220,10 @@ class Prefs {
   }
 
   Future<void> setTextSize(int v) => sp.setInt('text_size', v);
+
+  /// Starred buildings in the shop, kept as one comma-separated line.
+  Set<String> get favoriteBuildings => {...?sp.getString('building_favorites')?.split(',').where((id) => id.isNotEmpty)};
+  Future<void> setFavoriteBuildings(Set<String> ids) => sp.setString('building_favorites', ids.join(','));
 
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);

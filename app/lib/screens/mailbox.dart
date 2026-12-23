@@ -305,7 +305,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
             ),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               if (l == null)
-                const Icon(Icons.mail_outline_rounded, size: 30, color: Color(0xFFC9BDD8))
+                const Icon(Icons.mail_outline_rounded, size: 30, color: Wood.line)
               else
                 FriendFace(t.from, size: 40),
               const SizedBox(height: 6),

@@ -342,7 +342,7 @@ class BuildingDrawer extends StatelessWidget {
       _ => '產量 ${pct(levelYield[l - 1])} → ${pct(levelYield[l])}，時間 ${pct(levelTime[l - 1])} → ${pct(levelTime[l])}',
     };
     return _box(
-      color: const Color(0xFFF3ECFC),
+      color: Wood.paperDeep,
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -354,7 +354,7 @@ class BuildingDrawer extends StatelessWidget {
         FilledButton(
           key: const Key('upgrade'),
           style: FilledButton.styleFrom(
-              backgroundColor: have >= cost ? Lumi.deepLavender : const Color(0xFFCFC3E0),
+              backgroundColor: have >= cost ? Lumi.deepLavender : Wood.line,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               minimumSize: const Size(0, 40)),
           onPressed: onUpgrade,

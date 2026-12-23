@@ -211,7 +211,7 @@ class _BrushCard extends StatelessWidget {
                 ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(note, style: TextStyle(fontSize: 10.5, color: warn ? const Color(0xFFD9708F) : Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                  child: Text(note, style: TextStyle(fontSize: 10.5, color: warn ? Wood.rose : Lumi.inkSoft, fontWeight: FontWeight.w600)),
                 ),
               ]),
             ),
