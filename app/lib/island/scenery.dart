@@ -8,6 +8,7 @@ import 'package:flutter/painting.dart';
 import '../core/ground.dart';
 import '../core/land.dart';
 import 'contact_shadow.dart';
+import 'garland.dart';
 import 'ground_paint.dart';
 import 'iso.dart';
 import 'loops.dart';
@@ -39,7 +40,49 @@ class Scenery {
   int get loaded => _images.length;
 
   static const names = ['cliff', 'peak_a', 'peak_b', 'peak_c', 'rock_a', 'rock_b', 'rock_c', 'rock_d', 'green', 'pink', 'gold', 'pine', 'shrub', 'boulder', 'cloud_a', 'cloud_b'];
-  static String asset(String name) => 'assets/scenery/$name.webp';
+  /// 'snow:pine' is the snow that lies on the picture 'pine' in the 雪絨 look.
+  static String asset(String name) =>
+      name.startsWith('snow:') ? 'assets/snow/scenery_${name.substring(5)}.webp' : 'assets/scenery/$name.webp';
+
+  /// The snow on a picture, over exactly the place the picture was drawn.
+  void _snowOn(Canvas c, String name, Offset foot, double width, Paint p, {required double footAt, required bool flip}) {
+    if (name.startsWith('cloud') || name.startsWith('peak')) return;
+    _sprite(c, 'snow:$name', foot, width, p, footAt: footAt, flip: flip);
+  }
+
+  /// Under snow the leafy and golden trees are pines; the pink ones stay, as a
+  /// touch of colour. Nothing moves.
+  static String dressed(String name, {required bool snowy}) => snowy && (name == 'green' || name == 'gold') ? 'pine' : name;
+
+  final Lights lights = Lights();
+  List<ShoreProp> _lit = const [];
+
+  @visibleForTesting
+  int get litTrees => _lit.length;
+
+  /// The pines in view that are closest to the middle of the screen.
+  void _chooseTrees(Rect view, Offset cam, int most) {
+    final pines = [for (final p in shore.props) if (dressed(p.name, snowy: true) == 'pine' && p.box.overlaps(view)) p];
+    pines.sort((a, b) => (a.at - cam).distanceSquared.compareTo((b.at - cam).distanceSquared));
+    _lit = pines.length > most ? pines.sublist(0, most) : pines;
+  }
+
+  void _lightTrees(Canvas c, {required bool front, required double time, required bool calm, required double night}) {
+    final pine = image('pine');
+    if (pine == null) return;
+    var n = 0;
+    for (final p in _lit) {
+      if (p.front != front) continue;
+      final h = p.width * pine.height / pine.width;
+      for (final swag in kPineSwags) {
+        for (final u in swag) {
+          final at = p.at + Offset((u.dx - 0.5) * p.width * (p.flip ? -1 : 1), (u.dy - 0.90) * h);
+          lights.add(at, p.width * 0.021, n++ + p.at.dx.toInt(), time, calm: calm);
+        }
+      }
+    }
+    lights.draw(c, night);
+  }
 
   ui.Image? image(String name) {
     if (_asked.add(name)) {
@@ -63,6 +106,7 @@ class Scenery {
     for (final i in _images.values) {
       i.dispose();
     }
+    lights.dispose();
     _images.clear();
     _rock.clear();
   }
@@ -110,6 +154,12 @@ class Scenery {
       if (!tile.overlaps(view)) continue;
       c.drawPicture(_rim[i] ??= _record(tile, l));
     }
+    if (l.snow != null) {
+      _chooseTrees(view, cam, rich ? kLitTrees : kLitTreesLight);
+      _lightTrees(c, front: false, time: time, calm: calm, night: l.night);
+    } else {
+      _lit = const [];
+    }
   }
 
   ui.Picture _record(Rect tile, SceneLight l) {
@@ -137,6 +187,7 @@ class Scenery {
     for (final p in shore.props) {
       if (p.front && p.box.overlaps(view)) _prop(c, p, l);
     }
+    if (l.snow != null) _lightTrees(c, front: true, time: time, calm: calm, night: l.night);
     for (final f in shore.rocks) {
       if (!f.front || !Rect.fromCircle(center: f.at, radius: f.width).overlaps(view)) continue;
       _rockAt(c, f, l, time, calm);
@@ -146,9 +197,11 @@ class Scenery {
 
   void _rockAt(Canvas c, FloatingRock f, SceneLight l, double time, bool calm, {double mist = 0}) {
     final bob = calm ? 0.0 : 7 * math.sin(time * 0.55 + f.phase);
-    _sprite(c, f.name, f.at + Offset(0, bob), f.width, Paint()
+    final paint = Paint()
       ..colorFilter = mist == 0 ? l.filter : l.hazed(mist)
-      ..filterQuality = FilterQuality.medium, footAt: 0.45, flip: f.flip);
+      ..filterQuality = FilterQuality.medium;
+    _sprite(c, f.name, f.at + Offset(0, bob), f.width, paint, footAt: 0.45, flip: f.flip);
+    if (l.snow != null) _snowOn(c, f.name, f.at + Offset(0, bob), f.width, paint, footAt: 0.45, flip: f.flip);
   }
 
   void _clouds(Canvas c, Rect view, SceneLight l, double time, {required bool front, required bool calm, required bool rich}) {
@@ -167,20 +220,25 @@ class Scenery {
 
   void _prop(Canvas c, ShoreProp p, SceneLight l) {
     ContactShadow.prop(c, p.at, p.width, l.shade, l.shadeStrength);
-    _sprite(c, p.name, p.at, p.width, Paint()
+    final name = dressed(p.name, snowy: l.snow != null), footAt = p.name.length > 4 && p.name != 'green' ? 0.68 : 0.90;
+    final paint = Paint()
       ..colorFilter = l.filter
-      ..filterQuality = FilterQuality.medium, footAt: p.name.length > 4 && p.name != 'green' ? 0.68 : 0.90, flip: p.flip);
+      ..filterQuality = FilterQuality.medium;
+    _sprite(c, name, p.at, p.width, paint, footAt: footAt, flip: p.flip);
+    if (l.snow != null) _snowOn(c, name, p.at, p.width, paint, footAt: footAt, flip: p.flip);
   }
 
   void _paintRim(Canvas c, SceneLight l) {
     final coast = Path()..addPolygon(shore.line, true);
-    c.drawPath(coast, ground.terrainPaint(Terrain.grass, l.filter));
+    final snow = l.snow;
+    Paint wild() => snow == null ? ground.terrainPaint(Terrain.grass, l.filter) : ground.terrainPaint(Terrain.snow, snow);
+    c.drawPath(coast, wild());
     c.save();
     c.clipPath(coast);
     // wilder and darker than the lawn, with a stony edge
     c.drawPath(coast, Paint()
       ..colorFilter = l.filter
-      ..color = const Color(0x2E4E8A54));
+      ..color = snow == null ? const Color(0x2E4E8A54) : const Color(0x1FB9AEE0));
     // the lawn fades into the wild grass instead of ending at a straight line
     // (the squares are painted over the inner half of these bands)
     var squares = Path();
@@ -190,14 +248,16 @@ class Scenery {
       squares = Path.combine(PathOperation.union, squares, Path()..addPolygon([gridToWorld(x0, y0), gridToWorld(x1, y0), gridToWorld(x1, y1), gridToWorld(x0, y1)], true));
     }
     for (final cells in const [3.2, 2.0, 1.0]) {
-      final band = ground.terrainPaint(Terrain.grass, l.filter)
+      final band = wild()
         ..style = PaintingStyle.stroke
         ..strokeJoin = StrokeJoin.round
         ..strokeWidth = cells * kTileH;
       band.color = band.color.withValues(alpha: 0.3);
       c.drawPath(squares, band);
     }
-    for (final (w, col) in const [(34.0, Color(0x30E9D3B0)), (20.0, Color(0x55E6CDAA)), (9.0, Color(0x8CF3E3C6))]) {
+    for (final (w, col) in snow == null
+        ? const [(34.0, Color(0x30E9D3B0)), (20.0, Color(0x55E6CDAA)), (9.0, Color(0x8CF3E3C6))]
+        : const [(34.0, Color(0x30D9C9F2)), (20.0, Color(0x55E7E1F5)), (9.0, Color(0x99FFF4E8))]) {
       c.drawPath(coast, Paint()
         ..colorFilter = l.filter
         ..style = PaintingStyle.stroke
@@ -216,7 +276,12 @@ class Scenery {
     }
     c.restore();
     // grass hangs over the edge
-    final blades = [for (final g in const [Color(0xFFB9DD8C), Color(0xFFA3CF78), Color(0xFFCBE8A0)]) Paint()..colorFilter = l.filter..color = g];
+    final blades = [
+      for (final g in snow == null
+          ? const [Color(0xFFB9DD8C), Color(0xFFA3CF78), Color(0xFFCBE8A0)]
+          : const [Color(0xFFFBF6F6), Color(0xFFE9E4F4), Color(0xFFFFF4E8)])
+        Paint()..colorFilter = l.filter..color = g,
+    ];
     for (final run in shore.fronts) {
       for (var k = 0; k + 1 < run.length; k++) {
         final a = shore.line[run[k]], b = shore.line[run[k + 1]], n = ((b - a).distance / 5.5).ceil();
@@ -305,6 +370,9 @@ class SceneLight {
   final ColorFilter filter;
   final Object key;
 
+  /// Set in the 雪絨 look: the filter that turns the snow picture cream.
+  final ColorFilter? snow;
+
   /// Colour and weight of contact shadows at this hour.
   final Color shade;
   final double shadeStrength;
@@ -312,7 +380,7 @@ class SceneLight {
   /// [filter] with some of the distant air mixed in.
   final ColorFilter Function(double mist)? _hazed;
   ColorFilter hazed(double mist) => _hazed?.call(mist) ?? filter;
-  const SceneLight(this.r, this.g, this.b, this.night, this.filter, this.key, {this.shade = const Color(0xFF5B4A86), this.shadeStrength = 1, ColorFilter Function(double mist)? hazed})
+  const SceneLight(this.r, this.g, this.b, this.night, this.filter, this.key, {this.shade = const Color(0xFF5B4A86), this.shadeStrength = 1, ColorFilter Function(double mist)? hazed, this.snow})
       : _hazed = hazed;
 }
 

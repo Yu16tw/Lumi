@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 
 import '../core/island.dart';
+import '../core/look.dart';
 import 'ground_life.dart';
 import 'ground_tone.dart';
 import 'island_game.dart' show Lighting;
@@ -27,6 +28,16 @@ class GroundPainter {
   final TerraceWater water = TerraceWater();
 
   final Map<String, ui.Image> _images = {};
+
+  /// Only the painting changes with the look; the ground itself never does.
+  IslandLook look = IslandLook.none;
+  bool get snowy => look == IslandLook.snowyChristmas;
+
+  /// What a cell looks like. Lawn, moss and flower beds lie under snow.
+  Terrain shown(Terrain t) => snowy && (t == Terrain.grass || t == Terrain.moss || t == Terrain.flowers) ? Terrain.snow : t;
+
+  /// The open ground between everything else.
+  Paint lawnPaint(Lighting l) => snowy ? terrainPaint(Terrain.snow, creamed(l)) : terrainPaint(Terrain.grass, toned(l, GroundMat.plant));
 
   /// Decoded size of the ground's textures.
   int get bytes => _images.values.fold(0, (s, i) => s + i.width * i.height * 4);
@@ -106,6 +117,12 @@ class GroundPainter {
   }
 
   Paint terrainPaint(Terrain t, ColorFilter? f) => _paint(t.id, terrainColor[t]!, f);
+
+  /// A thin coat of cream over the snowy lawn: it quiets the blue shadows of
+  /// the snow picture, so the open ground reads as soft fresh snow.
+  Paint snowVeil(Lighting l) => Paint()
+    ..colorFilter = creamed(l)
+    ..color = const Color(0x52FFFFFF);
 
   // ---------------------------------------------------------------- shapes (grid coordinates)
 
@@ -237,15 +254,21 @@ class GroundPainter {
     final plant = toned(l, GroundMat.plant), snow = toned(l, GroundMat.snow), stone = toned(l, GroundMat.rock), wet = toned(l, GroundMat.water);
     for (final t in _order) {
       final area = _area(g, cells, t, level);
-      if (area.isEmpty) continue;
+      // the lawn is snow already; a player's own snow field keeps its blue white
+      if (area.isEmpty || snowy && (t == Terrain.moss || t == Terrain.flowers)) continue;
       final loops = TerrainEdges.loops(area);
       Path grown(double by) => TerrainEdges.trace(loops, grow: by);
       final f = switch (t) { Terrain.snow || Terrain.cloud => snow, Terrain.plaza => stone, Terrain.water => wet, _ => plant };
       switch (t) {
         case Terrain.water:
           // grass bank, wet sand, shallows and the deep: four rings around one shape
-          if (rich) c.drawPath(grown(0.12), _solid(const Color(0x809CC98A), plant));
-          c.drawPath(grown(0.04), _solid(const Color(0xFF9CC98A), plant));
+          if (snowy) {
+            if (rich) c.drawPath(grown(0.14), _faded(Terrain.snow, creamed(l), 0.6));
+            c.drawPath(grown(0.05), terrainPaint(Terrain.snow, creamed(l)));
+          } else {
+            if (rich) c.drawPath(grown(0.12), _solid(const Color(0x809CC98A), plant));
+            c.drawPath(grown(0.04), _solid(const Color(0xFF9CC98A), plant));
+          }
           c.drawPath(grown(-0.04), _solid(const Color(0xFFD8C49A), stone));
           final pool = grown(-0.11);
           c.drawPath(pool.shift(const Offset(0, -1.5)), _solid(const Color(0xFFB59A78), stone));
@@ -331,20 +354,31 @@ class GroundPainter {
 
     const blooms = ['bloom_pink', 'bloom_violet', 'bloom_gold'];
     bool near(Terrain t) => kSides.any((d) => g.terrainAt(x + d.$1, y + d.$2) == t && g.heightAt(x + d.$1, y + d.$2) == g.heightAt(x, y));
+    // under snow most plants are asleep: [kept] of ten still look out
+    bool peeks(int kept) => !snowy || (h >> 7) % 10 < kept;
+    Paint cream() => Paint()
+      ..colorFilter = creamed(l)
+      ..filterQuality = FilterQuality.medium;
+    void drift(double s) {
+      if (!snowy) return put('drift', s, GroundMat.snow);
+      _sprite(c, 'drift', at, cream(), size: s * (0.85 + (h % 7) / 20), mirror: flip);
+    }
+
     switch (g.terrainAt(x, y)) {
       case Terrain.grass:
         // what grows or lies next door spills over the border
-        if (h % 3 == 0 && near(Terrain.flowers)) item(GroundItemKind.flower, blooms[h ~/ 3 % 3], 0.75, at, GroundMat.plant);
-        if (h % 4 == 1 && near(Terrain.snow)) put('drift', 0.45, GroundMat.snow);
-        if (h % 4 == 2 && near(Terrain.moss)) put('mushrooms', 0.55);
-        if (h % 6 == 0) put('tuft', 0.9);
-        if (h % 41 == 0) item(GroundItemKind.flower, 'bloom_pink', 0.9, at, GroundMat.plant);
+        if (h % 3 == 0 && near(Terrain.flowers) && peeks(4)) item(GroundItemKind.flower, blooms[h ~/ 3 % 3], 0.75, at, GroundMat.plant);
+        if (h % 4 == 1 && near(Terrain.snow)) drift(0.45);
+        if (h % 4 == 2 && near(Terrain.moss) && peeks(3)) put('mushrooms', 0.55);
+        if (h % 6 == 0) peeks(3) ? put('tuft', 0.9) : drift(0.7);
+        if (h % 41 == 0 && peeks(4)) item(GroundItemKind.flower, 'bloom_pink', 0.9, at, GroundMat.plant);
         if (h % 47 == 0) put('stones', 0.8, GroundMat.rock);
       case Terrain.flowers:
-        item(GroundItemKind.flower, blooms[h % 3], 1, at, GroundMat.plant);
+        // flowers peeping out of the snow: the player still finds their beds
+        peeks(4) ? item(GroundItemKind.flower, blooms[h % 3], 1, at, GroundMat.plant) : drift(0.55);
       case Terrain.moss:
         if (h % 4 == 0) put('mushrooms');
-        if (h % 4 == 1) put('tuft');
+        if (h % 4 == 1) peeks(3) ? put('tuft') : drift(0.8);
         if (h % 9 == 2) put('stones', 1, GroundMat.rock);
       case Terrain.snow:
         if (h % 3 == 0) put('drift', 1, GroundMat.snow);
@@ -371,7 +405,7 @@ class GroundPainter {
         }
       case Terrain.plaza:
         // tufts in the cracks along the edge
-        if (h % 3 == 0 && near(Terrain.grass)) put('tuft', 0.4);
+        if (h % 3 == 0 && near(Terrain.grass) && peeks(3)) put('tuft', 0.4);
     }
   }
 
@@ -402,11 +436,12 @@ class GroundPainter {
       final quad = Path()..addPolygon([at(u - 0.01, 0), at(u + 1.01, 0), at(u + 1.01, kRise + 0.5), at(u - 0.01, kRise + 0.5)], true);
       c.save();
       c.translate(origin.dx, origin.dy - kRise);
-      c.drawPath(quad, _facePaint(_faceOf(g.terrainAt(x, y)), s, f));
+      final t = g.terrainAt(x, y);
+      c.drawPath(quad, _facePaint(_faceOf(shown(t)), s, shown(t) == t ? f : creamed(l)));
       TerraceLook.layers(c, quad, at(u + 0.5, 0), l, wet: g.isWater(nx, ny));
       if (s == 0) c.drawPath(quad, Paint()..color = shade(l, 0.18)); // the right-hand side lies in lilac shade
       c.restore();
-      if (rich) TerraceLook.vine(c, grid, x, y, s, toned(l, GroundMat.plant));
+      if (rich && !snowy) TerraceLook.vine(c, grid, x, y, s, toned(l, GroundMat.plant));
     }
   }
 
@@ -420,7 +455,7 @@ class GroundPainter {
       if (!grid.stairAt(x, y, s)) continue;
       final top = grid.ground.terrainAt(x + kSides[s].$1, y + kSides[s].$2);
       if (s >= 2) {
-        _sprite(c, _stairsOf(top), gridToWorld(x + 0.5, y + 0.5), Paint()..colorFilter = f..filterQuality = FilterQuality.medium, mirror: s == 3);
+        _sprite(c, _stairsOf(shown(top)), gridToWorld(x + 0.5, y + 0.5), Paint()..colorFilter = shown(top) == top ? f : creamed(l)..filterQuality = FilterQuality.medium, mirror: s == 3);
         continue;
       }
       const n = 3;
@@ -446,7 +481,8 @@ class GroundPainter {
     c.save();
     c.clipPath(top);
     final t = g.terrainAt(x, y);
-    c.drawPaint(terrainPaint(Terrain.grass, toned(l, GroundMat.plant)));
+    c.drawPaint(lawnPaint(l));
+    if (snowy) c.drawPaint(snowVeil(l));
     if (t != Terrain.water) {
       final around = [
         for (var j = -2; j <= 2; j++)
@@ -469,7 +505,8 @@ class GroundPainter {
     if (far) return;
     for (var s = 0; s < 2; s++) {
       if (g.heightAt(x + kSides[s].$1, y + kSides[s].$2) == 0) {
-        TerraceLook.drape(c, grid, x, y, s, toned(l, t == Terrain.snow || t == Terrain.cloud ? GroundMat.snow : GroundMat.plant));
+        final f = shown(t) != t ? creamed(l) : toned(l, t == Terrain.snow || t == Terrain.cloud ? GroundMat.snow : GroundMat.plant);
+        TerraceLook.drape(c, grid, x, y, s, f, as: shown(t));
       }
     }
   }
@@ -479,7 +516,7 @@ class GroundPainter {
   /// the water that falls over its edge is drawn again.
   void redrawHigh(Canvas canvas, IslandGrid grid, int x, int y, Lighting l, {required bool rich, required bool far, required double time, required bool calm}) {
     final key = IslandGrid.cellIndex(x, y), zx = x ~/ kZoneCells, zy = y ~/ kZoneCells;
-    final state = Object.hash(grid.ground.zoneRevision(zx, zy), grid.changes, l.r, l.g, l.b, l.glow, l.grade, identityHashCode(grid), rich, far);
+    final state = Object.hash(grid.ground.zoneRevision(zx, zy), grid.changes, l.r, l.g, l.b, l.glow, l.grade, identityHashCode(grid), rich, far, look);
     var was = _walls[key];
     if (was == null || was.state != state || was.stale(_images)) {
       was?.picture.dispose();
@@ -555,7 +592,7 @@ class GroundPainter {
   List<GroundItem> zone(Canvas canvas, IslandGrid grid, int zx, int zy, {required bool high, required Lighting light, required int buildings, required bool rich, bool far = false, required void Function(Canvas c) under}) {
     final key = (zx, zy, high);
     var was = _zones[key];
-    final state = Object.hash(grid.ground.zoneRevision(zx, zy), buildings, light.r, light.g, light.b, light.glow, light.grade, identityHashCode(grid), rich, far);
+    final state = Object.hash(grid.ground.zoneRevision(zx, zy), buildings, light.r, light.g, light.b, light.glow, light.grade, identityHashCode(grid), rich, far, look);
     if (was == null || was.state != state || was.stale(_images)) {
       final art = _record(grid, zx, zy, high, state, light, rich, far, under);
       was?.picture.dispose();

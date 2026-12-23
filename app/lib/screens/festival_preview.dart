@@ -65,6 +65,7 @@ class _FestivalPreviewScreenState extends State<FestivalPreviewScreen> {
         ..calm = calm
         ..particleDensity = store.prefs.particles / 100 * (calm ? 0.15 : 1)
         ..festival = widget.festival
+        ..look = store.prefs.islandLook
         ..textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
       setState(() => _game = game);
       _leave = Timer(const Duration(seconds: kPreviewSeconds), () {

@@ -17,6 +17,7 @@ import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
 import '../core/festival.dart';
 import '../core/island.dart';
+import '../core/look.dart';
 import '../core/bonds.dart';
 import '../core/decor.dart';
 import '../core/lore.dart';
@@ -167,6 +168,7 @@ class _IslandScreenState extends State<IslandScreen> {
         ..farLowFps = store.prefs.farLowFps
         ..calm = store.prefs.reducedMotion
         ..weatherShown = store.prefs.weatherShown
+        ..look = store.prefs.islandLook
         ..festival = store.prefs.festivalOn ? festivalAt(store.clock()) : null
         ..season = store.prefs.festivalOn ? seasonOf(store.clock()) : null
         ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1)
@@ -736,6 +738,8 @@ class _IslandScreenState extends State<IslandScreen> {
         MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF8A6242), () => unawaited(_play(Minigame.stargaze))),
         MoreEntry('play-greenhouse', '晨露澆水', '約一分鐘・星露與花瓣', Icons.local_florist_rounded, const Color(0xFF6CB394), () => unawaited(_play(Minigame.greenhouse))),
         MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF6F869C), () => unawaited(_openBlueprints())),
+        MoreEntry('toggle-look', kSnowyName, store.prefs.islandLook == IslandLook.snowyChristmas ? '下雪中・點一下收起' : '披上雪景・隨時可以收起',
+            Icons.ac_unit_rounded, const Color(0xFF8A84C9), () => unawaited(_toggleLook())),
         MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFB0705F), _openCamera),
         MoreEntry('toggle-ambience', '環境音', store.prefs.ambienceOn ? '風聲雨聲・點一下關掉' : '已關掉・點一下打開',
             store.prefs.ambienceOn ? Icons.graphic_eq_rounded : Icons.volume_off_rounded, const Color(0xFF6F869C), _toggleAmbience),
@@ -748,6 +752,29 @@ class _IslandScreenState extends State<IslandScreen> {
       ]),
     );
     if (mounted) pick?.call();
+  }
+
+  /// 0..1: the cream mist that hides the island while it changes clothes.
+  double _veil = 0;
+  static const _veilIn = Duration(milliseconds: 350), _veilOut = Duration(milliseconds: 600);
+
+  Future<void> _toggleLook() async {
+    final on = store.prefs.islandLook == IslandLook.none, next = on ? IslandLook.snowyChristmas : IslandLook.none;
+    await store.prefs.setIslandLook(next);
+    final game = _game;
+    if (!mounted || game == null) return;
+    if (on) cue(Cue.festival);
+    if (store.prefs.reducedMotion) {
+      game.look = next;
+      setState(() {});
+      return;
+    }
+    setState(() => _veil = 1);
+    await Future<void>.delayed(_veilIn);
+    if (!mounted) return;
+    // whatever was chosen last, also after two quick taps
+    game.look = store.prefs.islandLook;
+    setState(() => _veil = 0);
   }
 
   VisitsRepo get _visits => VisitsRepo(store.db, clock: store.clock);
@@ -771,6 +798,7 @@ class _IslandScreenState extends State<IslandScreen> {
           friends: {for (final a in g.actors) a.id: math.Point(a.x.floor(), a.y.floor())},
           time: _time,
           weather: store.prefs.weatherMode,
+          look: store.prefs.islandLook,
         )),
       ),
     );
@@ -1388,6 +1416,16 @@ class _IslandScreenState extends State<IslandScreen> {
                     onScaleUpdate: _onScaleUpdate,
                     onScaleEnd: _onScaleEnd,
                     onTapUp: _onTap,
+                  ),
+                ),
+              ),
+              // above the picture, below every button and word
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: _veil,
+                    duration: _veil > 0 ? _veilIn : _veilOut,
+                    child: const ColoredBox(key: Key('look-veil'), color: Lumi.cream),
                   ),
                 ),
               ),

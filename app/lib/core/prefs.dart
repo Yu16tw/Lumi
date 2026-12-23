@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data.dart' show heirOf;
+import 'look.dart';
 
 /// User preferences (SharedPreferences), versioned like the database: a newer
 /// app only ever adds missing defaults and never resets a value the user set.
@@ -38,6 +39,7 @@ class Prefs {
     'bold_marks',
     'building_favorites',
     'mood_stickers',
+    'island_look',
   };
 
   static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step', 'text_size'};
@@ -213,6 +215,11 @@ class Prefs {
   Future<void> setAmbienceOn(bool v) => sp.setBool('ambience_on', v);
   bool get festivalOn => sp.getBool('festival_on') ?? true;
   Future<void> setFestivalOn(bool v) => sp.setBool('festival_on', v);
+
+  /// 雪絨聖誕 and whatever looks come later. Off until chosen; read with a
+  /// fallback, so it needs no new prefs_version.
+  IslandLook get islandLook => IslandLook.of(sp.getString('island_look'));
+  Future<void> setIslandLook(IslandLook v) => sp.setString('island_look', v.key);
 
   /// The app's own text size in percent, on top of the phone's.
   int get textSize {

@@ -37,5 +37,10 @@ ColorFilter toned(Lighting l, GroundMat m) {
   return Lighting(l.sky1, l.sky2, l.r * r, l.g * g, l.b * b, l.sat, l.glow, l.night, l.tone, l.grade, l.haze).filter;
 }
 
+/// The snow of the 雪絨 look. The snow picture is bluish; this makes it cream
+/// without letting it burn out. It takes no correction of the hour on top, so
+/// it does not turn cold blue again at night.
+ColorFilter creamed(Lighting l) => Lighting(l.sky1, l.sky2, l.r, l.g * 0.965, l.b * 0.92, l.sat, l.glow, l.night, l.tone, l.grade, l.haze).filter;
+
 /// A shadow in the colour of the hour, lighter at night.
 Color shade(Lighting l, double alpha) => l.tone.shadow.withValues(alpha: alpha * (1 - 0.3 * l.night));
