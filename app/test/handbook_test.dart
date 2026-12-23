@@ -34,13 +34,15 @@ void main() {
     }
   });
 
-  testWidgets('every leaf opens on a small phone with large text, without overflow', (tester) async {
+  // 1.3 is the phone's large text; 1.95 is phone 1.5 with LUMI's own 130% on top
+  for (final size in const [1.3, 1.95]) {
+    testWidgets('every leaf opens on a small phone with text x$size, without overflow', (tester) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final b = book();
     await tester.pumpWidget(MaterialApp(
-        builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.3)), child: child!),
+        builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(size)), child: child!),
         home: HandbookScreen(book: b)));
     await tester.pump();
     final total = handbookPages(b, (_) {}).length;
@@ -61,6 +63,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(k('handbook-toc-1'), findsOneWidget);
   });
+  }
 
   testWidgets('the workshop chapter shows the prices the game plays with', (tester) async {
     tester.view.physicalSize = const Size(1080, 9000);

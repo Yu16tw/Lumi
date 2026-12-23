@@ -100,6 +100,7 @@ class VisitScreenState extends State<VisitScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     game.pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3;
+    game.textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
   }
 
   @override
