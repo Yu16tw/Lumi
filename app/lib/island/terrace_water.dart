@@ -85,9 +85,9 @@ class TerraceWater {
         ..setFloat(1, kRise)
         ..setFloat(2, t)
         ..setFloat(3, l.night)
-        ..setFloat(4, l.r * wr)
-        ..setFloat(5, l.g * wg)
-        ..setFloat(6, l.b * wb);
+        ..setFloat(4, l.r * l.grade.gainR * wr)
+        ..setFloat(5, l.g * l.grade.gainG * wg)
+        ..setFloat(6, l.b * l.grade.gainB * wb);
       c.drawRect(box, Paint()..shader = sh);
     } else {
       c.drawRect(box, Paint()..colorFilter = filter..color = const Color(0xD99AD6EC));

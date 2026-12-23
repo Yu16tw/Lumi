@@ -34,7 +34,7 @@ class GroundTone {
 /// The colour filter of the hour for one material.
 ColorFilter toned(Lighting l, GroundMat m) {
   final (r, g, b) = l.tone.of(m);
-  return Lighting(l.sky1, l.sky2, l.r * r, l.g * g, l.b * b, l.sat, l.glow, l.night).filter;
+  return Lighting(l.sky1, l.sky2, l.r * r, l.g * g, l.b * b, l.sat, l.glow, l.night, l.tone, l.grade, l.haze).filter;
 }
 
 /// A shadow in the colour of the hour, lighter at night.

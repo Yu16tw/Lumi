@@ -44,8 +44,12 @@ void main() {
   vec3 hi = mix(vec3(1.0, 0.975, 0.945), vec3(0.58, 0.56, 0.80), uNight);
   vec3 col = mix(lo, hi, puff);
   col += mix(vec3(1.0, 0.84, 0.91), vec3(0.75, 0.70, 1.0), uNight) * 0.09 * smoothstep(0.55, 0.9, n2);
-  // tiny night sparkles riding on the clouds
-  float s = step(0.9965, hash(floor(frag / 3.0) + floor(uTime * 0.5)));
+  // tiny night sparkles riding on the clouds: each keeps its own place and
+  // slowly brightens and dims (never below 40 %), so nothing jumps or blinks
+  vec2 q = (frag / uZoom + uOffset) / 4.0;
+  vec2 cell = mod(floor(q), 289.0);
+  float s = step(0.9965, hash(cell)) * smoothstep(0.55, 0.15, length(fract(q) - 0.5));
+  s *= 0.7 + 0.3 * sin(uTime * 0.63 + 6.2832 * hash(cell + 7.0));
   col += vec3(1.0, 0.95, 0.8) * s * uNight * 0.6;
   float d = uDissolve * 1.6 - n * 0.6;
   float a = 1.0 - smoothstep(0.0, 0.45, d);

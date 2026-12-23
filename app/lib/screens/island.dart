@@ -1349,7 +1349,10 @@ class _IslandScreenState extends State<IslandScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final game = _game?..textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final game = _game
+      ?..textScale = MediaQuery.textScalerOf(context).scale(14) / 14
+      // the window may move to a screen of another density, or the page may be zoomed
+      ..pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3;
     return Scaffold(
       backgroundColor: const Color(0xFFCFE6F5),
       body: game == null
