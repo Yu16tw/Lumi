@@ -337,7 +337,7 @@ class Face:
             else:                         # sleeping: soft downward curve
                 y = s.eye_y - 0.25 * s.eye_r - 0.38 * s.eye_r * (1 - t * t)
             pts.append((x0 + t * w, y))
-        self.stroke(f"Closed_{side}", pts, s.line_w * 1.25, self.mat_ink, off=0.004)
+        self.stroke(f"Closed_{side}", pts, max(s.line_w, 0.0064) * 1.25, self.mat_ink, off=0.004)   # thinner lines fade out at 48 samples
         if state == "sleep" and s.lashes:
             for j, t in enumerate((0.55, 0.85)):
                 xx = x0 + side * t * w
