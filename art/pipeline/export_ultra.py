@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import shutil
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -162,30 +163,36 @@ def island_json(d, out):
     json.dump(j, open(path, "w"), indent=1)
 
 
+def picture(job):
+    """One raw picture into the app; returns (written, smaller than asked for)."""
+    d, out, f, large = job
+    small = False
+    im = Image.open(os.path.join(d, f)).convert("RGBA")
+    if f.startswith("emit_"):                           # light stays on the friend, no rim around it
+        a = np.minimum(np.asarray(im.getchannel("A"), np.float32), np.asarray(Image.open(os.path.join(d, f[5:])).convert("RGBA"))[..., 3] * 1.6)
+        im.putalpha(Image.fromarray(a.clip(0, 255).astype(np.uint8)))
+    im = bleed(im)
+    m = re.match(r"(emit_)?island_(.+)\.png", f)
+    if f.startswith("emit_"):                           # only the island shows friends at night; their light is soft, half the size is enough
+        if not m and not re.match(r"emit_anim_(idle|sleep)_", f):
+            return False, False
+        im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+    if m:
+        webp(im, os.path.join(out, "island", (m.group(1) or "") + m.group(2) + ".webp"))
+    else:
+        if f.startswith(LARGE_PREFIXES):
+            small = max(im.size) < large
+            im = shrink(im, large)
+        webp(im, os.path.join(out, f[:-4] + ".webp"))
+    return True, small
+
+
 def export(c, large=LARGE_DEFAULT):
     d, out = os.path.join(RAW, "creatures", c), os.path.join(APP, c)
-    n, small = 0, 0
-    for f in sorted(os.listdir(d)):
-        if not f.endswith(".png") or f.endswith(".part.png") or f == "card_src.png":
-            continue
-        im = Image.open(os.path.join(d, f)).convert("RGBA")
-        if f.startswith("emit_"):                       # light stays on the friend, no rim around it
-            a = np.minimum(np.asarray(im.getchannel("A"), np.float32), np.asarray(Image.open(os.path.join(d, f[5:])).convert("RGBA"))[..., 3] * 1.6)
-            im.putalpha(Image.fromarray(a.clip(0, 255).astype(np.uint8)))
-        im = bleed(im)
-        m = re.match(r"(emit_)?island_(.+)\.png", f)
-        if f.startswith("emit_"):                       # only the island shows friends at night; their light is soft, half the size is enough
-            if not m and not re.match(r"emit_anim_(idle|sleep)_", f):
-                continue
-            im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
-        if m:
-            webp(im, os.path.join(out, "island", (m.group(1) or "") + m.group(2) + ".webp"))
-        else:
-            if f.startswith(LARGE_PREFIXES):
-                small += max(im.size) < large
-                im = shrink(im, large)
-            webp(im, os.path.join(out, f[:-4] + ".webp"))
-        n += 1
+    jobs = [(d, out, f, large) for f in sorted(os.listdir(d)) if f.endswith(".png") and not f.endswith(".part.png") and f != "card_src.png"]
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        done = list(pool.map(picture, jobs, chunksize=4))
+    n, small = sum(w for w, _ in done), sum(s for _, s in done)
     have = lambda name: os.path.exists(os.path.join(d, name))
     if small:
         print(f"  !! {c}: {small} large pictures are under {large} px (rendered at a smaller --res?)")
