@@ -1,5 +1,11 @@
 # 精品級高清畫質升級 v2（Phase 2 執行藍圖）
 
+> **方向更正（使用者，2026-12-23 傍晚）：「建築變寫實」與「寫實角色 256 取樣」兩項決策已由 [plan_art_unification_dreamy.md](plan_art_unification_dreamy.md) 取代，不可照本文施工。**
+> - 取消：M1、M2、四棟寫實試作（S2-2）、建築整批重算（S4、S6）、暗部 0.30 的標準、`qc_look.py` 舊門檻。
+> - 暫停：角色 256 取樣（S5、S6，42～74 小時）。
+> - 由新計畫接手：M3、M7、E1 雲朵重算、E3、E4。
+> - 仍有效：M5 閉眼修正、M6（改用現有建築材質）、E2、E5、E6、E7。
+
 2026-12-23，依 `feat/v1.5-living-world`（`3ebeb0d`）撰寫。只有規劃：沒有改程式、素材、資料庫或 Blender 腳本，沒有算圖，沒有上實機。
 
 - 「實算」＝用倉庫裡的真實圖檔或紀錄算出來。「讀碼」＝讀程式推得。「待看圖」「待量」＝起始值，看圖或實機後才算數。
@@ -56,6 +62,8 @@ S1 與 S7 可以和算圖同時進行。Blender 一次只跑一件。做完 S1�
 ## 2. 建築與角色材質
 
 ### M1 建築材質（最重要）
+
+> 已取消，見 [plan_art_unification_dreamy.md](plan_art_unification_dreamy.md)。
 **檔案：** `art/pipeline/lumi/buildings.py`（`stucco`、`velvet`、`metal`、`lights`）、`art/pipeline/lumi/bt_common.py`（`S`、`V`、`MET`、`wood`、`stone`）
 
 現在幾乎所有牆、屋頂、窗框、門都走同一個 `stucco`：雜色只有 10%、凹凸極淡、`sheen` 0.22 像蒙一層白粉。**改這幾個共用函式就能影響全部 100 棟**，不必逐棟改。
@@ -85,6 +93,8 @@ S1 與 S7 可以和算圖同時進行。Blender 一次只跑一件。做完 S1�
 **驗收：** 新增 `art/pipeline/qc_look.py`，用第 0 節的三個指標檢查：最暗 2% 亮度 0.30～0.40、中間亮度 0.74～0.82、明暗起伏 6～8。10% 縮圖下平均色與舊圖 ΔE ≤ 6，玩家才認得出自己的島。
 
 ### M2 建築第二層細部
+
+> 已取消，見 [plan_art_unification_dreamy.md](plan_art_unification_dreamy.md)。
 **檔案：** `art/pipeline/lumi/bt_common.py`（`window`、`door`）、`bt_house.py`（`make_body`、`make_roof`、`house`）、`building_types.py`（`cloud_cottage`、`glass_greenhouse`）
 
 只加在共用函式，一次影響一整類：
@@ -106,6 +116,8 @@ S1 與 S7 可以和算圖同時進行。Blender 一次只跑一件。做完 S1�
 **驗收：** 去掉底座後，新舊外形重疊率（IoU）≥ 0.96；footprint、`anchor_px`、`tile_w_px` 完全不變；`island_hit_test`、`night_lights_test` 通過；0.6 倍率連續平移的錄影沒有閃點。
 
 ### M3 建築底座融入地面
+
+> 已由新計畫第 4 節取代，見 [plan_art_unification_dreamy.md](plan_art_unification_dreamy.md)。
 **檔案：** `buildings.py`（`plinth`）、`bt_common.py`（`ground`）、`render_buildings.py`（只加檢查）
 
 - 拿掉一圈規則的米色石邊。改成草皮邊緣不規則起伏 ±0.05 格，露出一點深色泥土，垂幾撮草。
@@ -260,6 +272,8 @@ Phase 1 已處理整體色調。這裡只加「光從哪裡來」，兩次全螢
 
 ## 4. 256 取樣順序與時間
 
+> 已暫停，見 [plan_art_unification_dreamy.md](plan_art_unification_dreamy.md)。
+
 ### 4.1 怎麼估的
 - **建築：** `art/renders/buildings/_timing.json` 的真實每格秒數 × 格數＝16.5 小時。新材質乘 1.2～1.5（Bevel 節點加面數，待校正）。
 - **角色：** 舊交接文件記每張約「35 秒＋每取樣 1.3 秒」的 CPU 時間，4 核分攤。一隻 144 張，48／24 取樣算得 48 分鐘；提交紀錄顯示實際約 67～103 分鐘（4 隻的提交間隔），中間值約 83。256 取樣的下限照公式，上限依這個落差放大約 1.75 倍。
@@ -365,6 +379,8 @@ Phase 1 已處理整體色調。這裡只加「光從哪裡來」，兩次全螢
 | 與 Phase 1 衝突 | Phase 1 合併後才動工；新功能放新檔 |
 
 ## 8. 已決定（使用者，2026-12-23）
+
+> 三項都已被取代，見 [plan_art_unification_dreamy.md](plan_art_unification_dreamy.md)。
 
 1. **重做建築材質：做。** 一定先出 4 棟試作並排對照圖，使用者點頭後才跑整批。
 2. **寫實程度：手工模型路線。** 暗部不低於 0.30，保留療癒感。
