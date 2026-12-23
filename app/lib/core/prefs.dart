@@ -135,10 +135,17 @@ class Prefs {
   bool get islandNotices => sp.getBool('island_notices') ?? false;
   Future<void> setIslandNotices(bool v) => sp.setBool('island_notices', v);
 
-  /// Show the next reminder's title on the Android home screen widget. Off until
-  /// asked for, and never carried to another device with a backup.
+  /// Each permission is asked for once while saving a reminder; after that only
+  /// the line in 星光委託所 says so. Belongs to this phone, never in a backup.
+  bool get notifAsked => sp.getBool('notif_asked') ?? false;
+  Future<void> setNotifAsked() => sp.setBool('notif_asked', true);
+  bool get exactAsked => sp.getBool('exact_asked') ?? false;
+  Future<void> setExactAsked() => sp.setBool('exact_asked', true);
+
   bool get nightSoft => sp.getBool('night_soft') ?? true;
   Future<void> setNightSoft(bool v) => sp.setBool('night_soft', v);
+  /// Show the next reminder's title on the Android home screen widget. Off until
+  /// asked for, and never carried to another device with a backup.
   bool get widgetTitles => sp.getBool('widget_titles') ?? false;
   Future<void> setWidgetTitles(bool v) => sp.setBool('widget_titles', v);
 
