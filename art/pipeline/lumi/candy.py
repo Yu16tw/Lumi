@@ -224,9 +224,10 @@ ASLEEP = ("nimo",)                    # the picture itself shows closed eyes: th
 LIGHT = dict(key=330, fill=300, world=1.15, key_col="#FFF0DC", fill_col="#DDD0F6", sky="#EFE6FA", ground="#F6E0EC", rim_l="#FFE6EE", rim_r="#F3E4FF", top_col="#FFF0F0")
 
 
-def down(rg, name, blades, colours):
+def down(rg, name, blades, colours, own=False):
     """Feather blades seen from behind: short plush along each blade instead of a bare flat leaf.
-    colours(t, blade number) -> root, tip colours (N,3)."""
+    colours(t, blade number) -> root, tip colours (N,3). own: blades next to parts of another
+    colour (the tail above the orange feet) keep these colours instead of continuing the neighbours."""
     import bpy
     from scipy.spatial import cKDTree
     from . import geo
@@ -261,8 +262,11 @@ def down(rg, name, blades, colours):
 
     def col(p, n, rng):
         i = tree.query(p)[1]
-        return colours(tt[i], no[i])
+        r, t = colours(tt[i], no[i])
+        return tuple(np.clip(far(finish.tone.pattern(q)) * np.array(BALANCE), 0.004, 0.97) for q in (r, t)) if own else (r, t)
     out = rg.coat(ob, name, col, comb, 0.060, under=1500 * len(blades), locks=14 * len(blades), strands=30, spread=0.014, lift=0.22)
+    for o in out:
+        o["own_colour"] = own
     bpy.data.objects.remove(ob)
     return out
 

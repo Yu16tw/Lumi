@@ -346,7 +346,7 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
         f.data.materials.append(fm)
         tl.append(f)
     if candy.on() and not rg.hero():
-        tl += candy.down(rg, "TailDown", list(tl), plume(41, len(tl)))
+        tl += candy.down(rg, "TailDown", list(tl), plume(41, len(tl)), own=True)
     rg.joint("Tail", (0, 0.46, 0.34), tl, "body", "x", 7.0)
 
     # ---------------------------------------------------------------- daisy, leaves, twig circlet, felt button
