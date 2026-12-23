@@ -52,15 +52,8 @@ def motif(name, m):
         instrument = voices[min(part, len(voices) - 1)]
         for at, start, end, beats, strength, short in notes:
             d = beats * beat * (.45 if short else 1)
-            if instrument == "violin":
-                # one bow: the pitch holds, slides, and the vibrato starts once it has arrived
-                x = I.bowed(I.hz(end or start), d, body=(460, 1000, 2800), attack=.06, release=.18,
-                            slide_from=I.hz(start) if end else None)
-                if end:
-                    t = np.arange(len(x)) / SR
-                    f = I.hz(start) * (I.hz(end) / I.hz(start)) ** np.clip((t - .1) / (d * .6), 0, 1)
-                    phase = 2 * np.pi * np.cumsum(f * (1 + .007 * np.clip((t - d * .7) / .3, 0, 1) * np.sin(2 * np.pi * 5.2 * t))) / SR
-                    x = I.edges(sum(np.sin(k * phase) / k ** 1.4 for k in range(1, 9)), t, .06, .18)
+            if instrument == "violin":                     # one bow that slides up to its note
+                x = I.violin(I.hz(end or start), d, slide_from=I.hz(start) if end else None)
             else:
                 x = getattr(I, instrument)(I.hz(start), d)
             if short:
@@ -70,7 +63,7 @@ def motif(name, m):
             x = x[:max(0, len(mix) - i)] / (np.abs(x).max() + 1e-9) * strength * (.8 if instrument == "bell" else 1)
             mix[i:i + len(x)] += x[:, None]
     # a small room that ends inside the file
-    wet = M.room(np.concatenate([mix, np.zeros((SR, 2))]), 1.4, .22, 7)[:len(mix)]
+    wet = M.warm(M.room(np.concatenate([mix, np.zeros((SR, 2))]), 1.1, .20, 7))[:len(mix)]
     mono = wet.mean(1)
     mono *= np.clip((len(mono) - np.arange(len(mono))) / (.35 * SR), 0, 1) ** 2
     mono *= np.clip(np.arange(len(mono)) / (.002 * SR), 0, 1)

@@ -11,6 +11,7 @@ python3 art/pipeline/sync_assets.py --audio   # 只在打包機上，pubspec 的
 | 腳本 | 內容 |
 |---|---|
 | `compose_bgm.py` | 《雲上的音樂盒》：清晨、白天、黃昏、星空 4 首，各分 main／bed（清晨、白天另有 pulse）共 10 檔；讀 `docs/music_box_score.md`，-18 LUFS，接點自動檢查 |
+| `preview_music_box.py` | 產出 6 個試聽 MP3（`--out 資料夾`，只供試聽、不進 git） |
 | `compose_motifs.py` | 10 位夥伴的小動機（2–4 秒） |
 | `compose_ambience.py` | 風、噴泉、風鈴、夜草原、雲海、細雨、晨霧 7 段（-24 LUFS） |
 | `compose_sfx.py` | 37 個互動音效，另有 5 個通知聲（寫到 `res/raw`） |
