@@ -64,7 +64,7 @@ class Goal {
 
 final goals = <Goal>[
   Goal('starlight', '收藏星光', '點', const [100, 500, 2000, 8000, 30000], (m) => m.starlight),
-  Goal('zones', '開拓雲海', '區', const [5, 8, 12, 16], (m) => m.zones),
+  Goal('zones', '開拓雲海', '區', const [5, 8, 12, 16, 21, 26], (m) => m.zones),
   Goal('buildings', '蒐集建築', '種', const [5, 20, 40, 70, 100], (m) => m.buildings),
   Goal('notices', '完成委託', '次', const [1, 10, 50, 100, 300], (m) => m.notices),
   Goal('orders', '學院訂單', '張', const [1, 10, 40, 100], (m) => m.orders),

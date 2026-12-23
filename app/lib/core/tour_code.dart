@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 
 import 'island.dart';
+import 'links.dart';
 
 /// The sightseeing code (訪友分享碼): what an island looks like, and nothing
 /// else. Pure functions; no database, no preferences, no clock. The encoder can
@@ -18,6 +19,19 @@ const kMaxTourBytes = 32 * 1024;
 const kMaxTourBuildings = 1000;
 const kMaxIslandName = 12;
 const kDefaultIslandName = '雲海空島';
+
+/// A web link that opens the web version straight on the island. The code sits
+/// after `#`, which a browser never sends to the server.
+const kTourLinkMark = '#tour=';
+String tourLink(String code) => '$kWebPlayUrl$kTourLinkMark$code';
+
+/// The code inside a sightseeing link, or null when [text] holds no link. What
+/// comes back is still untrusted: [readTour] checks it like any pasted code.
+String? tourCodeInLink(String text) {
+  final at = text.indexOf(kTourLinkMark);
+  if (at < 0) return null;
+  return RegExp(r'[A-Za-z0-9._\-]*').matchAsPrefix(text, at + kTourLinkMark.length)![0];
+}
 
 // ------------------------------------------------- frozen tables of the format
 // The position in these lists is the number inside a code. Add only at the end;
@@ -145,7 +159,8 @@ int _cellByte(GroundCell c) =>
 /// an error never repeat what was pasted.
 TourIsland readTour(String text, BuildingCatalog catalog) {
   if (text.length > kMaxTourChars * 2) throw TourError('這段內容太長了，不像是空島分享碼');
-  final code = text.replaceAll(RegExp(r'[\s\uFEFF]'), '');
+  var code = text.replaceAll(RegExp(r'[\s\uFEFF]'), '');
+  if (!code.startsWith('{')) code = tourCodeInLink(code) ?? code;
   if (code.startsWith('LUMI1.') || code.startsWith('{')) {
     throw TourError('這是「備份」，不是分享碼。它裡面有你的私人資料，請不要傳給別人；要匯入請到設定');
   }

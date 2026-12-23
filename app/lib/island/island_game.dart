@@ -527,6 +527,19 @@ class IslandGame extends FlameGame {
     _glideT = 0;
   }
 
+  /// The whole floating island, clouds and falls around it, inside [frame] of
+  /// the screen. Set at once, so a picture taken right away already has it.
+  void frameIsland(Rect frame) {
+    stopGlide();
+    following = false;
+    final b = coastBounds;
+    // the rim of cloud, and the falls hanging under the coast
+    final all = Rect.fromLTRB(b.left - b.width * 0.04, b.top - b.height * 0.08, b.right + b.width * 0.04, b.bottom + b.height * 0.14);
+    // a narrow phone needs to stand further back than pinching goes
+    zoom = math.min(frame.width / all.width, frame.height / all.height).clamp(kMinZoom * 0.3, kMaxZoom);
+    cam = all.center - (frame.center - Offset(size.x / 2, size.y / 2)) / zoom;
+  }
+
   /// Glides until a building stands in the upper part of the screen, so the
   /// drawer below never hides it. Any drag of the player takes over.
   void showBuilding(int id) {

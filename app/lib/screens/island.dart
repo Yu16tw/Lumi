@@ -27,7 +27,7 @@ import '../core/store.dart';
 import '../core/tour_code.dart';
 import '../core/visits.dart';
 import '../widgets/visit_dialogs.dart';
-import 'visit.dart';
+import 'visit_link.dart';
 import '../core/themes.dart';
 import '../core/weather.dart';
 import '../data.dart';
@@ -640,36 +640,15 @@ class _IslandScreenState extends State<IslandScreen> {
     if (!mounted) return;
     final pick = await showDialog<VisitPick>(context: context, builder: (_) => VisitCodeDialog(catalog: catalog, saved: saved, forget: visits.forget));
     if (pick == null || !mounted) return;
-    final island = pick.island, entry = SavedIsland(island.uid, island.name, pick.code);
-    // it may have just been taken off the shelf in the dialog
-    final kept = (await visits.saved()).any((i) => i.uid == island.uid);
-    if (kept) await visits.touch(entry);
-    if (!mounted) return;
-    final p = store.prefs, json = widget.catalogJson, friend = _game!.companionId ?? kTourFriends.first;
-    // no transition: only one island is ever in memory
-    unawaited(Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
-      transitionDuration: Duration.zero,
-      pageBuilder: (_, _, _) => VisitScreen(
-        island: island,
+    final json = widget.catalogJson;
+    await openVisit(Navigator.of(context),
+        island: pick.island,
+        code: pick.code,
         catalog: catalog,
-        kept: kept,
-        actions: VisitActions(
-          leftToday: () => visits.leftToday(island.uid),
-          leave: (sticker) => visits.leave(island.uid, sticker, friend),
-          keep: ({replacing}) => visits.keep(entry, replacing: replacing),
-          saved: visits.saved,
-        ),
-        picture: VisitPicture(
-          saver: p.qualityMode == 'saver',
-          farLowFps: p.farLowFps,
-          calm: p.reducedMotion,
-          minimapOpen: p.minimapOpen,
-          weatherShown: p.weatherShown,
-          particles: p.particles / 100 * (p.reducedMotion ? 0.15 : 1),
-        ),
-        home: (_) => IslandScreen(catalogJson: json),
-      ),
-    )));
+        visits: visits,
+        prefs: store.prefs,
+        friend: _game!.companionId ?? kTourFriends.first,
+        home: (_) => IslandScreen(catalogJson: json));
   }
 
   Future<void> _openWorkshop({int tab = 0}) async {

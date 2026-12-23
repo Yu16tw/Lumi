@@ -27,6 +27,7 @@ import '../widgets/study.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'festival_preview.dart';
+import 'legal.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -347,6 +348,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                         (v) async => Perf.on.value = v,
                         key: const Key('perf-switch')),
                   ),
+                  _legalRow('隱私權政策', Icons.shield_outlined, const LegalScreen.privacy(), const Key('open-privacy')),
+                  _legalRow('音訊與開源署名', Icons.music_note_rounded, const LegalScreen.credits(), const Key('open-credits')),
                 ]),
               ],
             ),
@@ -355,6 +358,19 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       ),
     );
   }
+
+  Widget _legalRow(String title, IconData icon, Widget page, Key key) => Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          key: key,
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: Icon(icon, color: Lumi.inkSoft),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+          trailing: const Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
+          onTap: () => Navigator.of(context).push(fadeRoute(page)),
+        ),
+      );
 
   // ---- 1.4.0: sound, island, picture quality
   Widget _switch(String title, String sub, bool v, Future<void> Function(bool) set, {Key? key}) => Material(

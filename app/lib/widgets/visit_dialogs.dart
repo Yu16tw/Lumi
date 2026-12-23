@@ -53,15 +53,22 @@ class _ShareIslandDialogState extends State<ShareIslandDialog> {
     super.dispose();
   }
 
-  Future<void> _copy() async {
+  Future<void> _copy({bool link = false}) async {
     await widget.rename(_name.text);
     final code = widget.codeFor(_uid, _name.text);
     final fits = code.length <= kMaxTourChars;
+    final what = link ? tourLink(code) : code;
     var message = '這座島太熱鬧，分享碼超過上限了';
-    if (fits) message = await copyText(code) ? '分享碼複製好了，貼給朋友就可以來逛' : '沒辦法自動複製，請長按下面的文字複製';
+    if (fits) {
+      message = !await copyText(what)
+          ? '沒辦法自動複製，請長按下面的文字複製'
+          : link
+              ? '觀光連結複製好了，朋友點開就能逛。連結很長，若打不開請改貼分享碼'
+              : '分享碼複製好了，貼給朋友就可以來逛';
+    }
     if (mounted) {
       setState(() {
-        _code = fits ? code : null;
+        _code = fits ? what : null;
         _message = message;
       });
     }
@@ -98,6 +105,7 @@ class _ShareIslandDialogState extends State<ShareIslandDialog> {
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('關閉')),
+          OutlinedButton(key: const Key('share-link'), onPressed: () => _copy(link: true), child: const Text('複製觀光連結')),
           FilledButton(key: const Key('share-copy'), onPressed: _copy, child: const Text('複製分享碼')),
         ],
       );
@@ -157,7 +165,7 @@ class _VisitCodeDialogState extends State<VisitCodeDialog> {
         scrollable: true,
         title: const Text('拜訪朋友的島'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          TextField(key: const Key('visit-code'), controller: _text, minLines: 2, maxLines: 4, decoration: const InputDecoration(hintText: '貼上 LUMITOUR1. 開頭的分享碼')),
+          TextField(key: const Key('visit-code'), controller: _text, minLines: 2, maxLines: 4, decoration: const InputDecoration(hintText: '貼上分享碼或觀光連結')),
           TextButton.icon(onPressed: _paste, icon: const Icon(Icons.content_paste_rounded), label: const Text('從剪貼簿貼上')),
           if (_error != null) _note(_error!, key: const Key('visit-error')),
           if (_saved.isNotEmpty) ...[

@@ -24,7 +24,7 @@ const achievementList = <Achievement>[
   Achievement('done_100', '星河守護者', '累積完成 100 次提醒', 'moon'),
   Achievement('water_8', '小水滴', '累積完成 8 次喝水提醒', 'water'),
   Achievement('custom_cat', '自己的分類', '建立一個自訂分類', 'heart'),
-  Achievement('friends_all', '六位好朋友', '和六隻毛球都一起完成過提醒', 'pets'),
+  Achievement('friends_all', '十位好朋友', '和十位夥伴都一起完成過提醒', 'pets'),
 ];
 
 const kStardustPerDone = 10;
