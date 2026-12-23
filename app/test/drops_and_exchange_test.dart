@@ -277,24 +277,64 @@ void main() {
     });
   }
 
-  testWidgets('the engine lets drops fall, and a finger finds them easily', (tester) async {
+  testWidgets('a friend keeps its drops: one little light, nothing on the ground', (tester) async {
     final w = World();
     await w.open(tester);
     final snap = (await tester.runAsync(() => IslandRepo(Services.store.db, catalog, clock: w.clock.call).load()))!;
     final g = IslandGame(catalog: catalog, snapshot: snap, onPersistCamera: (_, _, _) {}, onCreatureMoved: (_, _, _) {}, onInteract: (_, _) async => false);
     g.onGameResize(Vector2(360, 760));
-    const a = FoundItem(1, Res.dew, 2, 22, 22, false, 'puffy'), b = FoundItem(2, Res.starlight, 5, 26, 21, false, 'noah');
-    g.showFinds([a]);
-    g.showFinds([a, b]);
+    final who = g.actors.first.id;
+    g.showFinds([FoundItem(1, Res.dew, 2, 22, 22, false, who), FoundItem(2, Res.dew, 1, 23, 22, false, who), const FoundItem(3, Res.cloud, 1, 24, 22, false)]);
+    expect(g.paintedForTest.whereType<FoundItem>(), isEmpty);
+    expect(g.keptBy(who), 2);
     for (final z in [kMinZoom, 1.0, kMaxZoom]) {
       g.zoom = z;
-      for (final f in [a, b]) {
-        final c = g.worldToScreen(gridToWorld(f.x + 0.5, f.y + 0.5) - const Offset(0, 14));
-        for (final off in const [Offset(21, 0), Offset(-21, 0), Offset(0, 21), Offset(0, -21)]) {
-          expect(g.findAt(c + off), z == kMinZoom ? isNotNull : same(f), reason: '44 dp and more at zoom $z');
-        }
+      expect(g.keepBubbles.single.count, 2);
+      final at = g.keepBubbles.single.at;
+      for (final off in const [Offset(21, 0), Offset(-21, 0), Offset(0, 21), Offset(0, -21)]) {
+        expect(g.keeperAt(at + off)?.id, who, reason: '44 dp at zoom $z');
       }
     }
+    for (final hide in <void Function(bool)>[(v) => g.photoMode = v, (v) => g.buildMode = v, (v) => g.sightseeing = v]) {
+      hide(true);
+      expect(g.keepBubbles, isEmpty);
+      hide(false);
+    }
     await w.close(tester);
+  });
+
+  test('the basket takes every find and every kept drop, once, with nothing lost', () async {
+    final env = await TestEnv.create();
+    final db = await env.open(kDbVersion);
+    await openAround24(db);
+    final clock = Clock(DateTime(2026, 12, 22, 10));
+    await IslandRepo(db, catalog, clock: clock.call).load();
+    final eco = EconomyRepo(db, catalog, clock: clock.call);
+    await eco.arrive();
+    await eco.friendDrops();
+    clock.now = clock.now.add(const Duration(days: 7));
+    await eco.arrive();
+    expect(await eco.friendDrops(), kDropsTotal, reason: 'the offline catch-up is what it was');
+    var s = await eco.load();
+    Bundle worth(Iterable<FoundItem> all) => all.fold(Bundle.empty, (sum, f) => sum + Bundle({f.res: f.amount}));
+    final before = s.stock, mine = s.finds.where((f) => f.friend == 'noah').toList();
+    expect(mine, hasLength(kDropsPerFriend));
+
+    final fromNoah = await eco.pickUpFrom('noah');
+    expect(fromNoah[Res.starlight], worth(mine)[Res.starlight]);
+    expect((await eco.pickUpFrom('noah')).isEmpty, isTrue, reason: 'a double tap pays once');
+
+    s = await eco.load();
+    final rest = worth(s.finds);
+    final got = await eco.emptyBasket();
+    s = await eco.load();
+    expect(s.finds, isEmpty);
+    for (final r in Res.values) {
+      expect(got[r], rest[r]);
+      expect(s.stock[r], before[r] + fromNoah[r] + got[r]);
+    }
+    expect((await eco.emptyBasket()).isEmpty, isTrue);
+    await db.close();
+    await env.dispose();
   });
 }

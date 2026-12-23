@@ -378,7 +378,7 @@ class _IslandScreenState extends State<IslandScreen> {
       final r = await l.arrive();
       if (!mounted) return;
       final news = [
-        if (r.finds > 0) '${r.finds} 個發光的小東西',
+        if (r.finds > 0) '${r.finds} 個發光的小東西（收在星光籃）',
         if (r.gifts > 0) '${r.gifts} 份驚喜小禮',
         if (r.letters > 0) '${r.letters} 封漂浮信件',
       ];
@@ -419,41 +419,59 @@ class _IslandScreenState extends State<IslandScreen> {
     _game?.popAtPlacement(id, _plus(b), _mainRes(b));
   }
 
-  Future<void> _harvestAll() async {
+  /// 星光籃／收成魔法陣: one tap brings in every find, everything the friends
+  /// are keeping and, once the circle is learnt, every ready building.
+  Future<void> _collectBasket() async {
     final l = _life!, g = _game!;
-    if (l.level < kHarvestCircleLevel) {
+    final circle = l.level >= kHarvestCircleLevel;
+    final kept = l.snap.finds.isNotEmpty;
+    final each = circle ? l.ready : const <int, Bundle>{};
+    if (!kept && each.isEmpty) {
+      if (circle) return _toast('大家都還在努力，等等再來收成');
       cue(Cue.invalid);
-      _toast('學院 Lv.$kHarvestCircleLevel 就會學會一鍵收成魔法陣，現在先點建築收成吧');
-      return;
+      return _toast('學院 Lv.$kHarvestCircleLevel 就會學會一鍵收成魔法陣，現在先點建築收成吧');
     }
-    final each = l.ready;
-    if (each.isEmpty) return _toast('大家都還在努力，等等再來收成');
-    final b = await _trade((r) => r.collectAll());
-    if (b == null || b.isEmpty) return;
+    final box = _basketKey.currentContext?.findRenderObject() as RenderBox?;
+    final from = box?.localToGlobal(box.size.center(Offset.zero)) ?? MediaQuery.sizeOf(context).center(Offset.zero);
+    var sum = Bundle.empty;
+    if (kept) sum += await _trade((r) => r.emptyBasket()) ?? Bundle.empty;
+    if (each.isNotEmpty) {
+      final b = await _trade((r) => r.collectAll());
+      if (b != null && !b.isEmpty) {
+        sum += b;
+        for (final e in each.entries.take(12)) {
+          g.popAtPlacement(e.key, _plus(e.value), _mainRes(e.value));
+        }
+      }
+    }
+    if (sum.isEmpty || !mounted) return;
     cue(Cue.harvest);
-    for (final e in each.entries.take(12)) {
-      g.popAtPlacement(e.key, _plus(e.value), _mainRes(e.value));
-    }
-    _toast('收成魔法陣：${_plus(b)}');
+    _starsToBar(from, sum);
+    _toast('收進星光籃：${_plus(sum)}');
   }
 
-  Future<void> _pickFind(FoundItem f) async {
-    if (f.friend != null) {
-      final b = await _trade((r) => r.pickUpDrop(f.id));
-      if (b == null || b.isEmpty) return;
-      cue(Cue.catchStar);
-      _game?.popAtCell(f.x, f.y, '${resNames[f.res]} +${f.amount}', f.res);
-      return;
-    }
-    final all = _life!.crew.has('chichiro') ? _life!.snap.finds.where((x) => x.friend == null).toList() : [f];
-    final b = await _trade((r) => r.pickUp(f.id));
-    if (b == null || b.isEmpty) return;
-    cue(Cue.find);
-    for (final x in all) {
-      _game?.popAtCell(x.x, x.y, '${x.rare ? '稀有！' : ''}${resNames[x.res]} +${x.amount}', x.res);
-    }
-    if (all.length > 1) _toast('奇奇洛幫你把星塵都聚過來了：${_plus(b)}');
+  /// Soft arcs of light from [from] into the matching places of the resource bar.
+  void _starsToBar(Offset from, Bundle got) {
+    final bar = _barKey.currentContext?.findRenderObject() as RenderBox?;
+    if (bar == null || !bar.hasSize) return;
+    flyStars(context, from: from, calm: store.prefs.reducedMotion, to: [
+      for (final (i, r) in Res.values.indexed)
+        if (got[r] > 0) (at: bar.localToGlobal(Offset(bar.size.width * (i + 0.5) / Res.values.length, bar.size.height / 2)), color: resColors[r]!),
+    ]);
   }
+
+  /// One tap on a friend: everything it kept, a happy hop and a thank you.
+  Future<void> _takeFrom(CreatureActor a) async {
+    final g = _game!;
+    touch(Feel.light);
+    unawaited(g.pet(a));
+    final b = await _trade((r) => r.pickUpFrom(a.id));
+    if (b == null || b.isEmpty) return;
+    cue(Cue.catchStar);
+    g.popAtFriend(a, _plus(b), _mainRes(b));
+  }
+
+  final _basketKey = GlobalKey(), _barKey = GlobalKey();
 
   Future<void> _upgrade(int id) async {
     final l = await _trade((r) => r.upgrade(id));
@@ -621,6 +639,7 @@ class _IslandScreenState extends State<IslandScreen> {
   void _openCamera() {
     cue(Cue.openSheet);
     if (_build) _setBuild(false);
+    ScaffoldMessenger.of(context).removeCurrentSnackBar(); // the picture is only the island
     final g = _game!;
     g
       ..following = false
@@ -655,14 +674,55 @@ class _IslandScreenState extends State<IslandScreen> {
     setState(() => _photo = false);
   }
 
+  /// Things waiting for the star basket.
+  int get _pending {
+    final l = _life;
+    if (l == null || !l.loaded) return 0;
+    return l.snap.finds.length + (l.level >= kHarvestCircleLevel ? l.ready.length : 0);
+  }
+
+  void _toggleMinimap() {
+    cue(Cue.toggle);
+    unawaited(store.prefs.setMinimapOpen(!store.prefs.minimapOpen));
+    setState(() {});
+  }
+
+  void _nextTime() {
+    final keys = _phaseChoices.keys.toList(), v = keys[(keys.indexOf(_time) + 1) % keys.length];
+    final game = _game!;
+    store.prefs.setIslandTime(v);
+    game.forcedPhase = _phaseOf(v);
+    setState(() => _time = v);
+    unawaited(Services.audio?.scene(game.phase.name));
+    _toast('時段：${_phaseChoices[v]}');
+  }
+
   Future<void> _more() async {
     cue(Cue.openSheet);
+    final l = _life!;
+    final circle = l.level >= kHarvestCircleLevel;
     final pick = await showModalBottomSheet<VoidCallback>(
       context: context,
       backgroundColor: Lumi.cream,
       isScrollControlled: true,
       shape: const StudyBorder(cut: 14),
-      builder: (c) => MoreSheet(entries: [
+      builder: (c) => MoreSheet(
+          header: LevelCard(
+              life: l,
+              zones: _game!.grid.unlocked.length,
+              onTap: () {
+                Navigator.pop(c);
+                _levelHint();
+              }),
+          entries: [
+        MoreEntry('harvest-all', circle ? '收成魔法陣' : '星光籃', circle ? '建築、發現和夥伴保管的一次收好' : '收下發現和夥伴保管的；Lv.$kHarvestCircleLevel 起連建築一起收',
+            Icons.auto_fix_high_rounded, const Color(0xFF6F8F6A), () => unawaited(_collectBasket()), badge: _pending),
+        MoreEntry('open-workshop', '工坊', '合成小禮物', Icons.science_rounded, const Color(0xFFB27650), () => unawaited(_openWorkshop()), badge: l.finishedJobs),
+        MoreEntry('open-orders', '訂單板', '把做好的交出去', Icons.assignment_rounded, const Color(0xFF6F869C), () => unawaited(_openWorkshop(tab: 1)), badge: l.deliverable),
+        MoreEntry('open-mailbox', '漂浮信箱', '信件與小禮', Icons.markunread_mailbox_rounded, const Color(0xFFB0705F), () => unawaited(_openMailbox()),
+            badge: l.snap.newLetters + l.snap.gifts.length),
+        MoreEntry('toggle-minimap', '小地圖', store.prefs.minimapOpen ? '顯示中・點一下收起' : '已收起・點一下打開', Icons.map_rounded, const Color(0xFF6F869C), _toggleMinimap),
+        MoreEntry('island-time', '時段', '${_phaseChoices[_time]}・點一下換下一個', Icons.wb_sunny_rounded, const Color(0xFFE0A33E), _nextTime),
         MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF8A6242), () => unawaited(_play(Minigame.stargaze))),
         MoreEntry('play-greenhouse', '晨露澆水', '約一分鐘・星露與花瓣', Icons.local_florist_rounded, const Color(0xFF6CB394), () => unawaited(_play(Minigame.greenhouse))),
         MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF6F869C), () => unawaited(_openBlueprints())),
@@ -1203,9 +1263,9 @@ class _IslandScreenState extends State<IslandScreen> {
       unawaited(_setDown(carrying, p));
       return;
     }
-    final f = g.findAt(p);
-    if (f != null) {
-      unawaited(_pickFind(f));
+    final keeper = g.keeperAt(p) ?? g.creatureAt(p);
+    if (keeper != null && g.keptBy(keeper.id) > 0) {
+      unawaited(_takeFrom(keeper));
       return;
     }
     final a = g.creatureAt(p);
@@ -1321,7 +1381,7 @@ class _IslandScreenState extends State<IslandScreen> {
                     _topBar(game),
                     Expanded(
                       child: Stack(children: [
-                        if (!_drawerOpen(game) && !_quiet)
+                        if (!_drawerOpen(game) && !_quiet && store.prefs.minimapOpen)
                           Align(
                             alignment: Alignment.topLeft,
                             child: Padding(
@@ -1329,17 +1389,13 @@ class _IslandScreenState extends State<IslandScreen> {
                               child: Minimap(
                                 game: game,
                                 open: store.prefs.minimapOpen,
-                                onToggle: () {
-                                  cue(Cue.toggle);
-                                  unawaited(store.prefs.setMinimapOpen(!store.prefs.minimapOpen));
-                                  setState(() {});
-                                },
+                                onToggle: _toggleMinimap,
                                 onFly: game.flyTo,
                                 onAtlas: () => AtlasScreen.open(context, unlocked: game.grid.unlocked, catalog: _catalog),
                               ),
                             ),
                           ),
-                        if (!_build && !_drawerOpen(game)) Align(alignment: Alignment.topRight, child: _shortcuts()),
+                        if (!_build && !_drawerOpen(game)) Align(alignment: Alignment.topRight, child: _hints()),
                       ]),
                     ),
                     _bottom(game),
@@ -1367,49 +1423,54 @@ class _IslandScreenState extends State<IslandScreen> {
 
   bool _drawerOpen(IslandGame game) => game.selectedPlacement != null && game.grid.placements[game.selectedPlacement] != null;
 
-  Widget _shortcuts() {
+  /// Under the resource bar: the basket when something waits in it, and during
+  /// the first round only the door the guide is talking about.
+  Widget _hints() {
     final l = _life;
     if (l == null || !l.loaded) return const SizedBox.shrink(); // never flashes empty numbers
-    // during the first round only the door the guide is talking about
-    final workshop = !_quiet || _first == FirstStep.craft || _first == FirstStep.making;
-    final orders = !_quiet || _first == FirstStep.deliver;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 10, 12, 0),
-      child: SingleChildScrollView(
-        clipBehavior: Clip.none,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!_quiet) IslandButton(
-              key: const Key('harvest-all'),
-              icon: Icons.auto_fix_high_rounded,
-              label: l.level < kHarvestCircleLevel ? 'Lv.$kHarvestCircleLevel' : '收成陣',
-              locked: l.level < kHarvestCircleLevel,
-              badge: l.ready.length,
-              color: const Color(0xFF6F8F6A),
-              onTap: _harvestAll),
-          if (workshop) IslandButton(
-              key: const Key('open-workshop'),
-              icon: Icons.science_rounded,
-              label: '工坊',
-              badge: l.finishedJobs,
-              color: const Color(0xFFB27650),
-              onTap: _openWorkshop),
-          if (orders) IslandButton(
-              key: const Key('open-orders'),
-              icon: Icons.assignment_rounded,
-              label: '訂單',
-              badge: l.deliverable,
-              color: const Color(0xFF6F869C),
-              onTap: () => _openWorkshop(tab: 1)),
-          if (!_quiet) IslandButton(
-              key: const Key('open-mailbox'),
-              icon: Icons.markunread_mailbox_rounded,
-              label: '信箱',
-              badge: l.snap.newLetters + l.snap.gifts.length,
-              color: const Color(0xFFB0705F),
-              onTap: _openMailbox),
-          if (!_quiet) IslandButton(key: const Key('open-more'), icon: Icons.apps_rounded, label: '更多', color: const Color(0xFF7C6250), onTap: _more),
-        ]),
-      ),
+      padding: const EdgeInsets.fromLTRB(0, 8, 12, 0),
+      child: _quiet
+          ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (_first == FirstStep.craft || _first == FirstStep.making)
+                IslandButton(
+                    key: const Key('open-workshop'),
+                    icon: Icons.science_rounded,
+                    label: '工坊',
+                    badge: l.finishedJobs,
+                    color: const Color(0xFFB27650),
+                    onTap: _openWorkshop),
+              if (_first == FirstStep.deliver)
+                IslandButton(
+                    key: const Key('open-orders'),
+                    icon: Icons.assignment_rounded,
+                    label: '訂單',
+                    badge: l.deliverable,
+                    color: const Color(0xFF6F869C),
+                    onTap: () => _openWorkshop(tab: 1)),
+            ])
+          : _pending == 0
+              ? const SizedBox.shrink()
+              : KeyedSubtree(
+                  key: _basketKey,
+                  child: Material(
+                    color: Wood.paper.withValues(alpha: 0.9),
+                    shape: const StadiumBorder(side: BorderSide(color: Wood.line)),
+                    child: InkWell(
+                      key: const Key('star-basket'),
+                      customBorder: const StadiumBorder(),
+                      onTap: _collectBasket,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.auto_awesome_rounded, size: 18, color: Color(0xFFC98F2E)),
+                          const SizedBox(width: 6),
+                          Text('星光籃 $_pending', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Lumi.ink)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
     );
   }
 
@@ -1425,33 +1486,15 @@ class _IslandScreenState extends State<IslandScreen> {
   }
 
   Widget _topBar(IslandGame game) {
-    final unlocked = game.grid.unlocked.length;
     final life = _life;
+    final loaded = life != null && life.loaded;
+    final news = loaded ? life.finishedJobs + life.deliverable + life.snap.newLetters + life.snap.gifts.length : 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           RoundBack(onTap: () => Navigator.of(context).pop()),
-          const SizedBox(width: 8),
-          Expanded(child: life == null || !life.loaded ? const SizedBox(height: 44) : LevelCard(life: life, zones: unlocked, onTap: _levelHint)),
-          const SizedBox(width: 6),
-          if (!_quiet) PopupMenuButton<String>(
-            tooltip: '時段',
-            initialValue: _time,
-            onSelected: (v) {
-              store.prefs.setIslandTime(v);
-              game.forcedPhase = _phaseOf(v);
-              setState(() => _time = v);
-              unawaited(Services.audio?.scene(game.phase.name));
-            },
-            itemBuilder: (_) => [
-              for (final e in _phaseChoices.entries) PopupMenuItem(value: e.key, child: Text(e.value)),
-            ],
-            // on narrow screens only the sun or the moon, to leave room for the book
-            child: _pill(game.phase == DayPhase.night ? Icons.nightlight_round : Icons.wb_sunny_rounded,
-                MediaQuery.sizeOf(context).width < 420 ? '' : _phaseChoices[_time]!, const Color(0xFFD8E7F5)),
-          ),
-          const SizedBox(width: 6),
+          const Spacer(),
           if (!_quiet || _build || _first == FirstStep.place) Material(
             color: _build ? Lumi.deepLavender : Colors.white.withValues(alpha: 0.85),
             shape: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
@@ -1466,32 +1509,29 @@ class _IslandScreenState extends State<IslandScreen> {
               ),
             ),
           ),
+          if (!_quiet && !_build && loaded) ...[
+            const SizedBox(width: 4),
+            Badge(
+              isLabelVisible: news > 0,
+              label: Text(news > 99 ? '99+' : '$news'),
+              child: IconButton.filledTonal(
+                key: const Key('open-more'),
+                tooltip: '更多',
+                style: IconButton.styleFrom(backgroundColor: Wood.paper.withValues(alpha: 0.85)),
+                icon: const Icon(Icons.apps_rounded, color: Lumi.inkSoft),
+                onPressed: _more,
+              ),
+            ),
+          ],
           const SizedBox(width: 4),
           if (!_quiet) const BookButton(),
         ]),
         const SizedBox(height: 6),
         // nothing is shown before it is known: a zero would look like a loss
-        if (life != null && life.loaded) ResourceBar(life.snap.stock) else const SizedBox(height: 34),
+        if (loaded) KeyedSubtree(key: _barKey, child: ResourceBar(life.snap.stock)) else const SizedBox(height: 34),
       ]),
     );
   }
-
-  Widget _pill(IconData icon, String text, Color color, {Key? key}) => Container(
-        key: key,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: Wood.paper.withValues(alpha: 0.88),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: color, width: 2),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 16, color: deepen(color, 0.45)),
-          if (text.isNotEmpty) ...[
-            const SizedBox(width: 4),
-            Text(text, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink, fontSize: 13)),
-          ],
-        ]),
-      );
 
   Widget _bottom(IslandGame game) {
     if (_build) {
@@ -1531,10 +1571,7 @@ class _IslandScreenState extends State<IslandScreen> {
           ),
           const SizedBox(height: 8),
         ],
-        HintBubble(
-            text: game.following
-                ? '點草地，${creatureById(game.companionId ?? 'doris').zh}會陪你散步過去；點毛球可以摸摸'
-                : '點建築可以收成和升級，點毛球摸摸牠，長按可以抱起來；點雲海開拓新區域'),
+        if (game.following) HintBubble(text: '點草地，${creatureById(game.companionId ?? 'doris').zh}會陪你散步過去；點毛球可以摸摸'),
       ]),
     );
   }

@@ -60,7 +60,7 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
 
     await tester.pumpWidget(app(IslandScreen(catalogJson: catalogJson)));
-    await until(tester, () => shows('open-more') && shows('harvest-all'), 'the island opens');
+    await until(tester, () => shows('open-more'), 'the island opens');
     await openMore(tester, 'share-island');
     await until(tester, () => shows('share-copy'), 'share dialog');
     await tester.tap(k('share-copy'));
@@ -105,7 +105,7 @@ void main() {
       Placement(id: 1, defId: 'teapot_house', x: 30, y: 30),
     ]));
     await tester.pumpWidget(app(IslandScreen(catalogJson: catalogJson)));
-    await until(tester, () => shows('open-more') && shows('harvest-all'), 'the island opens');
+    await until(tester, () => shows('open-more'), 'the island opens');
 
     await openMore(tester, 'visit-island');
     await until(tester, () => shows('visit-code'), 'visit dialog');
@@ -157,7 +157,7 @@ void main() {
     expect([for (final t in is_.keys) if (jsonEncode(is_[t]) != jsonEncode(was[t])) t]..remove('sqlite_sequence'), ['visit_hearts', 'visited_islands']);
 
     await tester.tap(k('visit-home'));
-    await until(tester, () => shows('harvest-all') && find.byType(VisitScreen).evaluate().isEmpty, 'home again');
+    await until(tester, () => shows('open-more') && find.byType(VisitScreen).evaluate().isEmpty, 'home again');
     await w.close(tester);
   });
 
@@ -175,7 +175,7 @@ void main() {
       }
     });
     await tester.pumpWidget(app(IslandScreen(catalogJson: catalogJson), text: 1.5));
-    await until(tester, () => shows('open-more') && shows('harvest-all'), 'the island opens');
+    await until(tester, () => shows('open-more'), 'the island opens');
     await openMore(tester, 'visit-book');
     await until(tester, () => shows('heart-input'), 'the book opens');
     await tester.enterText(k('heart-input'), 'nonsense');
@@ -198,7 +198,7 @@ void main() {
     await tester.tap(k('replace-${'3'.padLeft(16, '0')}'));
     await until(tester, () => find.text('已收藏').evaluate().isNotEmpty, 'kept');
     await tester.tap(k('visit-home'));
-    await until(tester, () => shows('harvest-all'), 'home again');
+    await until(tester, () => shows('open-more'), 'home again');
     await w.close(tester);
   });
 }

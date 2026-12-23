@@ -7,8 +7,6 @@ import 'dart:math' as math;
 import 'package:flame/components.dart' show Vector2;
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lumi/core/economy/repo.dart';
-import 'package:lumi/core/economy/rules.dart';
 import 'package:lumi/core/island.dart';
 import 'package:lumi/core/lore.dart';
 import 'package:lumi/core/themes.dart';
@@ -110,20 +108,18 @@ void main() {
       }
     });
 
-    test('friends, a find, a house and the edge of a terrace', () {
+    test('friends, a house and the edge of a terrace', () {
       final g = gameWith(ground: terrace(24, 24, 27, 27), placements: [Placement(id: 1, defId: 'cream_cloud_house', x: 18, y: 20)]);
       final behind = g.actor('noah')!, front = g.actor('fiona')!, up = g.actor('vera')!, hidden = g.actor('doris')!;
       (behind..x = 19).y = 19.5; // behind the house
       (front..x = 19).y = 23.5; // in front of it
       (up..x = 24.5).y = 24.5; // on the terrace, at its back corner
       (hidden..x = 24.5).y = 23.5; // on the lawn behind the terrace
-      g.finds = [FoundItem(9, Res.dew, 1, 19, 23, false)];
       final order = g.drawingOrder();
       int at(bool Function(Object o) f) => order.indexWhere(f);
       final house = at((o) => o is Placement), edge = at((o) => o == const math.Point(24, 24));
       expect(at((o) => o == behind), lessThan(house));
       expect(at((o) => o == front), greaterThan(house));
-      expect(at((o) => o is FoundItem), greaterThan(house));
       expect(edge, greaterThanOrEqualTo(0));
       expect(at((o) => o == hidden), lessThan(edge), reason: 'the terrace covers whoever stands behind it');
       expect(at((o) => o == up), greaterThan(edge), reason: 'whoever stands on it is seen');

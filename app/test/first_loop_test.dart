@@ -152,7 +152,7 @@ void main() {
     await tap('loop-place');
     await tap('confirm-place');
     await until(tester, () => Services.store.prefs.tourStep == Prefs.tourDone, 'done');
-    await until(tester, () => shows('open-more') && shows('harvest-all'), 'everything is back');
+    await until(tester, () => shows('open-more'), 'everything is back');
     expect((await tester.runAsync(() => w.eco.load()))!.first, FirstStep.done);
     await w.close(tester);
   });

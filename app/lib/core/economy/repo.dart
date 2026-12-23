@@ -597,6 +597,30 @@ class EconomyRepo {
     return near[rng.nextInt(math.min(5, near.length))];
   }
 
+  /// Everything one friend is keeping, handed over at once.
+  Future<Bundle> pickUpFrom(String friend) => db.transaction((t) async {
+    var sum = Bundle.empty;
+    for (final f in (await t.query('friend_drops', where: 'creature_id = ?', whereArgs: [friend])).map(FoundItem.fromRow)) {
+      sum += Bundle({f.res: f.amount});
+    }
+    await t.delete('friend_drops', where: 'creature_id = ?', whereArgs: [friend]);
+    await _add(t, sum);
+    return sum;
+  });
+
+  /// 星光籃: every find and everything the friends are keeping, all or nothing.
+  Future<Bundle> emptyBasket() => db.transaction((t) async {
+    var sum = Bundle.empty;
+    for (final table in const ['island_finds', 'friend_drops']) {
+      for (final f in (await t.query(table)).map(FoundItem.fromRow)) {
+        sum += Bundle({f.res: f.amount});
+      }
+      await t.delete(table);
+    }
+    await _add(t, sum);
+    return sum;
+  });
+
   Future<Bundle> pickUpDrop(int dropId) => db.transaction((t) async {
     final r = await t.query('friend_drops', where: 'id = ?', whereArgs: [dropId]);
     if (r.isEmpty) return Bundle.empty;

@@ -446,14 +446,18 @@ class MoreEntry {
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
-  const MoreEntry(this.id, this.title, this.sub, this.icon, this.color, this.onTap);
+
+  /// Waiting things, shown as a small number.
+  final int badge;
+  const MoreEntry(this.id, this.title, this.sub, this.icon, this.color, this.onTap, {this.badge = 0});
 }
 
 /// Everything on the island that is not needed every minute. Pops with the
 /// action of the chosen entry.
 class MoreSheet extends StatelessWidget {
   final List<MoreEntry> entries;
-  const MoreSheet({super.key, required this.entries});
+  final Widget? header;
+  const MoreSheet({super.key, required this.entries, this.header});
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -464,6 +468,7 @@ class MoreSheet extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFD9C49C), borderRadius: BorderRadius.circular(3))),
               const SizedBox(height: 14),
+              if (header != null) ...[header!, const SizedBox(height: 10)],
               for (final e in entries)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -485,6 +490,7 @@ class MoreSheet extends StatelessWidget {
                               Text(e.sub, style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
                             ]),
                           ),
+                          if (e.badge > 0) Badge(label: Text(e.badge > 99 ? '99+' : '${e.badge}')),
                           const Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
                         ]),
                       ),

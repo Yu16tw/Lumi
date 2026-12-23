@@ -110,7 +110,7 @@ final friendSpecs = <String, FriendSpec>{
     FriendSpec('nimo', '妮夢', Post.cloudHomes, '雲絮產量提升，離線累積延長到 8 小時', _hours(8, 17)),
     FriendSpec('vera', '薇拉', Post.paths, '共鳴範圍擴大到 3 格，夜間共鳴加強', _hours(19, 5)),
     FriendSpec('doris', '桃莉絲', Post.workshop, '合成更快，訂單星光加成', const {}, normal: 0.20, best: 0.20),
-    FriendSpec('chichiro', '奇奇洛', Post.water, '稀有掉落率提升，自動聚攏星塵', {..._hours(5, 8), ..._hours(19, 0)}),
+    FriendSpec('chichiro', '奇奇洛', Post.water, '稀有掉落率提升', {..._hours(5, 8), ..._hours(19, 0)}),
   ])
     f.id: f,
 };
