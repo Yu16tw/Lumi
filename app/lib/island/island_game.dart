@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
 import 'package:flame/particles.dart';
+import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
@@ -711,10 +712,6 @@ class IslandGame extends FlameGame {
   @override
   void update(double dt) {
     super.update(dt);
-    if (_fallAge.isNotEmpty) {
-      _fallAge.updateAll((_, a) => a + dt);
-      _fallAge.removeWhere((_, a) => a > 0.8);
-    }
     time += dt;
     _turnTheSky(dt);
     _turnTheWeather(dt);
@@ -1378,20 +1375,6 @@ class IslandGame extends FlameGame {
     }).whenComplete(image.dispose);
   }
 
-  /// The glowing find under the finger, with a generous touch area.
-  FoundItem? findAt(Offset screen) {
-    FoundItem? best;
-    var bestD = math.max(26.0, 34 * zoom);
-    for (final f in finds) {
-      final d = (worldToScreen(groundToWorld(grid, f.x + 0.5, f.y + 0.5) - const Offset(0, 14)) - screen).distance;
-      if (d < bestD) {
-        bestD = d;
-        best = f;
-      }
-    }
-    return best;
-  }
-
   Offset _aboveBuilding(Placement p) {
     final d = catalog[p.defId]!;
     return _middleOf(p, d) - Offset(0, 52 + 34.0 * d.w);
@@ -1403,27 +1386,83 @@ class IslandGame extends FlameGame {
     if (p != null) _popAt(_aboveBuilding(p), text, res);
   }
 
-  final Map<int, double> _fallAge = {};
-  Set<int>? _dropsSeen;
+  /// What each friend is keeping for the player. Nothing lies on the ground:
+  /// finds wait in the star basket, friends' drops stay with the friend.
+  Map<String, int> _keeping = const {};
+  Map<String, Res> _keptRes = const {};
+  final Map<String, double> _keptSince = {};
 
-  /// Finds and what the friends let fall. New drops fall down in front of the
-  /// player; those that were already there when the island opened just lie.
   void showFinds(List<FoundItem> all) {
-    final ids = {for (final f in all) if (f.friend != null) f.id};
-    final seen = _dropsSeen;
-    if (seen != null) {
-      for (final f in all) {
-        if (f.friend == null || seen.contains(f.id)) continue;
-        _fallAge[f.id] = 0;
-        _burst(groundToWorld(grid, f.x + 0.5, f.y + 0.5) - const Offset(0, 14), resColors[f.res]!, 6);
-      }
+    final n = <String, int>{}, res = <String, Res>{};
+    for (final f in all) {
+      final who = f.friend;
+      if (who == null) continue;
+      n.update(who, (v) => v + 1, ifAbsent: () => 1);
+      res[who] = f.res;
     }
-    _dropsSeen = ids;
-    _fallAge.removeWhere((id, _) => !ids.contains(id));
+    _keptSince.removeWhere((id, _) => !n.containsKey(id));
+    for (final id in n.keys) {
+      _keptSince.putIfAbsent(id, () => _t);
+    }
+    _keeping = n;
+    _keptRes = res;
     finds = all;
   }
 
-  void popAtCell(int x, int y, String text, Res res) => _popAt(groundToWorld(grid, x + 0.5, y + 0.5) - const Offset(0, 20), text, res);
+  int keptBy(String friend) => _keeping[friend] ?? 0;
+
+  /// The little lights beside the friends, in screen space. None while a
+  /// postcard is taken, while building or on somebody else's island.
+  List<({CreatureActor actor, int count, Offset at})> get keepBubbles {
+    if (photoMode || buildMode || sightseeing) return const [];
+    return [
+      for (final a in actors)
+        if (keptBy(a.id) > 0 && a.mode != CreatureMode.held)
+          (actor: a, count: keptBy(a.id), at: worldToScreen(feetOf(a)) + Offset(26 * zoom + 8, -54 * zoom - 8)),
+    ];
+  }
+
+  /// The friend whose little light is under the finger.
+  CreatureActor? keeperAt(Offset screen) {
+    CreatureActor? best;
+    var bestD = 24.0;
+    for (final b in keepBubbles) {
+      final d = (b.at - screen).distance;
+      if (d < bestD) {
+        bestD = d;
+        best = b.actor;
+      }
+    }
+    return best;
+  }
+
+  /// "+3 星露" rising from the friend who handed it over.
+  void popAtFriend(CreatureActor a, String text, Res res) => _popAt(feetOf(a) - const Offset(0, 70), text, res);
+
+  void _drawKeepBubbles(Canvas canvas) {
+    for (final b in keepBubbles) {
+      final res = _keptRes[b.actor.id]!, col = resColors[res]!;
+      final age = _t - (_keptSince[b.actor.id] ?? _t);
+      final pop = calm ? 1.0 : Curves.easeOutBack.transform((age / 0.35).clamp(0.0, 1.0));
+      final breath = calm ? 0.0 : math.sin(_t * 1.8 + b.actor.id.hashCode % 7);
+      final c = b.at + Offset(0, 2 * breath), r = 11.0 * pop;
+      if (r <= 0) continue;
+      final glow = r * (1.75 + 0.1 * breath);
+      canvas
+        ..drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.45), col.withValues(alpha: 0)]))
+        ..drawCircle(c, r, Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.86));
+      paintRes(canvas, res, c, r * 1.25);
+      if (b.count < 2) continue;
+      final tp = TextPainter(
+        text: TextSpan(text: '×${b.count}', style: const TextStyle(color: Lumi.ink, fontSize: 10, fontWeight: FontWeight.w800)),
+        textDirection: TextDirection.ltr,
+        textScaler: TextScaler.linear(textScale),
+      )..layout();
+      final at = c + Offset(r * 0.55, r * 0.15);
+      canvas.drawRRect(RRect.fromRectAndRadius((at & tp.size).inflate(2.5), const Radius.circular(7)), Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.94));
+      tp.paint(canvas, at);
+    }
+  }
 
   void _popAt(Offset world, String text, Res res) {
     _pops.add(_Pop(world, text, res));
@@ -1615,7 +1654,6 @@ class IslandGame extends FlameGame {
     if (!buildMode && !photoMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);
     _drawDistricts(canvas, vis, l);
-    if (!photoMode) _drawFindHints(canvas, vis);
     if (!buildMode && !photoMode) _drawReady(canvas, vis);
     _drawLockedZones(canvas, view, l);
     scenery.before(canvas, view, air, time, rich: rich, calm: calm);
@@ -1631,6 +1669,7 @@ class IslandGame extends FlameGame {
     }
     _drawSeasonAir(canvas, l);
     if (!photoMode) _drawBubbles(canvas);
+    _drawKeepBubbles(canvas);
     if (!photoMode) _drawPops(canvas);
     if (!photoMode) _drawLoupe(canvas);
     super.render(canvas);
@@ -1658,39 +1697,6 @@ class IslandGame extends FlameGame {
           ..color = const Color(0xFFFFE9A8).withValues(alpha: 0.75)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2 / zoom);
-  }
-
-  Offset _findAt(FoundItem f) {
-    // let go by a friend: it drops out of the air and bounces once
-    final age = f.friend == null ? null : _fallAge[f.id];
-    final air = age == null || calm ? 0.0 : (age < 0.45 ? 90 * (1 - math.pow(age / 0.45, 2)) : 16 * math.sin((age - 0.45) / 0.35 * math.pi).abs() * (1 - (age - 0.45) / 0.35));
-    return groundToWorld(grid, f.x + 0.5, f.y + 0.5) - Offset(0, 14 + 4 * math.sin(_t * 2.4 + f.id) + air);
-  }
-
-  void _drawFind(Canvas canvas, FoundItem f) {
-    final ground = groundToWorld(grid, f.x + 0.5, f.y + 0.5), c = _findAt(f), col = resColors[f.res]!;
-    canvas.drawOval(Rect.fromCenter(center: ground, width: 22, height: 9), Paint()..color = col.withValues(alpha: 0.28));
-    final glow = 17 + 3 * math.sin(_t * 3 + f.id * 1.7) + (f.rare ? 6 : 0);
-    canvas.drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.55), col.withValues(alpha: 0)]));
-    if (f.friend != null) {
-      // three slow motes that circle upwards, easy to notice from afar
-      for (var i = 0; i < 3; i++) {
-        final k = calm ? i / 3 : (_t * 0.45 + i / 3 + f.id * 0.13) % 1;
-        final a = k * 5 + i * 2.1 + f.id;
-        canvas.drawCircle(c + Offset(math.cos(a) * 15, 8 - 34 * k), 2.6 * (1 - k) + 0.6, Paint()..color = Color.lerp(col, const Color(0xFFFFFFFF), 0.5)!.withValues(alpha: 0.9 * math.sin(math.pi * k)));
-      }
-    }
-    paintRes(canvas, f.res, c, f.rare ? 26 : 21);
-  }
-
-  /// A find behind a house stays easy to notice: a faint ring shines through.
-  void _drawFindHints(Canvas canvas, ({int x0, int x1, int y0, int y1}) v) {
-    for (final f in finds) {
-      if (f.x < v.x0 || f.x > v.x1 || f.y < v.y0 || f.y > v.y1 || !_hidden.contains(f.id)) continue;
-      final c = _findAt(f), col = resColors[f.res]!;
-      canvas.drawCircle(c, 13, Paint()..color = col.withValues(alpha: 0.30));
-      paintRes(canvas, f.res, c, 17);
-    }
   }
 
   /// Lv.4 and 5: a soft ring of light on the ground.
@@ -1984,7 +1990,6 @@ class IslandGame extends FlameGame {
   List<DepthBox> _standing = const [];
   Object? _standingOf;
   List<ThemeDistrict> _districts = const [];
-  final Set<int> _hidden = {};
 
   /// Buildings, and the cells of terraces that can cover what stands behind them,
   /// from back to front. Sorted only when the island has changed.
@@ -2023,9 +2028,6 @@ class IslandGame extends FlameGame {
       for (final (i, d) in decor.indexed)
         if (shows(d) && d.x! >= v.x0 && d.x! <= v.x1 && d.y! >= v.y0 && d.y! <= v.y1)
           DepthBox(d, 2000 + i, d.x! + 0.2, d.y! + 0.2, d.x! + 0.8, d.y! + 0.8, layer: 2),
-      if (!photoMode)
-        for (final f in finds)
-          if (f.x >= v.x0 && f.x <= v.x1 && f.y >= v.y0 && f.y <= v.y1) DepthBox(f, 1000 + f.id, f.x + 0.3, f.y + 0.3, f.x + 0.7, f.y + 0.7, layer: 2),
     ]..sort((a, b) => a.depth != b.depth ? a.depth.compareTo(b.depth) : a.id - b.id);
     // walkers among themselves are already in order; each goes behind the last thing it hides
     final slots = List.generate(seen.length + 1, (_) => <DepthBox>[]);
@@ -2036,6 +2038,10 @@ class IslandGame extends FlameGame {
       for (var i = 0; i <= seen.length; i++) ...[...slots[i], if (i < seen.length) seen[i]],
     ];
   }
+
+  /// Everything that stands on the ground and is painted there, in order.
+  @visibleForTesting
+  List<Object> get paintedForTest => [for (final b in _inDepth(_everywhere)) b.item];
 
   void _drawEntities(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
     final all = _inDepth(v), g = grid.ground;
@@ -2049,8 +2055,7 @@ class IslandGame extends FlameGame {
         }
       }
     }
-    _hidden.clear();
-    for (final (i, b) in all.indexed) {
+    for (final b in all) {
       switch (b.item) {
         case final Placement p:
           if (p.level >= 4) _drawLevelRing(canvas, p);
@@ -2065,9 +2070,6 @@ class IslandGame extends FlameGame {
           paintDecor(canvas, d, groundToWorld(grid, d.x! + 0.5, d.y! + 0.5));
         case final CreatureActor a:
           _drawCreature(canvas, a, l);
-        case final FoundItem f:
-          _drawFind(canvas, f);
-          if (_coveredLater(all, i, f)) _hidden.add(f.id);
         case math.Point(:final x, :final y):
           final cell = IslandGrid.cellIndex(x.toInt(), y.toInt());
           if (low.contains(cell)) {
@@ -2086,19 +2088,6 @@ class IslandGame extends FlameGame {
     weatherPaint.roof(canvas, [
       for (final u in shape) centre + Offset((u.dx * side - meta.anchorX) * (p.flipped ? -scale : scale), (u.dy * side - meta.anchorY) * scale),
     ], weather.wet, calm ? 0 : weather.rain, _t, p.id);
-  }
-
-  bool _coveredLater(List<DepthBox> all, int i, FoundItem f) {
-    final at = _findAt(f);
-    for (var j = i + 1; j < all.length; j++) {
-      final p = all[j].item;
-      if (p is! Placement) continue;
-      final d = catalog[p.defId]!;
-      if (d.category == 'paths') continue;
-      final m = _middleOf(p, d);
-      if ((at.dx - m.dx).abs() < d.w * kTileW * 0.34 && at.dy < m.dy && at.dy > m.dy - 30 - 26 * d.w) return true;
-    }
-    return false;
   }
 
   (Object, int, int, Festival?, bool)? _spotsOf;

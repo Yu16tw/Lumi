@@ -369,3 +369,52 @@ void celebrate(BuildContext context, {String? title, int? starlight, Widget Func
   );
   overlay.insert(entry);
 }
+
+/// A few motes of light travel on soft arcs from [from] into their counters.
+/// Takes no touches, leaves by itself; nothing moves with "fewer moving things".
+void flyStars(BuildContext context, {required Offset from, required List<({Offset at, Color color})> to, bool calm = false}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null || to.isEmpty || calm || MediaQuery.disableAnimationsOf(context)) return;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => Positioned.fill(
+      child: IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          key: const Key('star-arc'),
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 900),
+          onEnd: () => entry.remove(),
+          builder: (_, t, _) => CustomPaint(painter: _ArcPainter(from, to, t)),
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+}
+
+class _ArcPainter extends CustomPainter {
+  _ArcPainter(this.from, this.to, this.t);
+  final Offset from;
+  final List<({Offset at, Color color})> to;
+  final double t;
+
+  static const _motes = 5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (n, s) in to.indexed) {
+      for (var i = 0; i < _motes; i++) {
+        final k = Curves.easeInOut.transform(((t - i * 0.08) / 0.68).clamp(0.0, 1.0));
+        if (k <= 0 || k >= 1) continue;
+        final bend = Offset.lerp(from, s.at, 0.5)! + Offset((i - 2) * 22.0 + (n - 1) * 14.0, 70);
+        final p = Offset.lerp(Offset.lerp(from, bend, k), Offset.lerp(bend, s.at, k), k)!;
+        canvas
+          ..drawCircle(p, 9, Paint()..color = s.color.withValues(alpha: 0.28))
+          ..drawCircle(p, 3.6, Paint()..color = Color.lerp(s.color, const Color(0xFFFFF4E8), 0.55)!);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter old) => old.t != t;
+}

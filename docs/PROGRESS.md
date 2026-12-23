@@ -13,6 +13,10 @@
 
 ---
 
+- 2026-12-23：乾淨空島（分支 `claude/project-thread-ejbcyo`，含開場三分鐘與最新 v1.5；未併回）。
+  - 地上不再畫任何掉落物：夥伴的掉落由本人保管（夥伴旁一顆小泡泡，點一下全領），草地發現與夥伴保管的可從「星光籃」一次收（學院 Lv.5 起連建築一起）。掉落頻率、上限、離線補算與資料庫不變。
+  - HUD 只剩返回、編輯、更多、手冊、資源列與有東西時的星光籃；小地圖、等級、時段、工坊、訂單、信箱收進「更多」。奇奇洛的「自動聚攏星塵」因此拿掉說明。
+  - `dart analyze lib test` 0 errors 0 warnings、`flutter test` 478 項全過；網頁版在無頭 Chromium 看過畫面。未做：實機。
 - 2026-12-23：全套自製聲音（分支 `claude/project-thread-w3epit`，基於 v1.5）。BGM 4、環境音 7、音效 37、通知聲 5、夥伴配音 40，共 93 個，全部由 `art/audio/make_audio.py` 合成（保留所有權利，僅供 LUMI 使用），93/93 通過響度／接縫／峰值檢查。補上手冊、移動、鋪地、信件、快門、節慶、睡覺聲等觸發點。未做：實機試聽；通知聲尚未接到通知頻道；PR #3 的 workflow 仍只合成音樂與兩段天氣聲。
 - 2026-12-23：分享預覽卡、README／CHANGELOG、清理體檢（[audit_cleanup.md](audit_cleanup.md)），分支 `claude/project-thread-qac6as`。建築商店與收藏加上搜尋／★最愛／最近擺放（`widgets/shop_shelf.dart`，已接進 `screens/island.dart`；打字時收起上方列與分頁，360×640 不溢位）。「最近」取目前島上的建築，收回後不再列出。`dart analyze lib test` 0 errors、`flutter test` 全過；實機未測；網頁預覽卡要部署後才看得到。
 - 2026-12-23：前 3 分鐘與爽感回饋（審查 Top 10 第 3、4、8 項，分支 `claude/project-thread-p4xtt4`，已併回 `feat/v1.5-living-world`）。

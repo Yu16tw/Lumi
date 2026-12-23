@@ -27,6 +27,7 @@ import 'package:lumi/widgets/minimap.dart';
 import 'package:lumi/widgets/tour_card.dart';
 
 import 'management_screens.dart';
+import 'management_screens.dart' show openFromMore;
 import 'roaming_test.dart' show gameWith;
 import 'package:lumi/core/db.dart' show kStarterNever;
 
@@ -56,7 +57,7 @@ Widget app(Widget home, {double text = 1, bool calm = false}) => MaterialApp(
       ),
     );
 
-IslandGame gameOf(WidgetTester tester) => tester.widget<Minimap>(find.byType(Minimap)).game;
+IslandGame gameOf(WidgetTester tester) => (tester.state(find.byType(IslandScreen)) as dynamic).gameForTest as IslandGame;
 
 void main() {
   for (final text in [1.0, 1.5]) {
@@ -65,9 +66,10 @@ void main() {
       final w = World();
       await w.open(tester);
       await tester.pumpWidget(app(IslandScreen(catalogJson: catalogJson), text: text));
-      await until(tester, () => shows('minimap-open') && shows('harvest-all'), 'the island opens with the map folded away');
+      await until(tester, () => shows('open-more'), 'the island opens with the map put away');
       final game = gameOf(tester);
-      await tester.tap(k('minimap-open'));
+      expect(shows('minimap'), isFalse);
+      await openFromMore(tester, 'toggle-minimap');
       await tester.pump(const Duration(milliseconds: 300));
 
       // touch the far corner: the camera glides there over several frames
@@ -92,7 +94,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(shows('minimap'), isFalse);
       expect(Services.store.prefs.minimapOpen, isFalse, reason: 'remembered');
-      await tester.tap(k('minimap-open'));
+      await openFromMore(tester, 'toggle-minimap');
       await tester.pump(const Duration(milliseconds: 300));
       expect(shows('minimap'), isTrue);
       await w.close(tester);
@@ -311,7 +313,7 @@ void main() {
       final w = World();
       await w.open(tester);
       await tester.pumpWidget(app(IslandScreen(catalogJson: catalogJson), text: 1.5));
-      await until(tester, () => shows('minimap-open') && shows('open-more'), 'the island opens');
+      await until(tester, () => shows('open-more'), 'the island opens');
       final game = gameOf(tester);
       await tester.tap(k('open-more'));
       await tester.pump(const Duration(milliseconds: 500));
@@ -319,7 +321,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(k('open-camera'));
       await until(tester, () => shows('camera-shoot'), 'camera');
-      for (final gone in ['minimap-open', 'minimap', 'open-more', 'harvest-all', 'academy-level']) {
+      for (final gone in ['minimap', 'open-more', 'star-basket', 'open-handbook', 'build-toggle']) {
         expect(shows(gone), isFalse, reason: gone);
       }
       expect(game.photoMode, isTrue);
@@ -341,7 +343,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect((a.x, a.y), home, reason: 'and goes back where it was');
       expect(game.photoMode, isFalse);
-      expect(shows('minimap-open'), isTrue);
+      expect(shows('open-more'), isTrue);
       await w.close(tester);
     });
 

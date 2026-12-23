@@ -283,7 +283,7 @@ List<HandbookPage> _chapter1() => [
                 _h('星光還可以從哪裡來'),
                 _row('空島上的建築', '觀星與學院類建築，收成時會帶回星光。'),
                 _row('工坊與訂單', '把做好的小禮物直接兌換，或交給訂單板（第三章）。'),
-                _row('朋友和驚喜', '朋友身邊掉下的光點、草地上的發現、小遊戲。'),
+                _row('朋友和驚喜', '夥伴幫你保管的光點、星光籃裡的發現、小遊戲。'),
               ])),
       HandbookPage(1, '收成', (_) {
         final levels = [for (var l = 2; l <= kAcademyMax; l++) if (unlocksAt(l).isNotEmpty) l];
@@ -393,9 +393,9 @@ List<HandbookPage> _chapter3(BuildingCatalog catalog) => [
           3,
           '其他取得方式',
           (_) => _sheet('不靠建築也有收穫', kicker: '第三章｜材料與魔法工坊', [
-                _row('朋友掉落物',
-                    '每 ${kDropMinMs ~/ 60000}–${kDropMaxMs ~/ 60000} 分鐘一次；每位最多留 $kDropsPerFriend 個沒撿的，全島最多 $kDropsTotal 個。'),
-                _row('草地上的發現',
+                _row('夥伴幫忙保管',
+                    '每 ${kDropMinMs ~/ 60000}–${kDropMaxMs ~/ 60000} 分鐘一次；每位最多保管 $kDropsPerFriend 份，全島最多 $kDropsTotal 份；點一下夥伴就全部領回。'),
+                _row('星光籃裡的發現',
                     '每 ${beatMs(Beat.find, Rhythm.standard) ~/ 60000} 分鐘（悠閒節奏 ${beatMs(Beat.find, Rhythm.relaxed) ~/ 60000} 分鐘），最多留 $kMaxFinds 個。'),
                 for (final g in Minigame.values)
                   _row(minigameNames[g]!, '每天前 $kBigRewards 回比較豐盛，之後想玩幾回都可以。'),

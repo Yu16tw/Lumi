@@ -163,10 +163,10 @@ void managementScreens() {
       await tester.pumpWidget(MaterialApp(
           builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(text)), child: child!),
           home: IslandScreen(catalogJson: catalogJson)));
-      await until(tester, () => shows(find.byKey(const Key('minimap-atlas'))) || shows(find.byKey(const Key('minimap-open'))), 'the island opens');
+      await until(tester, () => shows(find.byKey(const Key('minimap-atlas'))) || shows(find.byKey(const Key('open-more'))), 'the island opens');
       await settle(tester);
       if (!shows(find.byKey(const Key('minimap-atlas')))) {
-        await tester.tap(find.byKey(const Key('minimap-open')));
+        await openFromMore(tester, 'toggle-minimap');
         await settle(tester, 1);
       }
       expect(tester.takeException(), isNull);
@@ -184,11 +184,17 @@ void managementScreens() {
     final w = World();
     await w.open(tester, xp: xpForLevel(5));
     await tester.pumpWidget(MaterialApp(home: IslandScreen(catalogJson: catalogJson)));
-    await until(tester, () => shows(find.byKey(const Key('harvest-all'))) && shows(find.textContaining('學院 Lv.')), 'the island opens');
+    await until(tester, () => shows(find.byKey(const Key('star-basket'))) && shows(find.byKey(const Key('open-more'))), 'the island opens');
     await settle(tester);
 
+    // nothing but the bar, the book, build and more; the level is in the drawer
+    expect(find.byKey(const Key('academy-level')), findsNothing);
+    await tester.tap(find.byKey(const Key('open-more')));
+    await settle(tester);
     expect(find.byKey(const Key('academy-level')), findsOneWidget);
     expect(find.text('學院 Lv.5'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await settle(tester);
     for (final k in ['starlight', 'res-dew', 'res-cloud', 'res-shard']) {
       expect(find.byKey(Key(k)), findsOneWidget);
     }
@@ -197,7 +203,7 @@ void managementScreens() {
     int stock(Res r) => w.life.snap.stock[r];
     final before = stock(Res.cloud);
     expect(w.life.ready.keys, containsAll([w.house, w.garden]));
-    await tester.tap(find.byKey(const Key('harvest-all')));
+    await tester.tap(find.byKey(const Key('star-basket')));
     await until(tester, () => w.sounds.played.contains(Cue.harvest.sound), 'the circle collects');
     await tester.runAsync(w.life.refresh);
     expect(stock(Res.cloud), greaterThan(before));
@@ -214,7 +220,7 @@ void managementScreens() {
     expect(tester.widget<Text>(find.byKey(const Key('building-level'))).data, 'Lv.1');
     expect(tester.widget<Text>(find.byKey(const Key('aura-percent'))).data, '+10%', reason: 'one lamp in range');
     final cost = upgradeCost(catalog['cream_cloud_house']!, 1)!;
-    expect(tester.widget<Text>(find.byKey(const Key('upgrade-cost'))).data, '30/$cost');
+    expect(tester.widget<Text>(find.byKey(const Key('upgrade-cost'))).data, '${stock(Res.shard)}/$cost'); // the basket brought finds too
     await tester.ensureVisible(find.byKey(const Key('upgrade')));
     await tester.tap(find.byKey(const Key('upgrade')));
     await until(tester, () => textOf(tester, 'building-level') == 'Lv.2', 'the upgrade shows');
@@ -240,7 +246,7 @@ void managementScreens() {
     expect(find.byKey(const Key('station-puffy')), findsOneWidget);
     await tester.tap(find.byTooltip('關閉'));
     await settle(tester);
-    expect(find.byKey(const Key('open-workshop')), findsOneWidget);
+    expect(find.byKey(const Key('open-more')), findsOneWidget);
     await w.close(tester);
   });
 
@@ -249,21 +255,14 @@ void managementScreens() {
     final w = World();
     await w.open(tester);
     await tester.pumpWidget(MaterialApp(home: IslandScreen(catalogJson: catalogJson)));
-    await until(tester, () => shows(find.byKey(const Key('harvest-all'))) && shows(find.textContaining('學院 Lv.')), 'the island opens');
+    await until(tester, () => shows(find.byKey(const Key('star-basket'))) && shows(find.byKey(const Key('open-more'))), 'the island opens');
     await settle(tester);
-    ScaffoldMessenger.of(tester.element(find.byKey(const Key('harvest-all')))).clearSnackBars();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.byKey(const Key('harvest-all')));
-    await settle(tester);
-    expect(find.textContaining('Lv.5 就會學會一鍵收成魔法陣'), findsOneWidget);
+    // a young academy still gathers finds; the buildings wait for the circle
+    await openFromMore(tester, 'harvest-all');
+    await until(tester, () => w.sounds.played.contains(Cue.harvest.sound) || shows(find.textContaining('就會學會')), 'the basket answers');
     await tester.runAsync(w.life.refresh);
     expect(w.life.ready, isNotEmpty, reason: 'nothing is lost, single buildings still work');
-
-    // the glowing finds are picked up one by one and never twice
-    final n = w.life.snap.finds.length;
-    expect(n, greaterThan(0));
-    await tester.runAsync(() => w.life.act((r) => r.pickUp(w.life.snap.finds.first.id)));
-    expect(w.life.snap.finds.length, n - 1);
+    expect(w.life.snap.finds, isEmpty);
     await w.close(tester);
   });
 
@@ -476,7 +475,7 @@ void managementScreens() {
     }
 
     await tester.pumpWidget(big(IslandScreen(catalogJson: catalogJson)));
-    await until(tester, () => shows(find.byKey(const Key('harvest-all'))), 'the island opens');
+    await until(tester, () => shows(find.byKey(const Key('open-more'))), 'the island opens');
     final screen = tester.state(find.byType(IslandScreen)) as dynamic;
     for (final id in [w.house, w.garden, w.lamp]) {
       // ignore: avoid_dynamic_calls
@@ -528,4 +527,14 @@ void managementScreens() {
       expect(postOfCategory[c], isNotNull, reason: c);
     }
   });
+}
+
+/// Opens the drawer and taps one of its entries.
+Future<void> openFromMore(WidgetTester tester, String id) async {
+  await tester.tap(find.byKey(const Key('open-more')));
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.ensureVisible(find.byKey(Key(id)));
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.tap(find.byKey(Key(id)));
+  await tester.pump(const Duration(milliseconds: 500));
 }

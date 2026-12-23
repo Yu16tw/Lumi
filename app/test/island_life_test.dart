@@ -135,7 +135,7 @@ void main() {
     expect(waitText(5400000), '1 小時 30 分');
   });
 
-  test('the island draws finds, bubbles, levels and floating texts, and finds are easy to hit', () async {
+  test('the island draws finds, bubbles, levels and floating texts, and nothing lies on the ground', () async {
     final ids = [
       for (final (i, c) in ['cloud_homes', 'garden', 'observatory', 'lighting', 'whimsical'].indexed)
         await put(first(c, c == 'lighting' ? 1 : 2), 14 + i * 4, 20),
@@ -162,15 +162,11 @@ void main() {
     for (var i = 0; i < 40; i++) {
       g.update(0.05);
     }
-    for (final f in g.finds) {
-      final at = g.worldToScreen(gridToWorld(f.x + 0.5, f.y + 0.5) - const Offset(0, 14));
-      expect(g.findAt(at)!.id, f.id);
-    }
-    expect(g.findAt(const Offset(-500, -500)), isNull);
+    expect(g.paintedForTest.whereType<FoundItem>(), isEmpty, reason: 'finds wait in the star basket');
 
     g
       ..popAtPlacement(ids.first, '星露 +3', Res.dew)
-      ..popAtCell(24, 24, '稀有！', Res.shard)
+      ..popAtFriend(g.actors.first, '稀有！', Res.shard)
       ..popAtPlacement(12345, 'nothing there', Res.dew);
     void draw() {
       final rec = PictureRecorder();
