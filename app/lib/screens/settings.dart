@@ -477,6 +477,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       const SectionTitle('舒適與無障礙'),
       _card([
         _switch('減少動態', '飄浮的光點、循環動畫和鏡頭滑動會停下來，按了才動的動作照常', p.reducedMotion, p.setReducedMotion, key: const Key('reduced-motion')),
+        _switch('夜間護眼', '晚上 7 點到早上 6 點，整個畫面柔和一點、少一些藍光', p.nightSoft, p.setNightSoft, key: const Key('night-soft')),
         _switch('高對比柔和模式', '文字和圖示更深、更清楚，仍然是柔和的色調', p.highContrast, p.setHighContrast, key: const Key('high-contrast')),
         _switch('震動回饋', '擺放建築、收下星光、摸摸朋友、完成提醒時輕輕震一下', p.haptics, p.setHaptics, key: const Key('haptics')),
         if (kWebApp && defaultTargetPlatform == TargetPlatform.iOS)

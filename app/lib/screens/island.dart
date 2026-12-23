@@ -104,7 +104,8 @@ class _IslandScreenState extends State<IslandScreen> {
 
   // ground editor
   Set<PathStyle> _styles = const {PathStyle.stone};
-  bool _smear = true, _painting = false;
+  BrushMode _mode = BrushMode.smear;
+  bool _painting = false;
 
   /// An older island without a single building may ask for the opening square.
   bool _offerSquare = false;
@@ -931,32 +932,58 @@ class _IslandScreenState extends State<IslandScreen> {
   Future<void> _commitStroke() async {
     final g = _game!, done = g.endStroke();
     if (done.isEmpty) {
-      if (g.strokeProblem != GroundProblem.none) {
-        cue(Cue.invalid);
-        _toast(groundProblemText[g.strokeProblem]!, warn: true);
-      }
+      _tellProblem();
       return;
     }
     cue(Cue.place);
-    await _storeStroke(done, onFail: () => g.revertStroke(done));
+    await _storeStroke(done);
   }
 
-  Future<void> _undoStroke() async {
-    final back = _game!.undoStroke();
+  void _tellProblem() {
+    final problem = _game!.strokeProblem;
+    if (problem == GroundProblem.none) return;
+    cue(Cue.invalid);
+    _toast(groundProblemText[problem]!, warn: true);
+  }
+
+  Future<void> _applyZone() async {
+    final done = _game!.applyZone();
+    setState(() {});
+    if (done.isEmpty) return _tellProblem();
+    cue(Cue.place);
+    await _storeStroke(done);
+  }
+
+  Future<void> _undoStroke({bool redo = false}) async {
+    final g = _game!, back = redo ? g.redoStroke() : g.undoStroke();
+    setState(() {});
+    if (g.strokeProblem != GroundProblem.none) _toast(groundProblemText[g.strokeProblem]!, warn: true);
     if (back.isEmpty) return;
     cue(Cue.recall);
     await _storeStroke(back);
   }
 
-  Future<void> _storeStroke(Map<int, GroundCell> cells, {VoidCallback? onFail}) async {
-    try {
-      await _repo!.paint(cells);
-      await _life?.refresh();
-    } on IslandError catch (e) {
-      onFail?.call();
-      _toast(e.message, warn: true);
-    }
-    if (mounted) setState(() {});
+  /// Strokes are written one after the other, in the order they were made.
+  Future<void> _writes = Future.value();
+  int _writeTurn = 0;
+
+  Future<void> _storeStroke(Map<int, GroundCell> cells) {
+    final turn = _writeTurn;
+    return _writes = _writes.then((_) async {
+      if (turn != _writeTurn) return; // an earlier one failed: dropped with it
+      try {
+        await _repo!.paint(cells);
+        await _life?.refresh();
+      } catch (e) {
+        // nothing more is written, and the island shows what is really stored
+        _writeTurn++;
+        final snap = await _repo!.load();
+        if (!mounted) return;
+        _game!.reloadGround(snap.ground!);
+        _toast(e is IslandError ? e.message : '這一筆沒有存成功，已經還原', warn: true);
+      }
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _buyStyle(PathStyle p) async {
@@ -1022,7 +1049,7 @@ class _IslandScreenState extends State<IslandScreen> {
     _zoomAtStart = g.zoom;
     _lastFocal = d.localFocalPoint;
     _draggingGhost = false;
-    if (_build && _smear && g.brush != null && d.pointerCount == 1) {
+    if (_build && _mode.drags && g.brush != null && d.pointerCount == 1) {
       _painting = true;
       g
         ..beginStroke()
@@ -1077,6 +1104,12 @@ class _IslandScreenState extends State<IslandScreen> {
     final p = d.localPosition;
     if (_build) {
       if (g.brush != null) {
+        if (_mode == BrushMode.zone) {
+          g.planZone(p);
+          if (g.zonePlan == null) _tellProblem();
+          setState(() {});
+          return;
+        }
         g
           ..beginStroke()
           ..strokeTo(p);
@@ -1197,13 +1230,21 @@ class _IslandScreenState extends State<IslandScreen> {
                       ..onLongPressEnd = _onLongPressEnd,
                   ),
                 },
-                child: GestureDetector(
-                  key: const Key('island-surface'),
-                  behavior: HitTestBehavior.opaque,
-                  onScaleStart: _onScaleStart,
-                  onScaleUpdate: _onScaleUpdate,
-                  onScaleEnd: _onScaleEnd,
-                  onTapUp: _onTap,
+                // the brush shows what it would do while the finger rests
+                child: Listener(
+                  onPointerDown: (e) {
+                    if (_build) game.previewAt(e.localPosition);
+                  },
+                  onPointerUp: (_) => game.previewAt(null),
+                  onPointerCancel: (_) => game.previewAt(null),
+                  child: GestureDetector(
+                    key: const Key('island-surface'),
+                    behavior: HitTestBehavior.opaque,
+                    onScaleStart: _onScaleStart,
+                    onScaleUpdate: _onScaleUpdate,
+                    onScaleEnd: _onScaleEnd,
+                    onTapUp: _onTap,
+                  ),
                 ),
               ),
               if (_photo)
@@ -1630,10 +1671,20 @@ class _IslandScreenState extends State<IslandScreen> {
         const SizedBox(height: 8),
         if (ground)
           BrushBar(
-            smear: _smear,
+            mode: _mode,
             canUndo: game.canUndo,
-            onSmear: (v) => setState(() => _smear = v),
+            canRedo: game.canRedo,
+            zone: game.zonePlan == null ? null : (game.zonePlan!.change, game.zonePlan!.skip),
+            onMode: (m) => setState(() {
+              _mode = m;
+              game
+                ..zonePlan = null
+                ..brushSize = m == BrushMode.big ? 3 : 1;
+            }),
             onUndo: () => unawaited(_undoStroke()),
+            onRedo: () => unawaited(_undoStroke(redo: true)),
+            onApply: () => unawaited(_applyZone()),
+            onCancel: () => setState(() => game.zonePlan = null),
           )
         else ...[
           SeriesFilter(selected: series, counts: counts, onPick: (t) => setState(() => _series = t)),

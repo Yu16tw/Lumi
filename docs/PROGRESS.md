@@ -17,8 +17,11 @@
   - 360×760 在 App 130％（含系統 1.5）逐頁測過無溢位；順手修了委託按鈕列、提醒彈窗、紀錄列、夥伴清單。
   - 色弱開關的鍵 `bold_marks` 併入 F0 的設定 v4。
   - 未做：實機震動手感、Android／iPhone 實機、v1.5.0 全套總驗收（等其他功能併入）。
+- 2026-12-23 收尾：18 頁在 360×760、393×852 與大字體下無溢位；卡片外框統一；新增「夜間護眼」（19:00～06:00，預設開）。3 首 BGM 合成檢查通過。`flutter test` 358 項全過，`dart analyze lib test` 0 錯誤 0 警告（僅提示訊息）。Android Kotlin 首次編譯成功（debug，套件名 `com.lumi.academy.lumi`、versionCode 6）。**沒有打包正式 APK**：雲端容器沒有原簽章金鑰與 `key.properties`，要在有金鑰的電腦上打包；`version_codes.txt` 尚未記 6。
+- 2026-12-23：審查報告的 3 項必修與建議補強已修完（`6ef98c1`、`c99e63e`），小工具「顯示提醒標題」開關預設關（`52c23f2`）。
+- 2026-12-23：地形美化已實作（P0～P5，不含要算圖的 P6）：有機邊界、臺地陰影與垂邊、瀑布與白沫、卵石荷葉、花朵搖曳、雪地腳印、四時段色調、單格／塗抹／3×3／整區筆刷、30 步撤銷重做。前後截圖用 `LUMI_SHOTS=<資料夾> flutter test test/terrain_shots_test.dart`。**實機效能與手感未測**（清單見 plan_terrain_polish.md 第 11 節）。
 - 2026-12-23：v1.5.0「活態世界」總計畫寫好了，見 [plan_v1.5.md](plan_v1.5.md)（只有規劃，尚未實作；要等 v1.4 的 v9 定案合併後才能開工）。
-- 2026-12-23：地形美化計畫寫好了，見 [plan_terrain_polish.md](plan_terrain_polish.md)（只有規劃，尚未實作）。
+- 2026-12-23：地形美化計畫寫好了，見 [plan_terrain_polish.md](plan_terrain_polish.md)。
 
 ## 晨間簡報（第二輪，2026-12-22）
 

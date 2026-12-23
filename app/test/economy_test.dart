@@ -491,7 +491,9 @@ void main() {
     });
 
     test('a cosy week of play earns a sensible amount', () async {
-      // a small island: 3 gardens, 3 houses, 2 towers, 2 lamps; visits every 4 hours by day
+      // a small island: 3 gardens, 3 houses, 2 towers, 2 lamps; visits every 4 hours by day.
+      // A fixed week: with the real time of day, some runs left nothing spare to exchange.
+      clock.now = DateTime(2026, 3, 2, 8);
       for (final (c, x) in [('garden', 13), ('garden', 16), ('garden', 19), ('cloud_homes', 22), ('cloud_homes', 25), ('cloud_homes', 28), ('observatory', 31), ('academy', 13)]) {
         await put(catalog.defs.firstWhere((d) => d.category == c && d.w == 2).id, x, c == 'academy' ? 20 : 14);
       }

@@ -189,7 +189,7 @@ class _RecordsViewState extends State<RecordsView> {
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(color: Wood.paper.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(6)),
+      decoration: studyPaper(color: Wood.paper.withValues(alpha: 0.8), edge: Wood.line, inner: false, lift: 0),
       child: Row(children: [
         Text(hm(o.at.hour * 60 + o.at.minute), style: const TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(width: 10),

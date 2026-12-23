@@ -381,7 +381,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
       key: Key('recipe-${r.id}'),
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-      decoration: BoxDecoration(color: Wood.paper.withValues(alpha: open ? 0.88 : 0.55), borderRadius: BorderRadius.circular(6)),
+      decoration: studyPaper(color: Wood.paper.withValues(alpha: open ? 0.88 : 0.55), edge: Wood.line, lift: 0),
       child: Row(children: [
         RecipeIcon(r.id, faded: !open),
         const SizedBox(width: 10),

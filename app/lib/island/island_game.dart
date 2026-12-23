@@ -23,7 +23,11 @@ import 'decor_layer.dart';
 import 'friend_brain.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
 import 'day_phase.dart';
+import '../core/ground_history.dart';
+import 'ground_life.dart';
 import 'ground_paint.dart';
+import 'ground_tone.dart';
+import 'terrain_edges.dart';
 import 'hit.dart';
 import 'iso.dart';
 import 'loops.dart';
@@ -62,24 +66,27 @@ const kMaxLevelGlow = 5;
 class Lighting {
   final Color sky1, sky2;
   final double r, g, b, sat, glow, night;
-  const Lighting(this.sky1, this.sky2, this.r, this.g, this.b, this.sat, this.glow, this.night);
+
+  /// Corrections of the ground per material (see ground_tone.dart).
+  final GroundTone tone;
+  const Lighting(this.sky1, this.sky2, this.r, this.g, this.b, this.sat, this.glow, this.night, [this.tone = GroundTone.day]);
   static const table = {
-    DayPhase.dawn: Lighting(Color(0xFFF9D9E3), Color(0xFFFFF1DE), 1.02, 0.93, 0.95, 0.96, 0.45, 0.15),
+    DayPhase.dawn: Lighting(Color(0xFFF9D9E3), Color(0xFFFFF1DE), 1.02, 0.93, 0.95, 0.96, 0.45, 0.15, GroundTone.dawn),
     DayPhase.day: Lighting(Color(0xFFCFE6F5), Color(0xFFFFF4E8), 1, 1, 1, 1, 0.0, 0.0),
-    DayPhase.dusk: Lighting(Color(0xFFF3BFA8), Color(0xFFD9C9F2), 1.04, 0.86, 0.82, 0.92, 0.85, 0.35),
-    DayPhase.night: Lighting(Color(0xFF1E1D3D), Color(0xFF4A3F78), 0.44, 0.47, 0.72, 0.78, 1.6, 1.0),
+    DayPhase.dusk: Lighting(Color(0xFFF3BFA8), Color(0xFFD9C9F2), 1.04, 0.86, 0.82, 0.92, 0.85, 0.35, GroundTone.dusk),
+    DayPhase.night: Lighting(Color(0xFF1E1D3D), Color(0xFF4A3F78), 0.44, 0.47, 0.72, 0.78, 1.6, 1.0, GroundTone.night),
   };
 
   static Lighting lerp(Lighting a, Lighting b, double t) {
     double n(double x, double y) => x + (y - x) * t;
-    return Lighting(Color.lerp(a.sky1, b.sky1, t)!, Color.lerp(a.sky2, b.sky2, t)!, n(a.r, b.r), n(a.g, b.g), n(a.b, b.b), n(a.sat, b.sat), n(a.glow, b.glow), n(a.night, b.night));
+    return Lighting(Color.lerp(a.sky1, b.sky1, t)!, Color.lerp(a.sky2, b.sky2, t)!, n(a.r, b.r), n(a.g, b.g), n(a.b, b.b), n(a.sat, b.sat), n(a.glow, b.glow), n(a.night, b.night), GroundTone.lerp(a.tone, b.tone, t));
   }
 
   /// Friends stay easier to see in the dark than the scenery: brown and navy fur
   /// would turn into a muddy grey under the full night tint.
   Lighting get forFriends {
     double up(double v) => v < 1 ? v + (1 - v) * 0.42 : v;
-    return Lighting(sky1, sky2, up(r), up(g), up(b), up(sat), glow, night);
+    return Lighting(sky1, sky2, up(r), up(g), up(b), up(sat), glow, night, tone);
   }
 
   ColorFilter get filter => ColorFilter.matrix(<double>[
@@ -100,7 +107,7 @@ class SpriteMeta {
 }
 
 class Shaders {
-  ui.FragmentProgram? cloud, dayNight, water, fall;
+  ui.FragmentProgram? cloud, dayNight, water, fall, terrace;
   bool failed = false;
 
   static Future<Shaders> load() async {
@@ -110,6 +117,7 @@ class Shaders {
       s.dayNight = await ui.FragmentProgram.fromAsset('shaders/day_night_emissive.frag');
       s.water = await ui.FragmentProgram.fromAsset('shaders/water_shimmer.frag');
       s.fall = await ui.FragmentProgram.fromAsset('shaders/waterfall.frag');
+      s.terrace = await ui.FragmentProgram.fromAsset('shaders/terrace_fall.frag');
     } catch (e) {
       // No white screen: everything has a plain colour-filter fallback.
       s.failed = true;
@@ -416,6 +424,9 @@ class IslandGame extends FlameGame {
       unawaited(_loadCreatureMeta(a));
     }
     shaders = await Shaders.load();
+    groundArt.water
+      ..program = shaders.terrace
+      ..shaders = _shaders;
   }
 
   Future<String?> _text(String asset) async {
@@ -574,12 +585,15 @@ class IslandGame extends FlameGame {
 
   /// The whole layout has changed (blueprint): new buildings, and friends that
   /// would stand inside one hop to the nearest free spot.
-  void rebuild(List<Placement> all, {IslandGround? ground}) {
+  void rebuild(List<Placement> all, {IslandGround? ground, bool quietly = false}) {
     grid = IslandGrid(catalog: catalog, unlocked: grid.unlocked, placements: all, ground: ground ?? grid.ground);
     selectedPlacement = null;
     setGhost(null);
+    // steps taken on the old island must not be laid onto the new one
+    history.clear();
+    zonePlan = null;
     for (final p in all) {
-      _placePop[p.id] = 0;
+      if (!quietly) _placePop[p.id] = 0;
     }
     for (final a in actors) {
       a
@@ -670,7 +684,6 @@ class IslandGame extends FlameGame {
       final a = actor(answer.$1);
       if (a != null) _bubble(a, answer.$2, answer.$3);
     }
-    _prints.removeWhere((p) => time - p.$2 > 7);
     _groupCheck(dt);
     for (final p in _particles) {
       p.update(dt);
@@ -690,7 +703,9 @@ class IslandGame extends FlameGame {
     _pops.removeWhere((p) => p.age > _Pop.life);
     textures.sweep();
     _shaders.sweep();
-    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: actors.where((a) => !a.creature.moving).length << 20);
+    // the web's 96 MB hold the ground too; 80 are for the cache, 13 for the scenery
+    if (kIsWeb) textures.reserved = math.max(0, groundArt.bytes - (3 << 20));
+    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: (actors.where((a) => !a.creature.moving).length << 20) + textures.reserved);
   }
 
 
@@ -880,7 +895,7 @@ class IslandGame extends FlameGame {
   }
 
   // footprints in the snow
-  final List<(Offset, double)> _prints = [];
+  final GroundLife ground = GroundLife();
   void _leavePrint(CreatureActor a, double dt) {
     if (a.floats || saver || calm || a.sinceStep < 0.30) {
       a.sinceStep += dt;
@@ -890,8 +905,11 @@ class IslandGame extends FlameGame {
     final c = a.cell;
     if (grid.ground.terrainAt(c.x, c.y) != Terrain.snow || grid.ground.pathAt(c.x, c.y) != null) return;
     a.leftFoot = !a.leftFoot;
-    _prints.add((feetOf(a) + Offset(a.leftFoot ? -4 : 4, a.leftFoot ? -1 : 1), time));
-    if (_prints.length > 120) _prints.removeAt(0);
+    // toes point the way of the walk
+    final next = a.path.isEmpty ? Offset.zero : gridToWorld(a.path.first.x + 0.5, a.path.first.y + 0.5) - gridToWorld(a.x, a.y);
+    final angle = next == Offset.zero ? 0.0 : math.atan2(next.dy / 0.55, next.dx);
+    final side = Offset(-math.sin(angle), math.cos(angle) * 0.55) * (a.leftFoot ? -3.0 : 3.0);
+    ground.step(feetOf(a) + side, time, angle, IslandGrid.cellIndex(c.x, c.y), grid.ground.heightAt(c.x, c.y));
   }
 
   double _groupCooldown = 4;
@@ -1547,6 +1565,7 @@ class IslandGame extends FlameGame {
     _drawSeasonAir(canvas, l);
     if (!photoMode) _drawBubbles(canvas);
     if (!photoMode) _drawPops(canvas);
+    if (!photoMode) _drawLoupe(canvas);
     super.render(canvas);
   }
 
@@ -1702,29 +1721,35 @@ class IslandGame extends FlameGame {
   }
 
   void _drawGround(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
-    final filter = l.filter, rich = !saver && !lowDetail;
-    void zones(bool high) {
-      for (var d = 0; d <= 2 * (kZonesPerSide - 1); d++) {
-        for (var zx = math.max(0, d - kZonesPerSide + 1); zx <= math.min(d, kZonesPerSide - 1); zx++) {
-          final zy = d - zx, id = zoneId(zx, zy);
-          if (!grid.unlocked.contains(id) && !_dissolving.containsKey(id)) continue;
-          // cull whole zones outside the view
-          if ((zx + 1) * kZoneCells < v.x0 || zx * kZoneCells > v.x1) continue;
-          if ((zy + 1) * kZoneCells < v.y0 || zy * kZoneCells > v.y1) continue;
-          groundArt.zone(canvas, grid, zx, zy,
-              high: high, light: (l.r, l.g, l.b, l.glow, grid.unlocked.length), buildings: grid.changes, filter: filter, glow: l.glow,
-              under: (c) => _zoneBase(c, zx, zy, filter));
-        }
+    final rich = !saver && !lowDetail, still = calm || saver || lowDetail;
+    final zonesInView = <(int, int)>[];
+    for (var d = 0; d <= 2 * (kZonesPerSide - 1); d++) {
+      for (var zx = math.max(0, d - kZonesPerSide + 1); zx <= math.min(d, kZonesPerSide - 1); zx++) {
+        final zy = d - zx, id = zoneId(zx, zy);
+        if (!grid.unlocked.contains(id) && !_dissolving.containsKey(id)) continue;
+        // cull whole zones outside the view
+        if ((zx + 1) * kZoneCells < v.x0 || zx * kZoneCells > v.x1) continue;
+        if ((zy + 1) * kZoneCells < v.y0 || zy * kZoneCells > v.y1) continue;
+        zonesInView.add((zx, zy));
       }
     }
+    final items = <GroundItem>[];
+    List<GroundItem> zone(Canvas c, int zx, int zy, bool high) => groundArt.zone(c, grid, zx, zy,
+        high: high, light: l, buildings: grid.changes, rich: rich, far: lowDetail, under: (c) => _zoneBase(c, zx, zy, toned(l, GroundMat.plant)));
 
-    zones(false);
-    groundArt.ripples(canvas, grid, _t, l.night, calm: calm, rich: rich);
-    for (final (at, since) in _prints) {
-      canvas.drawOval(Rect.fromCenter(center: at, width: 5, height: 2.6), Paint()..color = const Color(0xFF8FA9D0).withValues(alpha: 0.42 * (1 - (time - since) / 7).clamp(0, 1)));
+    for (final (zx, zy) in zonesInView) {
+      items.addAll(zone(canvas, zx, zy, false));
     }
-    zones(true);
-    groundArt.falls(canvas, grid, v, _t, l.night, calm: calm, rich: rich);
+    groundArt.ripples(canvas, grid, zonesInView, _t, l, calm: calm || saver, rich: rich);
+    ground.prune(time);
+    ground.drawPrints(canvas, time, 0, toned(l, GroundMat.snow));
+    final view = Rect.fromCenter(center: cam, width: size.x / zoom, height: size.y / zoom);
+    ground.draw(canvas, items, view, time, groundArt.image, (k) => toned(l, k == GroundItemKind.puff ? GroundMat.snow : GroundMat.plant), move: !still);
+    for (final (zx, zy) in zonesInView) {
+      zone(canvas, zx, zy, true);
+    }
+    ground.drawPrints(canvas, time, 1, toned(l, GroundMat.snow));
+    groundArt.falls(canvas, grid, v, _t, l, calm: calm, rich: rich, far: lowDetail);
     if (l.glow > 0) _drawLampLight(canvas, v, l);
   }
 
@@ -1754,20 +1779,22 @@ class IslandGame extends FlameGame {
     final x0 = zx * kZoneCells, y0 = zy * kZoneCells;
     final lawn = _zonePath(zx, zy, grow: 0.012);
     canvas.drawPath(lawn, groundArt.terrainPaint(Terrain.grass, filter));
-    // large soft patches of light and shade, so that the lawn does not look like wallpaper
-    canvas.save();
-    canvas.clipPath(lawn);
-    for (var i = 0; i < 9; i++) {
-      final h = (zx * 7919 + zy * 104729 + i * 15485863) & 0xFFFFF;
-      final c = gridToWorld(x0 + (h % 120) / 10, y0 + (h ~/ 128 % 120) / 10), r = 60.0 + h % 70;
-      final col = i.isEven ? const Color(0xFFE6F6B8) : const Color(0xFF7FB56A);
-      canvas.save();
-      canvas.translate(c.dx, c.dy);
-      canvas.scale(1, 0.5);
-      canvas.drawCircle(Offset.zero, r, Paint()..colorFilter = filter..shader = ui.Gradient.radial(Offset.zero, r, [col.withValues(alpha: 0.30), col.withValues(alpha: 0)]));
-      canvas.restore();
+    // large soft patches of light and shade, so that the lawn does not look like wallpaper.
+    // They belong to places on the whole island, so they cross from zone to zone
+    // without a line (the zone's picture is clipped to the zone).
+    const every = 4;
+    for (var gy = (y0 - 4) ~/ every; gy <= (y0 + kZoneCells + 4) ~/ every; gy++) {
+      for (var gx = (x0 - 4) ~/ every; gx <= (x0 + kZoneCells + 4) ~/ every; gx++) {
+        final h = ((gx * 7919) ^ (gy * 104729)) & 0xFFFFF;
+        final c = gridToWorld(gx * every + (h % 40) / 10, gy * every + (h ~/ 64 % 40) / 10), r = 60.0 + h % 70;
+        final col = (gx + gy).isEven ? const Color(0xFFE6F6B8) : const Color(0xFF7FB56A);
+        canvas.save();
+        canvas.translate(c.dx, c.dy);
+        canvas.scale(1, 0.5);
+        canvas.drawCircle(Offset.zero, r, Paint()..colorFilter = filter..shader = ui.Gradient.radial(Offset.zero, r, [col.withValues(alpha: 0.30), col.withValues(alpha: 0)]));
+        canvas.restore();
+      }
     }
-    canvas.restore();
   }
 
   void _drawCloudSea(Canvas canvas, Rect screenRect, Path? clip, double opacity, {double dissolve = 0, Object? key}) {
@@ -1956,7 +1983,6 @@ class IslandGame extends FlameGame {
       }
     }
     _hidden.clear();
-    final filter = l.filter;
     for (final (i, b) in all.indexed) {
       switch (b.item) {
         case final Placement p:
@@ -1976,7 +2002,11 @@ class IslandGame extends FlameGame {
           _drawFind(canvas, f);
           if (_coveredLater(all, i, f)) _hidden.add(f.id);
         case math.Point(:final x, :final y):
-          if (low.contains(IslandGrid.cellIndex(x.toInt(), y.toInt()))) groundArt.highCell(canvas, grid, x.toInt(), y.toInt(), filter, l.glow);
+          final cell = IslandGrid.cellIndex(x.toInt(), y.toInt());
+          if (low.contains(cell)) {
+            groundArt.redrawHigh(canvas, grid, x.toInt(), y.toInt(), l, rich: !saver && !lowDetail, far: lowDetail, time: _t, calm: calm);
+            ground.drawPrints(canvas, time, 1, toned(l, GroundMat.snow), cell: cell);
+          }
       }
     }
   }
@@ -2382,17 +2412,46 @@ class IslandGame extends FlameGame {
   // ---------------------------------------------------------------- ground editor
 
   /// The tool in the player's hand, or null.
-  GroundBrush? brush;
-  math.Point<int>? _brushAt;
+  GroundBrush? _brush;
+  GroundBrush? get brush => _brush;
+  set brush(GroundBrush? b) {
+    _brush = b;
+    _hover = null;
+    zonePlan = null;
+  }
+
+  /// 1: one cell, 3: a square of nine.
+  int brushSize = 1;
+  math.Point<int>? _brushAt, _hover;
   final Map<int, GroundCell> _strokeWas = {};
-  Map<int, GroundCell>? _undo;
+  final GroundHistory history = GroundHistory();
   GroundProblem strokeProblem = GroundProblem.none;
-  bool get canUndo => _undo != null;
+  bool get canUndo => history.canUndo;
+  bool get canRedo => history.canRedo;
 
   void beginStroke() {
     _strokeWas.clear();
     _brushAt = null;
     strokeProblem = GroundProblem.none;
+  }
+
+  Iterable<math.Point<int>> _under(math.Point<int> c) => brushSize == 1
+      ? [c]
+      : [
+          for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++) math.Point(c.x + dx, c.y + dy),
+        ];
+
+  void _paintCell(int x, int y, GroundBrush b) {
+    final was = grid.ground.at(x, y), next = b.on(was);
+    if (next == was) return;
+    final pb = grid.checkGround(x, y, next);
+    if (pb != GroundProblem.none) {
+      strokeProblem = pb;
+      return;
+    }
+    _strokeWas.putIfAbsent(IslandGrid.cellIndex(x, y), () => was);
+    grid.setGround(x, y, next);
   }
 
   /// Paints the cells between the last point and this one; shown at once.
@@ -2401,18 +2460,13 @@ class IslandGame extends FlameGame {
     if (b == null || c == null) return;
     final from = _brushAt ?? c;
     _brushAt = c;
+    _hover = c;
     final n = math.max((c.x - from.x).abs(), (c.y - from.y).abs());
     for (var i = 0; i <= n; i++) {
       final x = n == 0 ? c.x : (from.x + (c.x - from.x) * i / n).round(), y = n == 0 ? c.y : (from.y + (c.y - from.y) * i / n).round();
-      final was = grid.ground.at(x, y), next = b.on(was);
-      if (next == was) continue;
-      final pb = grid.checkGround(x, y, next);
-      if (pb != GroundProblem.none) {
-        strokeProblem = pb;
-        continue;
+      for (final p in _under(math.Point(x, y))) {
+        if (IslandGround.inside(p.x, p.y)) _paintCell(p.x, p.y, b);
       }
-      _strokeWas.putIfAbsent(IslandGrid.cellIndex(x, y), () => was);
-      grid.setGround(x, y, next);
     }
     changes.value++;
   }
@@ -2420,10 +2474,11 @@ class IslandGame extends FlameGame {
   /// What the stroke has changed, for the database.
   Map<int, GroundCell> endStroke() {
     _brushAt = null;
+    _hover = null;
     final done = {for (final k in _strokeWas.keys) k: grid.ground.at(k % kGrid, k ~/ kGrid)};
     done.removeWhere((k, v) => v == _strokeWas[k]);
     if (done.isNotEmpty) {
-      _undo = {for (final k in done.keys) k: _strokeWas[k]!};
+      history.push({for (final k in done.keys) k: _strokeWas[k]!}, done);
       _makeRoom();
     }
     _strokeWas.clear();
@@ -2431,15 +2486,57 @@ class IslandGame extends FlameGame {
     return done;
   }
 
-  /// One step back; returns the cells for the database.
-  Map<int, GroundCell> undoStroke() {
-    final u = _undo;
-    if (u == null) return const {};
-    _undo = null;
+  // ---- a whole zone at once: shown first, painted on confirmation
+
+  /// The zone under the finger and what the brush would do to it.
+  ({int zx, int zy, int change, int skip})? zonePlan;
+
+  void planZone(Offset screen) {
+    final b = brush, c = cellAt(screen);
+    zonePlan = null;
+    if (b != null && c != null) {
+      if (!grid.isOpen(c.x, c.y)) {
+        strokeProblem = GroundProblem.outside;
+      } else {
+        final zx = c.x ~/ kZoneCells, zy = c.y ~/ kZoneCells;
+        var change = 0, skip = 0;
+        for (final p in _cellsOfZone(zx, zy)) {
+          final was = grid.ground.at(p.x, p.y), next = b.on(was);
+          if (next == was) continue;
+          grid.checkGround(p.x, p.y, next) == GroundProblem.none ? change++ : skip++;
+        }
+        zonePlan = (zx: zx, zy: zy, change: change, skip: skip);
+      }
+    }
+    changes.value++;
+  }
+
+  Iterable<math.Point<int>> _cellsOfZone(int zx, int zy) => [
+        for (var y = zy * kZoneCells; y < (zy + 1) * kZoneCells; y++)
+          for (var x = zx * kZoneCells; x < (zx + 1) * kZoneCells; x++) math.Point(x, y),
+      ];
+
+  /// Paints the planned zone, leaving out what the rules forbid. One step back
+  /// takes all of it back.
+  Map<int, GroundCell> applyZone() {
+    final plan = zonePlan, b = brush;
+    zonePlan = null;
+    if (plan == null || b == null) return const {};
+    beginStroke();
+    for (final p in _cellsOfZone(plan.zx, plan.zy)) {
+      _paintCell(p.x, p.y, b);
+    }
+    return endStroke();
+  }
+
+  Map<int, GroundCell> _restore(Map<int, GroundCell> cells) {
     final back = <int, GroundCell>{};
-    for (final e in u.entries) {
+    for (final e in cells.entries) {
       final x = e.key % kGrid, y = e.key ~/ kGrid;
-      if (grid.checkGround(x, y, e.value) != GroundProblem.none) continue; // a building has been put there since
+      if (grid.checkGround(x, y, e.value) != GroundProblem.none) {
+        strokeProblem = grid.checkGround(x, y, e.value); // a building has been put there since
+        continue;
+      }
       grid.setGround(x, y, e.value);
       back[e.key] = e.value;
     }
@@ -2448,14 +2545,25 @@ class IslandGame extends FlameGame {
     return back;
   }
 
-  /// The stroke could not be stored: the island looks as it did before.
-  void revertStroke(Map<int, GroundCell> done) {
-    for (final e in (_undo ?? const <int, GroundCell>{}).entries) {
-      if (done.containsKey(e.key)) grid.setGround(e.key % kGrid, e.key ~/ kGrid, e.value);
-    }
-    _undo = null;
-    changes.value++;
+  /// One step back; returns the cells for the database.
+  Map<int, GroundCell> undoStroke() {
+    final step = history.takeUndo();
+    if (step == null) return const {};
+    strokeProblem = GroundProblem.none;
+    history.undone(step);
+    return _restore(step.before);
   }
+
+  Map<int, GroundCell> redoStroke() {
+    final step = history.takeRedo();
+    if (step == null) return const {};
+    strokeProblem = GroundProblem.none;
+    history.redone(step);
+    return _restore(step.after);
+  }
+
+  /// Something could not be stored: show what the database really holds.
+  void reloadGround(IslandGround stored) => rebuild(grid.placements.values.toList(), ground: stored.copy(), quietly: true);
 
   /// Nobody is left standing in new water.
   void _makeRoom() {
@@ -2474,13 +2582,119 @@ class IslandGame extends FlameGame {
     }
   }
 
+  /// Where the finger rests, to show what the brush would do there.
+  void previewAt(Offset? screen) {
+    final c = screen == null || brush == null ? null : cellAt(screen);
+    if (c == _hover) return;
+    _hover = c;
+    changes.value++;
+  }
+
+  math.Point<int>? get previewCell => _hover;
+
   void _drawBrush(Canvas canvas) {
-    final c = _brushAt;
-    if (brush == null || c == null) return;
-    canvas.drawPath(_cellPath(c.x, c.y), Paint()
-      ..color = const Color(0xFFFFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3 / zoom);
+    final b = brush;
+    if (b == null) return;
+    final plan = zonePlan;
+    if (plan != null) {
+      final cells = {
+        for (final p in _cellsOfZone(plan.zx, plan.zy))
+          if (b.on(grid.ground.at(p.x, p.y)) != grid.ground.at(p.x, p.y)) p,
+      };
+      _drawPreview(canvas, b, cells);
+      canvas.drawPath(_zonePath(plan.zx, plan.zy), Paint()
+        ..color = const Color(0xFFFFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 / zoom);
+      return;
+    }
+    final c = _hover;
+    if (c == null) return;
+    _drawPreview(canvas, b, {
+      for (final p in _under(c))
+        if (IslandGround.inside(p.x, p.y)) p,
+    });
+  }
+
+  /// The soft outline of the brush filled with its ground: mint where it may be
+  /// used, pink with slanted lines where it may not (not told by colour alone).
+  void _drawPreview(Canvas canvas, GroundBrush b, Set<math.Point<int>> cells) {
+    final good = <math.Point<int>>{}, bad = <math.Point<int>>{};
+    for (final p in cells) {
+      final next = b.on(grid.ground.at(p.x, p.y));
+      (next == grid.ground.at(p.x, p.y) || grid.checkGround(p.x, p.y, next) == GroundProblem.none ? good : bad).add(p);
+    }
+    final up = Offset(0, cells.isEmpty ? 0 : (b.height != null ? kRise * b.height! : _liftOf(cells.first.x, cells.first.y)));
+    if (good.isNotEmpty) {
+      final shape = TerrainEdges.path(good).shift(-up);
+      final first = good.first;
+      final fill = b.path != null
+          ? (Paint()..color = GroundPainter.pathColor[b.path]!.withValues(alpha: 0.6))
+          : groundArt.terrainPaint(b.terrain ?? grid.ground.terrainAt(first.x, first.y), toned(light, GroundMat.plant));
+      if (b.path == null) fill.color = fill.shader == null ? fill.color.withValues(alpha: 0.6) : const Color(0x99000000);
+      canvas.drawPath(shape, fill);
+      if (b.erasePath) canvas.drawPath(shape, Paint()..color = const Color(0x55FFFFFF));
+      // raising: the walls it would get
+      if (b.height == 1) {
+        final wall = Paint()
+          ..color = const Color(0xCCFFFFFF)
+          ..strokeWidth = 1.5 / zoom;
+        for (final p in good) {
+          for (final (x, y) in [(p.x + 1, p.y + 1), (p.x + 1, p.y), (p.x, p.y + 1)]) {
+            canvas.drawLine(gridToWorld(x.toDouble(), y.toDouble()), gridToWorld(x.toDouble(), y.toDouble()) - up, wall);
+          }
+        }
+      }
+      canvas.drawPath(shape, Paint()
+        ..color = const Color(0xFFA6E3C2)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 / zoom);
+    }
+    if (bad.isNotEmpty) {
+      final shape = TerrainEdges.path(bad);
+      canvas.drawPath(shape, Paint()..color = const Color(0x66F59AB5));
+      canvas
+        ..save()
+        ..clipPath(shape);
+      final box = shape.getBounds(), line = Paint()
+        ..color = const Color(0xFFD9708F)
+        ..strokeWidth = 2 / zoom;
+      for (var x = box.left - box.height; x < box.right; x += 9) {
+        canvas.drawLine(Offset(x, box.bottom), Offset(x + box.height, box.top), line);
+      }
+      canvas.restore();
+      canvas.drawPath(shape, Paint()
+        ..color = const Color(0xFFF59AB5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 / zoom);
+    }
+  }
+
+  /// A small map of the cells around the finger, away from under it.
+  void _drawLoupe(Canvas canvas) {
+    final c = _hover;
+    if (brush == null || c == null || !buildMode) return;
+    final centre = Offset(52, size.y * 0.22);
+    const r = 40.0, cw = 16.0, ch = 8.0;
+    canvas.drawCircle(centre, r + 3, Paint()..color = const Color(0xF2FFF4E8));
+    canvas
+      ..save()
+      ..clipPath(Path()..addOval(Rect.fromCircle(center: centre, radius: r)));
+    for (var dy = -3; dy <= 3; dy++) {
+      for (var dx = -3; dx <= 3; dx++) {
+        final x = c.x + dx, y = c.y + dy, cell = grid.ground.at(x, y);
+        final at = centre + Offset((dx - dy) * cw / 2, (dx + dy) * ch / 2 - ch * 0.5 * cell.elevation);
+        final diamond = Path()..addPolygon([at + const Offset(0, -ch / 2), at + const Offset(cw / 2, 0), at + const Offset(0, ch / 2), at + const Offset(-cw / 2, 0)], true);
+        canvas.drawPath(diamond, Paint()..color = !grid.isOpen(x, y) ? const Color(0xFFD9D4E8) : cell.path != null ? GroundPainter.pathColor[cell.path]! : GroundPainter.terrainColor[cell.terrain]!);
+        if (dx.abs() <= brushSize ~/ 2 && dy.abs() <= brushSize ~/ 2) {
+          canvas.drawPath(diamond, Paint()
+            ..color = const Color(0xFF6E5C78)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4);
+        }
+      }
+    }
+    canvas.restore();
   }
 
   void _footprint(Canvas canvas, int x, int y, BuildingDef d, Color color) {
