@@ -283,7 +283,7 @@ class Fitted:
     def fit_init(self, fid, expr, default, poses):
         self.fit = R.Refit(fid) if R.available(fid) else None
         self.decals, self.idle, self.idle_expr, self.expr = [], poses["idle"], default["idle"], expr
-        self.shut = bool(candy.on()) and F.EXPRESSIONS.get(expr, {}).get("eyes") in ("happy", "sleep")
+        self.shut = bool(candy.on()) and fid not in candy.ASLEEP and F.EXPRESSIONS.get(expr, {}).get("eyes") in ("happy", "sleep")
         if self.fit and self.shut:
             candy.shut_eyes(self.fit)
 
@@ -379,9 +379,9 @@ class Fitted:
         lash = np.concatenate([R.world_points(o)[0] for o in bpy.data.objects if o.name.split(".")[0] == f"Closed_{side}"])
         ink = cKDTree(lash)
         away = lambda p, nr: U.unit(p - c) * 0.6 + np.array([0, 0, -0.5])
-        g = fur.Groom(count=16000, length=0.045, segments=5, lift=0.30, comb=away, color_fn=U.cols("#FFFFFF", "#FFFFFF"), seed=self.seed(), clump=0.1, clump2=0,
+        g = fur.Groom(count=16000, length=0.045, segments=5, lift=0.30, comb=away, color_fn=U.cols("#FFFFFF", "#FFFFFF"), seed=self.seed() if isinstance(self, Rig) else 7 + side, clump=0.1, clump2=0,
                       density=lambda p, nr: (w[tree.query(p)[1]] > 0.15) * fur.smoothstep(0.004, 0.012, ink.query(p)[0]), length_fn=lambda p, nr: 0.35 + 0.65 * fur.smoothstep(0.01, 0.05, ink.query(p)[0]))
-        h = fur.grow(patch, g, f"LidPlush{side}", self.fur)
+        h = fur.grow(patch, g, f"LidPlush{side}", self.fur if isinstance(self, Rig) else self.furm)
         self.fit.paint_hair(h)
         return [h]
 

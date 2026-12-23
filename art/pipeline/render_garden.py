@@ -33,6 +33,7 @@ from lumi import fur, geo, palette as P  # noqa: E402
 GRASS = ("#A9D197", "#B6DA9D", "#CBE1A8", "#AFD8B6")          # deep, lime, butter, mint
 PASTEL = ("#EFE4DA", "#E9D3DB", "#D8D0EA", "#EFDDC4", "#CFDCEC", "#E9D0C6")
 MOSS = ("#A2CE90", "#B8DB9F", "#92C48A", "#B0D9BB")
+WATER = ("PondWater", "PondBed")
 S45 = math.sqrt(0.5)
 
 
@@ -208,7 +209,12 @@ def house(bid, out, spp):
     wide = 0.30 + 0.24 * (field(np.cos(a) * 1.1, np.sin(a) * 1.1, 0.5, 21) - 0.5) * 2
     k = fur.smoothstep(1.0, 0.0, d / np.maximum(wide, 0.12))
     Z = z0 * k + cushions(X, Y) - 0.012
-    mound = sheet("Mound", X, Y, Z, d < wide + 0.16)
+    wet = [o for o in body if o.name.startswith(WATER)]             # a pond lies in the ground: no lawn on the water
+    dry = np.ones(X.shape, bool)
+    if wet:
+        dry = ~inside(outline(wet, z0)[1], X, Y)
+        Z = np.where(dry, Z, 0.0)
+    mound = sheet("Mound", X, Y, Z, (d < wide + 0.16) & dry)
     edge = lambda p: tree.query(p[:, :2])[0] - (0.30 + 0.24 * (field(np.cos(np.arctan2(p[:, 1], p[:, 0])) * 1.1, np.sin(np.arctan2(p[:, 1], p[:, 0])) * 1.1, 0.5, 21) - 0.5) * 2)
     plush(mound, 34000, seed=2)
     rng = np.random.default_rng(spec["seed"] if "seed" in spec else 11)

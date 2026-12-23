@@ -27,7 +27,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 import render_buildings as RB  # noqa: E402
 import render_moves as RM  # noqa: E402
 import render_sets as RS  # noqa: E402
-from lumi import creatures, refit as R, scene, ultra as U  # noqa: E402
+from lumi import candy, creatures, refit as R, scene, ultra as U  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 RAW = os.environ.get("LUMI_RAW", os.path.abspath(os.path.join(ROOT, "..", "lumi_raw")))
@@ -234,6 +234,8 @@ def shot(path, emit_out):
         exr = [f for f in os.listdir(d) if f.startswith("_e_" + os.path.basename(path)[:-4]) and f.endswith(".exr")]
         alpha = np.asarray(Image.open(tmp).convert("RGBA")).astype(np.float32)[..., 3] / 255
         lay = inside(RB.emit_layer(soft_spill(RB.read_exr_rgb(os.path.join(d, exr[0])))), alpha)
+        if candy.on():
+            lay[..., 3] *= candy.GLOW
         Image.fromarray((np.clip(lay, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(
             os.path.join(d, "emit_" + os.path.basename(path)))
         for f in exr:

@@ -28,12 +28,17 @@ if LEVEL and LEVEL not in LEVELS:
 # darkest tone (OKLab L) of a coat; panda patches and the starry hat may stay deeper
 FLOOR = dict(puffy=0.46, noah=0.52)
 # materials without fur that belong to the animal itself: soft clay in the colours of the coat
-CLAY = dict(lumia=("LumBeak", "LumClaw", "LumHand", "LumFeather", "LumArmSkin"))
+CLAY = dict(lumia=("LumBeak", "LumClaw", "LumHand", "LumFeather", "LumArmSkin"),
+            vera=("VerBeak", "VerClaw", "VerFeather"), puffy=("PufPad",))
 # parts of the picture that are the animal, not an ornament
 BODY = ("beak", "muzzle", "crest", "hand", "foot", "paw", "ear", "tail", "nose", "lid")
 HALF = ((-0.26, -0.18, 0.15, 0.9), (0.32, -0.52, 0.08, 1.0))             # under a half-closed lid
 HIGHLIGHTS = ((-0.30, 0.36, 0.25, 1.10), (0.34, -0.36, 0.11, 1.0))      # one big light upper left, a small one lower right
 
+CALM = 0.45                          # contrast that is left in the feather and patch pattern the picture does not show
+HUE = 0.75                           # share of the picture's coat hue in the coat it does not show
+FAR = (-0.045, -0.006, -0.003)        # OKLab shift of the coat seen only from other sides: the even light turns it salmon and flat
+PLUME = (-0.055, -0.013, 0.000)       # same for feather blades
 TOP, GAMMA, CHROMA, LIMIT, TINT = 0.955, 0.90, 1.30, 0.115, 0.038
 _M1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]])
 _M2 = np.array([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]])
@@ -68,6 +73,7 @@ class Tone:
     def __init__(self, fid, coat, alpha):
         L = lab(coat[alpha > 0.5].astype(np.float64))[:, 0]
         self.lo, self.hi = np.percentile(L, 2), np.percentile(L, 98)
+        self.hue = np.zeros(2)
         self.floor = FLOOR.get(fid, 0.56) + (on() or {}).get("floor", 0.0)
 
     def curve(self, o):
@@ -83,9 +89,15 @@ class Tone:
         return unlab(self.curve(lab(np.asarray(rgb, float))))
 
     def pattern(self, rgb):
-        """Colours of the unseen coat: same pattern, larger and softer marks."""
+        """Colours of the unseen coat: same pattern, softer marks, the hue of the coat in the picture."""
         c = self.colour(rgb)
-        return c.mean(0) + (c - c.mean(0)) * CALM
+        return self.near(c.mean(0)) + (c - c.mean(0)) * CALM
+
+    def near(self, c):
+        """One linear colour, most of its hue taken from the coat in the picture."""
+        o = lab(np.asarray(c, float)[None])
+        o[0, 1:] += (self.hue - o[0, 1:]) * HUE
+        return unlab(o)[0]
 
     def picture(self, rgb, alpha):
         """Linear picture (H,W,3): strands of the photo smoothed away, then the curve."""
@@ -95,6 +107,10 @@ class Tone:
             base = _guided(o[..., 0], o[..., i], m, r, 0.004)
             s[..., i] = base + on()["keep"] * (o[..., i] - base)
         return unlab(self.curve(s))
+
+
+def far(rgb, d=FAR):
+    return unlab(lab(np.asarray(rgb, float)) + np.array(d))
 
 
 def ornament(rgb):
@@ -143,12 +159,14 @@ def load(fit):
     q = 0.7 * size(orn, raw)[..., None]
     out = out * (1 - q) + ornament(raw) * q
     Y, X = np.mgrid[:raw.shape[0], :raw.shape[1]].astype(np.float32)
-    for ex, ey, rx, ry, an in fit.dd.get("eyes", ()):
+    for ex, ey, rx, ry, an in () if fit.id in ASLEEP else fit.dd.get("eyes", ()):
         dx, dy = X / sx - ex, Y / sy - ey
         u, v = (dx * np.cos(an) + dy * np.sin(an)) / rx, (-dx * np.sin(an) + dy * np.cos(an)) / ry
         k = np.clip((1.10 - np.hypot(u, v)) / 0.14, 0, 1)[..., None]
         if k.any():
             out = out * (1 - k) + eye(raw, v) * k
+    seen = (size(fit.a, raw) > 0.9) & (q[..., 0] < 0.05)
+    fit.tone.hue = np.median(lab(out[seen]), 0)[1:]
     fit.raw = out.astype(np.float32)
     for k in [k for k in fit.dd if k.startswith("relc_")]:
         c = fit.lut[cv2.imdecode(fit.dd[k], 1)[..., ::-1]]
@@ -157,12 +175,12 @@ def load(fit):
         g = eye(c, yy) if name.startswith("eye") else fit.tone.picture(c, np.ones(c.shape[:2])) if is_body(name) else 0.7 * ornament(c) + 0.3 * fit.tone.picture(c, np.ones(c.shape[:2]))
         s = np.where(g <= 0.0031308, g * 12.92, 1.055 * np.maximum(g, 1e-9) ** (1 / 2.4) - 0.055)
         fit.dd[k] = cv2.imencode(".png", (np.clip(s, 0, 1)[..., ::-1] * 255 + 0.5).astype(np.uint8))[1]
-    fit.gain = np.ones_like(fit.gain) * np.array(BALANCE, np.float32)                               # it matched the photo under the old studio; the new light does its own shading
+    fit.gain = np.ones_like(fit.gain) * np.array(BALANCES.get(fit.id, BALANCE), np.float32)                               # it matched the photo under the old studio; the new light does its own shading
 
 
 def shut_eyes(fit):
     """A pose with closed eyes: the coat grows over the place where the picture shows open ones."""
-    if fit.bare is None:
+    if fit.bare is None or fit.id in ASLEEP:
         return
     Y, X = np.mgrid[:fit.bare.shape[0], :fit.bare.shape[1]].astype(np.float32)
     sy, sx = fit.bare.shape[0] / fit.a.shape[0], fit.bare.shape[1] / fit.a.shape[1]
@@ -197,8 +215,10 @@ def groom(g):
 
 FUR = dict(sheen=0.85, roughness=0.55, radial=0.95, ambient=0.46, coat=0.0)
 STRAND = (0.98, 1.02)
-CALM = 0.60                          # contrast that is left in the feather and patch pattern the picture does not show
+GLOW = 0.60                          # night layer: on the paler coat the old strength burns out
 BALANCE = (0.79, 0.945, 1.03)      # the plush material under this light turns pastels salmon; measured on lumia, taken out of the picture
+BALANCES = dict(nimo=(0.88, 0.955, 0.92), chichiro=(0.79, 0.965, 0.95))    # less blue and pink, or they lose their own colour
+ASLEEP = ("nimo",)                    # the picture itself shows closed eyes: they stay as they are
 LIGHT = dict(key=330, fill=300, world=1.15, key_col="#FFF0DC", fill_col="#DDD0F6", sky="#EFE6FA", ground="#F6E0EC", rim_l="#FFE6EE", rim_r="#F3E4FF", top_col="#FFF0F0")
 
 
@@ -218,7 +238,7 @@ def finish(fid):
         def put(sock):
             v = sock.default_value
             c = tone.colour(np.array(v[:3])[None])[0]
-            v[:3] = c if mean is None else mean + (c - mean) * CALM
+            v[:3] = c if mean is None else np.clip(far(tone.near(mean) + (c - mean) * 0.85, PLUME), 0, 1)
         for i in mixes:
             put(i)
         for n in m.node_tree.nodes:
@@ -227,6 +247,10 @@ def finish(fid):
                     put(n.inputs["Base Color"])
                 if not n.inputs["Roughness"].links:
                     n.inputs["Roughness"].default_value = max(0.55, n.inputs["Roughness"].default_value)
+                if mean is not None:                                   # feathers: felt, not plastic
+                    n.inputs["Roughness"].default_value = 0.85 if not n.inputs["Roughness"].links else n.inputs["Roughness"].default_value
+                    n.inputs["Specular IOR Level"].default_value = 0.15
+                    n.inputs["Sheen Weight"].default_value = 0.5
                 n.inputs["Coat Weight"].default_value = 0.0
                 n.inputs["Subsurface Weight"].default_value = max(0.35, n.inputs["Subsurface Weight"].default_value)
 

@@ -393,7 +393,8 @@ class Refit:
         if self.mode == "hero":                                   # hidden strands continue what is next to them
             rest = cont * near + (1 - near) * (cm * wm + (1 - wm) * proc)
         else:
-            rest = cm * wm + (1 - wm) * (proc * (1 - near) + cont * near)
+            rest = proc if self.tone is None else candy.far(proc)
+            rest = cm * wm + (1 - wm) * (rest * (1 - near) + cont * near)
         return np.clip(c * w + (1 - w) * rest, 0.004, 0.97)
 
     def even(self, P, R0, Rm, M, c, w, cm, wm, k):

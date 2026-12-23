@@ -208,6 +208,7 @@ def build(pose="idle", expr=None, seed=101, hair_scale=1.0, props=True):
     ft = K.Fitted()
     ft.fit_init("fiona", expr, EXPR_DEFAULT, POSES)
     furm = fur.fur_material("FioFur", **ft.fur_args(dict(sheen=0.5, roughness=0.34, radial=0.78, coat=0.05, ambient=0.045, tip_power=0.9), {}))
+    ft.furm = furm
     skin = U.velvet("FioSkin", CR, attr="skin_col", grain=0.2)
     white = U.velvet("FioPaw", "#F6EAE2", grain=0.3, sss=0.4, sss_radius=(0.8, 0.45, 0.35))
 
