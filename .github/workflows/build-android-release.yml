@@ -1,0 +1,195 @@
+# 手動打包「正式簽章」的 Android APK。
+# 用法：Actions → 打包 Android 正式版 → Run workflow。設定金鑰見 docs/HOW_TO_SETUP_APK_SECRETS.md。
+#
+# 這是公開倉庫：Artifact 任何登入 GitHub 的人都能下載，所以只保留 3 天。
+# 倉庫裡沒有授權音檔，這裡打出來的 APK 只有本專案自己合成的聲音。
+name: 打包 Android 正式版
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 用哪個分支、Tag 或提交打包
+        required: true
+        default: feat/v1.5-living-world
+
+permissions:
+  contents: write   # 只用來記下用過的版號（apk-vc/N 標籤）
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+env:
+  APP_ID: com.lumi.academy.lumi
+  CERT_SHA256: 548e36dfc99781b00b9c4deae45dcdc308b2001d45b6c0636aee938515d3e004
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 確認四個金鑰 Secrets 都有設定
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          missing=0
+          for n in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS; do
+            if [ -z "${!n}" ]; then echo "::error::缺少 Secret：$n（見 docs/HOW_TO_SETUP_APK_SECRETS.md）"; missing=1; fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
+          fetch-depth: 0              # 要看得到所有分支與版號標籤
+          persist-credentials: false
+
+      - name: 檢查 applicationId 與 versionCode
+        id: ver
+        run: |
+          grep -qF "applicationId = \"$APP_ID\"" app/android/app/build.gradle.kts \
+            || { echo "::error::applicationId 不是 $APP_ID"; exit 1; }
+          version=$(sed -nE 's/^version:[[:space:]]*([0-9.]+)\+([0-9]+).*/\1/p' app/pubspec.yaml)
+          code=$(sed -nE 's/^version:[[:space:]]*([0-9.]+)\+([0-9]+).*/\2/p' app/pubspec.yaml)
+          [ -n "$code" ] || { echo "::error::pubspec.yaml 讀不到版號"; exit 1; }
+          # 上一版 = 所有分支的 version_codes.txt 與打包過的標籤中最大的號碼
+          last=$( {
+              for ref in HEAD $(git for-each-ref --format='%(refname)' refs/remotes/origin); do
+                git show "$ref:app/release/version_codes.txt" 2>/dev/null || true
+              done
+              git tag -l 'apk-vc/*' | sed 's#apk-vc/##'
+            } | grep -E '^[0-9]+[[:space:]]*$' | tr -d ' \r' | sort -n | tail -1 )
+          echo "這次 $version+$code，目前用過的最大號碼 $last"
+          [ -n "$last" ] && [ "$code" -gt "$last" ] \
+            || { echo "::error::versionCode $code 沒有大於 $last，請先調高 app/pubspec.yaml 的版號"; exit 1; }
+          [ -f art/audio/compose_bgm.py ] || { echo "::error::這個版本沒有 art/audio/compose_bgm.py，請改選 1.4 或 1.5 的分支"; exit 1; }
+          { echo "version=$version"; echo "code=$code"; echo "sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3   # 與開發環境相同
+          cache: true
+
+      - name: 檢查與測試
+        working-directory: app
+        run: |
+          flutter pub get
+          dart analyze lib test | tee "$RUNNER_TEMP/analyze.log"
+          ! grep -qE '^ *error ' "$RUNNER_TEMP/analyze.log"
+          flutter test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 合成音樂並列入素材（只在這台機器上，不 commit）
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          pip install -q 'numpy<2'
+          python art/audio/compose_bgm.py
+          if [ -f art/audio/compose_ambience.py ]; then python art/audio/compose_ambience.py; fi
+          python art/pipeline/sync_assets.py --audio
+          for n in dawn dusk night; do
+            test -s "app/assets/audio/bgm/bgm_$n.ogg" || { echo "::error::少了 bgm_$n.ogg"; exit 1; }
+          done
+
+      - name: 還原金鑰、打包、立刻刪除金鑰
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          jks=app/android/keystore/lumi-release.jks
+          props=app/android/key.properties
+          trap 'rm -f "$jks" "$props"' EXIT
+          umask 077
+          mkdir -p "$(dirname "$jks")"
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$jks" \
+            || { echo "::error::ANDROID_KEYSTORE_BASE64 不是正確的 base64"; exit 1; }
+          # 貼上時多帶的換行拿掉
+          STORE_PW=$(printf '%s' "$STORE_PW" | tr -d '\r\n'); export STORE_PW
+          KEY_PW=$(printf '%s' "$KEY_PW" | tr -d '\r\n'); export KEY_PW
+          KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n'); export KEY_ALIAS
+
+          # 打包前先確認是原本那把金鑰
+          got=$(keytool -J-Duser.language=en -list -v -keystore "$jks" -alias "$KEY_ALIAS" -storepass:env STORE_PW 2>/dev/null \
+                | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-F:]+).*/\1/p' | head -1 | tr -d ':' | tr 'A-F' 'a-f') || true
+          [ -n "$got" ] || { echo "::error::打不開金鑰檔：請檢查 keystore、密碼與 alias"; exit 1; }
+          [ "$got" = "$CERT_SHA256" ] || { echo "::error::這不是 LUMI 原本的簽章金鑰（指紋不符），停止打包"; exit 1; }
+
+          python3 - <<'PY'
+          import os
+          def esc(v):  # Java .properties 的寫法
+              v = v.replace('\\', '\\\\')
+              b = v.encode('utf-16-be')
+              v = ''.join(chr(u) if 32 <= u < 127 else '\\u%04x' % u for u in (int.from_bytes(b[i:i + 2], 'big') for i in range(0, len(b), 2)))
+              return '\\' + v if v.startswith(' ') else v
+          with open('app/android/key.properties', 'w', encoding='ascii') as f:
+              f.write('storeFile=keystore/lumi-release.jks\n')
+              for key, env in (('storePassword', 'STORE_PW'), ('keyPassword', 'KEY_PW'), ('keyAlias', 'KEY_ALIAS')):
+                  f.write(f'{key}={esc(os.environ[env])}\n')
+          PY
+          (cd app && flutter build apk --release)
+
+      - name: 確保金鑰已刪除
+        if: always()
+        run: rm -f app/android/keystore/lumi-release.jks app/android/key.properties
+
+      - name: 驗證 APK
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          CODE: ${{ steps.ver.outputs.code }}
+          SOURCE_SHA: ${{ steps.ver.outputs.sha }}
+        run: |
+          apk=app/build/app/outputs/flutter-apk/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
+          certs=$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]+).*/\1/p' "$RUNNER_TEMP/certs.txt" | sort -u)
+          [ "$certs" = "$CERT_SHA256" ] || { echo "::error::APK 簽章指紋不符"; exit 1; }
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -qF "package: name='$APP_ID' versionCode='$CODE'" "$RUNNER_TEMP/badging.txt" \
+            || { echo "::error::APK 裡的 applicationId 或 versionCode 不對"; exit 1; }
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/files.txt"
+          for n in dawn dusk night; do
+            grep -qF "assets/flutter_assets/assets/audio/bgm/bgm_$n.ogg" "$RUNNER_TEMP/files.txt" \
+              || { echo "::error::APK 裡沒有 bgm_$n.ogg"; exit 1; }
+          done
+          mkdir -p dist
+          name="lumi-$VERSION-vc$CODE.apk"
+          cp "$apk" "dist/$name"
+          {
+            echo "檔名：$name"
+            echo "版本：$VERSION+$CODE"
+            echo "原始碼：$SOURCE_SHA"
+            echo "檔案大小：$(stat -c %s "dist/$name") bytes（$(du -h "dist/$name" | cut -f1)）"
+            echo "APK SHA-256：$(sha256sum "dist/$name" | cut -d' ' -f1)"
+            echo "簽章憑證 SHA-256：$certs"
+          } > dist/apk-info.txt
+          { echo '```'; cat dist/apk-info.txt; echo '```'
+            echo "請把 \`$CODE\` 加到 \`app/release/version_codes.txt\`。"; } >> "$GITHUB_STEP_SUMMARY"
+
+      # 先記版號、再上傳：拿得到的 APK 一定有紀錄
+      - name: 記下用過的版號
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.ver.outputs.code }}
+          MESSAGE: ${{ steps.ver.outputs.version }}+${{ steps.ver.outputs.code }} built from ${{ steps.ver.outputs.sha }}
+        run: |
+          obj=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" -f tag="apk-vc/$CODE" -f message="$MESSAGE" \
+                -f object="$GITHUB_SHA" -f type=commit --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/apk-vc/$CODE" -f sha="$obj" >/dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumi-${{ steps.ver.outputs.version }}-vc${{ steps.ver.outputs.code }}
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
