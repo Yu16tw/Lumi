@@ -19,6 +19,11 @@ void paintDecor(Canvas canvas, DecorItem d, Offset at) {
       RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r));
   void dot(double x, double y, double r, Paint p) => canvas.drawCircle(Offset(x, y), r, p);
   canvas.drawOval(Rect.fromCenter(center: const Offset(0, 2), width: 40, height: 16), fill(const Color(0x33000000)));
+  // a souvenir with a picture of its own goes by its item id, not its festival
+  if (_paintNoel(canvas, d.id)) {
+    canvas.restore();
+    return;
+  }
 
   switch (d.owner) {
     case 'lumia': // a letter box with a pearl
@@ -96,6 +101,105 @@ void paintDecor(Canvas canvas, DecorItem d, Offset at) {
       canvas.drawPath(Path()..moveTo(2, -36)..lineTo(22, -30)..lineTo(2, -23)..close(), body);
   }
   canvas.restore();
+}
+
+/// The six Christmas ornaments (plan_christmas_theme.md 5.1). False for any
+/// other id. Berry pink and fir green never touch: cream or gold sits between.
+bool _paintNoel(Canvas canvas, String id) {
+  Paint fill(Color c) => Paint()..color = c;
+  final cream = fill(const Color(0xFFFFF4E8)), shade = fill(const Color(0xFFD8E7F5)), pink = fill(const Color(0xFFF4D7E5));
+  final berry = fill(const Color(0xFFE98BA6)), fir = fill(const Color(0xFF95C29B)), lilac = fill(const Color(0xFFD9C9F2));
+  final gold = fill(const Color(0xFFF8E4A8)), lamp = fill(const Color(0xFFFFD58A)), wood = fill(const Color(0xFFB08D6A));
+  final coal = fill(const Color(0xFF5B4A3A));
+  void box(double x, double y, double w, double h, Paint p, [double r = 3]) =>
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r)), p);
+  void dot(double x, double y, double r, Paint p) => canvas.drawCircle(Offset(x, y), r, p);
+  Paint line(Paint p, double w) => Paint()
+    ..color = p.color
+    ..strokeWidth = w
+    ..strokeCap = StrokeCap.round
+    ..style = PaintingStyle.stroke;
+
+  switch (id) {
+    case 'noel_snowman': // two balls of snow, one scarf end longer than the other
+      dot(0, -12, 13, shade);
+      dot(-1, -13, 12, cream);
+      dot(0, -30, 9, cream);
+      box(-10, -24, 20, 5, berry);
+      box(-9, -21, 5, 14, berry);
+      box(4, -21, 5, 8, berry);
+      dot(-3, -32, 1.4, coal);
+      dot(3, -32, 1.4, coal);
+      canvas.drawLine(const Offset(8, -16), const Offset(16, -18), line(wood, 2));
+      dot(16, -11, 9, fill(const Color(0x55FFD58A)));
+      box(12, -16, 8, 10, lamp);
+    case 'noel_mugs': // three mugs on a little rack
+      box(-18, -36, 4, 38, wood, 2);
+      box(14, -36, 4, 38, wood, 2);
+      box(-20, -38, 40, 5, wood, 2);
+      for (final (x, p) in [(-12.0, berry), (-3.0, gold), (6.0, lilac)]) {
+        canvas.drawLine(Offset(x + 3, -33), Offset(x + 3, -27), line(coal, 1));
+        canvas.drawCircle(Offset(x + 8, -22), 3, line(p, 2));
+        box(x, -28, 8, 12, p, 2);
+        box(x, -28, 8, 3, cream, 1);
+      }
+      box(-16, -8, 32, 4, wood, 2);
+    case 'noel_gifts': // three boxes, the smallest with the biggest bow
+      void gift(double x, double y, double w, double h, Paint body, Paint ribbon) {
+        box(x, y, w, h, body);
+        box(x + w / 2 - 2, y, 4, h, ribbon, 1);
+      }
+      gift(-19, -18, 22, 20, pink, cream);
+      gift(3, -13, 16, 15, lilac, gold);
+      gift(-12, -30, 13, 12, gold, berry);
+      dot(-10, -34, 5, berry);
+      dot(-1, -34, 5, berry);
+      dot(-5.5, -32, 2.5, cream);
+    case 'noel_socks': // three stockings that are no pair
+      box(-19, -40, 4, 42, wood, 2);
+      box(15, -40, 4, 42, wood, 2);
+      canvas.drawLine(const Offset(-17, -36), const Offset(17, -36), line(wood, 2));
+      for (final (x, h, p) in [(-14.0, 20.0, berry), (-3.0, 26.0, lilac), (8.0, 16.0, fir)]) {
+        box(x, -36, 7, h, p);
+        box(x, -36 + h - 7, 11, 7, p);
+        box(x - 1, -36, 9, 5, cream, 2);
+      }
+    case 'noel_sled': // an empty sled, room for one friend
+      canvas.drawPath(
+          Path()
+            ..moveTo(-18, 0)
+            ..lineTo(12, 0)
+            ..quadraticBezierTo(22, -1, 18, -12),
+          line(coal, 3));
+      box(-12, -9, 3, 9, wood, 1);
+      box(5, -9, 3, 9, wood, 1);
+      box(-18, -16, 34, 8, wood);
+      box(-18, -32, 5, 18, wood, 2);
+      box(-12, -20, 24, 6, pink);
+    case 'noel_sign': // a striped post pointing to somewhere warm
+      box(-3, -40, 6, 42, cream);
+      for (var y = -36.0; y < 0; y += 10) {
+        box(-3, y, 6, 4, berry, 1);
+      }
+      canvas.drawPath(
+          Path()
+            ..moveTo(-12, -35)
+            ..lineTo(13, -35)
+            ..lineTo(21, -28)
+            ..lineTo(13, -21)
+            ..lineTo(-12, -21)
+            ..close(),
+          gold);
+      box(-7, -30, 16, 3, wood, 1);
+      for (final x in const [-9.0, 9.0]) {
+        dot(x, -40, 6, fill(const Color(0x55FFD58A)));
+        dot(x, -40, 3, lamp);
+      }
+      canvas.drawLine(const Offset(-9, -40), const Offset(9, -40), line(wood, 1));
+    default:
+      return false;
+  }
+  return true;
 }
 
 /// The same drawing for lists and cards.
