@@ -125,6 +125,7 @@ class _SkyPainter extends CustomPainter {
     for (final p in s.sparks) {
       p.paint(canvas);
     }
+    paintStudyFrame(canvas, size);
   }
 
   void _constellation(Canvas canvas, Size size) {
@@ -139,6 +140,17 @@ class _SkyPainter extends CustomPainter {
     for (final (a, b) in c.lines) {
       final on = a < r.lit && b < r.lit;
       canvas.drawLine(at(c.points[a]), at(c.points[b]), line..color = Colors.white.withValues(alpha: on ? 0.85 : 0.13));
+    }
+    // a finished constellation sends one soft ring outwards
+    if (r.afterglow > 0 && !s.calm) {
+      final k = (1 - r.afterglow / 2.2).clamp(0.0, 1.0);
+      canvas.drawCircle(
+          o + Offset(side / 2, side / 2),
+          side * (0.3 + 0.45 * k),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3 * (1 - k)
+            ..color = const Color(0xFFFFE9A8).withValues(alpha: 0.7 * (1 - k)));
     }
     for (final (i, p) in c.points.indexed) {
       final on = i < r.lit, next = i == r.lit;

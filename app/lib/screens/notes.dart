@@ -6,10 +6,12 @@ import '../core/notes.dart';
 import '../core/services.dart';
 import '../core/store.dart';
 import '../data.dart';
+import '../widgets/mood_shelf.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'editor.dart';
+import 'note_keepsake.dart';
 import '../widgets/study.dart';
 
 Color noteColor(String tag) => Color(noteColors[tag] ?? noteColors['cream']!);
@@ -148,12 +150,13 @@ class _NotesScreenState extends State<NotesScreen> {
             Expanded(
               child: _loading
                   ? const SizedBox()
-                  : _notes.isEmpty
-                      ? _empty()
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                          children: [for (final n in _notes) NoteTile(note: n, onTap: () => _open(n))],
-                        ),
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                      children: [
+                        if (!_archived && _search.text.isEmpty) const MoodShelf(),
+                        if (_notes.isEmpty) _empty() else for (final n in _notes) NoteTile(note: n, onTap: () => _open(n)),
+                      ],
+                    ),
             ),
           ]),
         ),
@@ -451,6 +454,21 @@ class _NoteEditorState extends State<NoteEditor> {
                           ),
                         ),
                     ]),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const Key('note-keepsake'),
+                      onPressed: () {
+                        final cur = _current;
+                        if (cur.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('寫下一點內容，就能做成小卡')));
+                          return;
+                        }
+                        FocusScope.of(context).unfocus();
+                        Navigator.of(context).push(fadeRoute(NoteKeepsake(note: cur)));
+                      },
+                      icon: const Icon(Icons.filter_vintage_rounded),
+                      label: const Text('做成暖木收藏小卡'),
+                    ),
                     const SectionTitle('提醒'),
                     if (linked != null)
                       NoteCard(
