@@ -14,12 +14,17 @@ python3 art/pipeline/fix_cloud_rim.py            # 修 cloud_a / cloud_b；修�
 ```
 `render_scenery.py` 的 `finish()` 還是舊順序，S3 重算雲之後要再跑一次這支。
 
-## 質感檢查（M1）
+## 夢幻畫風品檢（D0-5）
+依據：`docs/plan_art_unification_dreamy.md` 第 0 節。建築與角色是兩套門檻，取代舊的 v2 寫實門檻。
 ```bash
-python3 art/pipeline/qc_look.py                                   # 全部建築
+python3 art/pipeline/qc_look.py                                   # 100 棟建築
 python3 art/pipeline/qc_look.py cream_cloud_house --dir 新資料夾 --old 舊資料夾
+python3 art/pipeline/qc_look.py --characters                      # 十隻正面偏側圖
+python3 art/pipeline/qc_look.py --image 新圖.png --character lumia --eyes table
 ```
-全部在範圍內回傳 0，否則 1。
+全部在範圍內回傳 0，否則 1。角色現有舊圖一定回傳 1，它們是比較尺。
+`--eyes table` 只能用在正面偏側、同一畫布的圖；其他角度用 `--eyes "x,y,rx,ry;..."` 或 `none`。
+基準數字見 `docs/qc_look_baseline.md`。
 
 ## 建築重算（S2 之後）
 1. M1～M3 材質改好後，在 `art/pipeline/lumi/buildings.py` 加 `LOOK_VERSION = 2`。沒加會拒絕正式算圖。

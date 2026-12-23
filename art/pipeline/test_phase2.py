@@ -56,6 +56,21 @@ class Look(unittest.TestCase):
             self.assertAlmostEqual(r["dE"], 0)
             self.assertIn("dE", qc_look.check(b, a)["failed"])
 
+    def test_friends_have_their_own_limits_and_eyes_are_left_out(self):
+        with tempfile.TemporaryDirectory() as t:
+            a = os.path.join(t, "a.png")
+            im = square(768, (200, 180, 210), (300, 360, 580, 540))
+            d = ImageDraw.Draw(im)
+            for x, y, rx, ry in qc_look.EYES["lumia"]:
+                d.ellipse((x - rx + 2, y - ry + 2, x + rx - 2, y + ry - 2), fill=(20, 10, 30, 255))
+            im.save(a)
+            self.assertGreater(qc_look.check(a, character="lumia")["dark"], 0.7)
+            self.assertLess(qc_look.check(a, character="lumia", eyes=[])["dark"], 0.1)
+            square(768, (95, 95, 95), (100, 100, 660, 660)).save(a)          # luminance 0.37
+            self.assertIn("dark", qc_look.check(a, character="lumia")["failed"])
+            self.assertNotIn("dark", qc_look.check(a, character="puffy")["failed"])
+            self.assertNotIn("dark", qc_look.check(a)["failed"])
+
 
 class Stage(unittest.TestCase):
     def test_still_blocks_come_from_frame_0(self):
