@@ -1,11 +1,14 @@
 // 雪絨聖誕（plan_christmas_theme.md 第 5 節）：彩蛋台詞、六件小擺飾與交換禮物。
 // 沒有日期、倒數或次數限制。擺飾寫進現有的 festival_souvenirs，不升資料庫。
-// 台詞只是資料，要等「雪絨聖誕」氛圍開關做好才接上小劇場。
+// 只在「雪絨聖誕」開著時出現：小劇場與短句在 island_game.dart，交換禮物在夥伴面板。
+
+import 'dart:math' as math;
 
 import 'package:sqflite/sqflite.dart';
 
 import 'economy/repo.dart' show NotEnough;
 import 'economy/rules.dart';
+import 'theatre.dart' show SkitLine, kDuetChance;
 
 // ------------------------------------------------------------------ 台詞
 
@@ -51,6 +54,20 @@ const noelScenes = <NoelScene>[
     (who: 'lumia', text: '嗯，那我只撥耳朵那邊。'),
   ]),
 ];
+
+/// 這兩位的聖誕小劇場；沒有專屬的、或這次輪到平常的對話，就是空的。
+List<SkitLine> noelSkit(String a, String b, math.Random rng) {
+  final scene = noelScenes.where((s) => s.cast.contains(a) && s.cast.contains(b)).firstOrNull;
+  if (scene == null || rng.nextDouble() >= kDuetChance) return const [];
+  return [for (final l in scene.lines) (who: l.who == a ? 0 : 1, line: l.text)];
+}
+
+/// 上面所有會說出口的字，讓網頁版先把字型抓好。
+Iterable<String> get noelEveryLine => [
+      ...noelCocoaLines.values,
+      ...noelSolo.values,
+      for (final s in noelScenes) for (final l in s.lines) l.text,
+    ];
 
 /// 一個人時的短句。
 const noelSolo = <String, String>{

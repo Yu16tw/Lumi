@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/bonds.dart';
 import '../core/cues.dart';
 import '../core/decor.dart';
-import '../core/economy/rules.dart' show friendSpecs;
+import '../core/economy/rules.dart' show friendSpecs, recipeById;
 import '../core/island.dart';
 import '../core/noel.dart';
 import '../core/services.dart';
@@ -91,6 +91,36 @@ Future<void> showDecorShelf(BuildContext context,
                   ]),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+
+/// What to give a friend in the 雪絨聖誕 exchange; the recipe id, or null.
+/// [goods] leaves out what open orders ask for.
+Future<String?> showGiftSheet(BuildContext context, String friend, Map<String, int> goods) => showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Lumi.cream,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+          child: ListView(
+            key: const Key('gift-sheet'),
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            children: [
+              Text('和$friend交換禮物', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Lumi.ink)),
+              const SizedBox(height: 4),
+              Text(goods.isEmpty ? '現在沒有多的成品。到工坊做一份，隨時都能來換。' : '選一件工坊成品，牠會回送一件小擺飾。訂單要的已經先留著。',
+                  style: const TextStyle(fontSize: 13, height: 1.5, color: Lumi.inkSoft)),
+              const SizedBox(height: 6),
+              for (final MapEntry(key: id, value: n) in goods.entries)
+                Row(children: [
+                  Expanded(child: Text('${recipeById[id]?.nameZh ?? id} × $n', style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink))),
+                  TextButton(key: Key('gift-$id'), onPressed: () => Navigator.pop(context, id), child: const Text('送這個')),
+                ]),
+            ],
           ),
         ),
       ),

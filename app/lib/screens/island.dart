@@ -18,6 +18,7 @@ import '../core/economy/rules.dart';
 import '../core/festival.dart';
 import '../core/island.dart';
 import '../core/look.dart';
+import '../core/noel.dart';
 import '../core/bonds.dart';
 import '../core/decor.dart';
 import '../core/lore.dart';
@@ -336,7 +337,7 @@ class _IslandScreenState extends State<IslandScreen> {
   /// Lays out every sign the friends may use, once, so that the letters are there in time.
   void _fetchLetters() {
     final signs = {
-      for (final l in [...everyLine, ..._contextLines(), for (final c in creatures) ...?_lore?.linesOfAll(c.id)]) ...l.runes,
+      for (final l in [...everyLine, ...noelEveryLine, ..._contextLines(), for (final c in creatures) ...?_lore?.linesOfAll(c.id)]) ...l.runes,
     };
     TextPainter(text: TextSpan(text: String.fromCharCodes(signs), style: const TextStyle(fontSize: 12)), textDirection: TextDirection.ltr)
       ..layout(maxWidth: 1000)
@@ -1676,9 +1677,38 @@ class _IslandScreenState extends State<IslandScreen> {
             setState(() {});
           }, key: const Key('act-follow')),
           _action('找朋友玩', Icons.favorite_rounded, () => game.playWithFriend(a), key: const Key('act-friend')),
+          if (game.snowy) _action('交換禮物', Icons.redeem_rounded, () => _exchangeGift(a), key: const Key('act-gift')),
         ]),
       ]),
     );
+  }
+
+  /// 雪絨聖誕: one thing from the workshop for an ornament that is still missing.
+  Future<void> _exchangeGift(CreatureActor a) async {
+    final life = _life;
+    if (life == null) return;
+    final id = await showGiftSheet(context, a.creature.zh, {
+      for (final e in life.spare.entries)
+        if (noelTradable(e.key)) e.key: e.value,
+    });
+    if (id == null || !mounted) return;
+    final NoelOrnament? got;
+    try {
+      got = await life.act((_) => NoelRepo(store.db, clock: store.clock).exchange(a.id, id));
+    } on NotEnough catch (e) {
+      if (mounted) _toast('$e', warn: true);
+      return;
+    }
+    if (got == null) {
+      store.bonds[a.id] = (store.bonds[a.id] ?? 0) + noelThanksAffinity;
+      store.touch();
+    }
+    if (!mounted) return;
+    cue(Cue.festival);
+    final cocoa = id == noelCocoaRecipe ? noelCocoaLines[a.id] : null;
+    if (cocoa != null) a.say(cocoa, 6);
+    _toast(got == null ? '$noelThanksLine（好感 +$noelThanksAffinity）' : '收到「${got.name}」，放進小擺飾櫃了');
+    await _syncBonds();
   }
 
   Widget _action(String label, IconData icon, FutureOr<void> Function() onTap, {Key? key}) => ActionChip(

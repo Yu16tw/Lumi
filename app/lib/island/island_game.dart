@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 
 import '../core/festival.dart';
 import '../core/look.dart';
+import '../core/noel.dart';
 import '../core/economy/repo.dart' show FoundItem;
 import '../core/economy/rules.dart' show Bundle, Res, kAuraRange;
 import '../core/island.dart';
@@ -41,6 +42,8 @@ import 'roaming.dart';
 import 'scenery.dart';
 import 'camera_glide.dart';
 import 'bloom.dart';
+import 'cinema.dart';
+import 'cloud_shadow.dart';
 import 'contact_shadow.dart';
 import 'weather_paint.dart';
 
@@ -78,30 +81,32 @@ class Lighting {
   /// The colour grade of the hour and the colour of its distant air.
   final Grade grade;
   final Color haze;
+  /// Clouds, direction of the light and corners (cinema.dart).
+  final HourMood mood;
   const Lighting(this.sky1, this.sky2, this.r, this.g, this.b, this.sat, this.glow, this.night,
-      [this.tone = GroundTone.day, this.grade = Grade.none, this.haze = const Color(0xFFDCE9F5)]);
+      [this.tone = GroundTone.day, this.grade = Grade.none, this.haze = const Color(0xFFDCE9F5), this.mood = HourMood.day]);
   static const table = {
     DayPhase.dawn: Lighting(Color(0xFFF9D9E3), Color(0xFFFFF1DE), 1.02, 0.93, 0.95, 0.96, 0.45, 0.15, GroundTone.dawn,
-        Grade(0.035, 0.015, 0.025, 0.915, 0.975, 0.955, 1.0), Color(0xFFF9DDE0)),
+        Grade(0.035, 0.015, 0.025, 0.915, 0.975, 0.955, 1.0), Color(0xFFF9DDE0), HourMood.dawn),
     DayPhase.day: Lighting(Color(0xFFCFE6F5), Color(0xFFFFF4E8), 1, 1, 1, 1, 0.0, 0.0, GroundTone.day,
         Grade(0.012, 0.012, 0.020, 1.0, 0.992, 0.968, 1.0)),
     DayPhase.dusk: Lighting(Color(0xFFF3BFA8), Color(0xFFD9C9F2), 1.04, 0.86, 0.82, 0.92, 0.85, 0.35, GroundTone.dusk,
-        Grade(0.045, 0.022, 0.044, 0.895, 0.955, 0.965, 1.06), Color(0xFFF0CBBB)),
+        Grade(0.045, 0.022, 0.044, 0.895, 0.955, 0.965, 1.06), Color(0xFFF0CBBB), HourMood.dusk),
     DayPhase.night: Lighting(Color(0xFF1E1D3D), Color(0xFF4A3F78), 0.44, 0.47, 0.72, 0.78, 1.6, 1.0, GroundTone.night,
-        Grade(0.018, 0.020, 0.050, 1.020, 1.040, 1.020, 0.95), Color(0xFF3A3768)),
+        Grade(0.018, 0.020, 0.050, 1.020, 1.040, 1.020, 0.95), Color(0xFF3A3768), HourMood.night),
   };
 
   /// The same hours under the 雪絨 look: snow is brighter than grass, so the
   /// light is a little softer, and the night turns lavender with warm lamps.
   static const snow = <DayPhase, Lighting>{
     DayPhase.dawn: Lighting(Color(0xFFF4D7E5), Color(0xFFFFF4E8), 0.96, 0.93, 0.95, 0.96, 0.45, 0.15, GroundTone.dawn,
-        Grade(0.035, 0.015, 0.025, 0.915, 0.975, 0.955, 1.0), Color(0xFFF9DDE0)),
+        Grade(0.035, 0.015, 0.025, 0.915, 0.975, 0.955, 1.0), Color(0xFFF9DDE0), HourMood.dawn),
     DayPhase.day: Lighting(Color(0xFFD8E7F5), Color(0xFFFFF4E8), 1.00, 0.99, 0.98, 1, 0.0, 0.0, GroundTone.day,
         Grade(0.012, 0.012, 0.020, 1.0, 0.992, 0.968, 1.0)),
     DayPhase.dusk: Lighting(Color(0xFFF4CDBB), Color(0xFFD9C9F2), 0.97, 0.86, 0.84, 0.94, 0.85, 0.35, GroundTone.dusk,
-        Grade(0.045, 0.022, 0.044, 0.895, 0.955, 0.965, 1.06), Color(0xFFF0CBBB)),
+        Grade(0.045, 0.022, 0.044, 0.895, 0.955, 0.965, 1.06), Color(0xFFF0CBBB), HourMood.dusk),
     DayPhase.night: Lighting(Color(0xFF2A2850), Color(0xFF6A5E9C), 0.50, 0.50, 0.73, 0.84, 1.6, 1.0, GroundTone.night,
-        Grade(0.018, 0.020, 0.050, 1.020, 1.040, 1.020, 0.95), Color(0xFF3A3768)),
+        Grade(0.018, 0.020, 0.050, 1.020, 1.040, 1.020, 0.95), Color(0xFF3A3768), HourMood.night),
   };
 
   static Map<DayPhase, Lighting> of(IslandLook look) => look == IslandLook.snowyChristmas ? snow : table;
@@ -109,14 +114,14 @@ class Lighting {
   static Lighting lerp(Lighting a, Lighting b, double t) {
     double n(double x, double y) => x + (y - x) * t;
     return Lighting(Color.lerp(a.sky1, b.sky1, t)!, Color.lerp(a.sky2, b.sky2, t)!, n(a.r, b.r), n(a.g, b.g), n(a.b, b.b), n(a.sat, b.sat), n(a.glow, b.glow), n(a.night, b.night), GroundTone.lerp(a.tone, b.tone, t),
-        Grade.lerp(a.grade, b.grade, t), Color.lerp(a.haze, b.haze, t)!);
+        Grade.lerp(a.grade, b.grade, t), Color.lerp(a.haze, b.haze, t)!, HourMood.lerp(a.mood, b.mood, t));
   }
 
   /// Friends stay easier to see in the dark than the scenery: brown and navy fur
   /// would turn into a muddy grey under the full night tint.
   Lighting get forFriends {
     double up(double v) => v < 1 ? v + (1 - v) * 0.34 : v;
-    return Lighting(sky1, sky2, up(r), up(g), up(b), up(sat), glow, night, tone, grade, haze);
+    return Lighting(sky1, sky2, up(r), up(g), up(b), up(sat), glow, night, tone, grade, haze, mood);
   }
 
   /// The light of the hour, then its grade, as one colour matrix.
@@ -519,6 +524,7 @@ class IslandGame extends FlameGame {
       unawaited(_loadCreatureMeta(a));
     }
     shaders = await Shaders.load();
+    _cloudNoise = await _loadPicture('assets/fx/cloud_noise.png');
     groundArt.water
       ..program = shaders.terrace
       ..shaders = _shaders;
@@ -1020,7 +1026,8 @@ class IslandGame extends FlameGame {
   void _chat(CreatureActor a, {bool walking = false}) {
     if (photoMode) return;
     final line = bubbles.offer(a.id, linesFor(
-      id: a.id, phase: phase, grid: grid, at: a.cell, stop: a.stop, walking: walking, placement: a.visiting, own: ownLines, letters: contextLines, snowy: snowy,
+      id: a.id, phase: phase, grid: grid, at: a.cell, stop: a.stop, walking: walking, placement: a.visiting, own: ownLines,
+      letters: [...contextLines, if (snowy) ?noelSolo[a.id]], snowy: snowy,
     ));
     if (line != null) _bubble(a, line, bubbles.left);
   }
@@ -1088,7 +1095,8 @@ class IslandGame extends FlameGame {
     final pair = ([a.id, b.id]..sort()).join('+');
     if (_skit != null || _stageClosed || !_free(a) || !_free(b)) return false;
     if ((a.x - b.x).abs() + (a.y - b.y).abs() > kSkitReach || (_pairAfter[pair] ?? 0) > time) return false;
-    final beats = skitFor(a.id, b.id, _rng);
+    final noel = snowy ? noelSkit(a.id, b.id, _rng) : const <SkitLine>[];
+    final beats = noel.isEmpty ? skitFor(a.id, b.id, _rng) : noel;
     if (beats.isEmpty) return false;
     _pairAfter[pair] = time + kPairPause;
     _skit = (a: a, b: b, beats: beats);
@@ -1729,7 +1737,7 @@ class IslandGame extends FlameGame {
         rect,
         Paint()
           ..shader = ui.Gradient.linear(rect.topCenter, rect.bottomCenter, [l.sky1, l.sky2]));
-    _drawCloudSea(canvas, rect, null, 0.55);
+    _drawCloudSea(canvas, rect, null, 0.9);
 
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2);
@@ -1751,6 +1759,9 @@ class IslandGame extends FlameGame {
     if (!buildMode && !photoMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);
     _drawDistricts(canvas, vis, l);
+    if (!saver && !buildMode) {
+      _cloudShadows.paint(canvas, coast: _coast, view: view, time: _t, color: l.tone.shadow, alpha: l.mood.cloudShadow);
+    }
     _drawLockedZones(canvas, view, l);
     if (!saver && !buildMode) _drawHaze(canvas, view, l);
     // what can be tapped or read is always above the haze, and above falling snow
@@ -1772,6 +1783,8 @@ class IslandGame extends FlameGame {
       weatherPaint.overlay(canvas, Size(size.x, size.y), weather, budget, _t);
     }
     _drawSeasonAir(canvas, l);
+    // over the world, under everything that is read or tapped
+    if (cinema && !saver && !buildMode) paintCinema(canvas, Size(size.x, size.y), l.mood);
     if (!photoMode) _drawBubbles(canvas);
     _drawKeepBubbles(canvas);
     if (!photoMode) _drawPops(canvas);
@@ -1991,36 +2004,51 @@ class IslandGame extends FlameGame {
     }
   }
 
+  ui.Image? _cloudNoise;
+
+  /// Off only where a test measures how the lamps change from frame to frame.
+  @visibleForTesting
+  bool cinema = true;
+  final CloudShadows _cloudShadows = CloudShadows();
+  late final Path _coast = Path()..addPolygon(Scenery.shore.line, true);
+
+  /// [clip] null: the open sky below the island. Otherwise the cloud that lies on
+  /// the island and hides what is under it.
   void _drawCloudSea(Canvas canvas, Rect screenRect, Path? clip, double opacity, {double dissolve = 0, Object? key}) {
-    final prog = shaders.cloud;
+    final prog = shaders.cloud, noise = _cloudNoise, m = light.mood, sky = clip == null;
     final paint = Paint();
-    if (prog != null) {
+    if (prog != null && noise != null) {
       final sh = _shaders.of(key ?? 'sky', prog);
       // the sky is far away: it follows the camera and the zoom only half
-      final far = math.sqrt(zoom), origin = clip == null ? cam * 0.5 - Offset(size.x / 2, size.y / 2) / far : Offset.zero;
+      final centre = sky ? Offset(size.x / 2, size.y / 2) : Offset.zero;
       sh
-        ..setFloat(0, screenRect.width)
-        ..setFloat(1, screenRect.height)
+        ..setFloat(0, centre.dx)
+        ..setFloat(1, centre.dy)
         ..setFloat(2, _t)
-        ..setFloat(3, origin.dx)
-        ..setFloat(4, origin.dy)
-        ..setFloat(5, clip == null ? far : 1.0)
+        ..setFloat(3, sky ? cam.dx : 0)
+        ..setFloat(4, sky ? cam.dy : 0)
+        ..setFloat(5, sky ? math.sqrt(zoom) : 1.0)
         ..setFloat(6, light.night)
-        ..setFloat(7, dissolve);
+        ..setFloat(7, dissolve)
+        ..setFloat(8, opacity)
+        ..setFloat(9, sky ? 0 : 1)
+        ..setFloat(10, m.cloudLit.r)
+        ..setFloat(11, m.cloudLit.g)
+        ..setFloat(12, m.cloudLit.b)
+        ..setFloat(13, m.cloudShade.r)
+        ..setFloat(14, m.cloudShade.g)
+        ..setFloat(15, m.cloudShade.b)
+        ..setImageSampler(0, noise, filterQuality: FilterQuality.low);
       paint.shader = sh;
     } else {
-      final n = light.night;
-      paint.color = Color.lerp(const Color(0xFFF7F0FA), const Color(0xFF4A4578), n)!
-          .withValues(alpha: 1 - dissolve);
+      paint.color = Color.lerp(m.cloudShade, m.cloudLit, 0.6)!.withValues(alpha: opacity * (1 - dissolve));
     }
-    if (clip != null) {
+    if (clip == null) {
+      canvas.drawRect(screenRect, paint);
+    } else {
       canvas.save();
       canvas.clipPath(clip);
-      canvas.drawRect(clip.getBounds(), paint..color = paint.color.withValues(alpha: 1));
-      canvas.restore();
-    } else {
-      canvas.saveLayer(screenRect, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
-      canvas.drawRect(screenRect, paint);
+      canvas.drawRect(clip.getBounds(), paint);
       canvas.restore();
     }
   }
@@ -3027,6 +3055,8 @@ class IslandGame extends FlameGame {
     _bloom.clear();
     snowFall.dispose();
     _strings.dispose();
+    _cloudShadows.dispose();
+    _cloudNoise?.dispose();
     groundArt.dispose();
     scenery.dispose();
     textures.dispose();

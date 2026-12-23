@@ -76,7 +76,7 @@ class Scenery {
       final h = p.width * pine.height / pine.width;
       for (final swag in kPineSwags) {
         for (final u in swag) {
-          final at = p.at + Offset((u.dx - 0.5) * p.width * (p.flip ? -1 : 1), (u.dy - 0.90) * h);
+          final at = p.at + Offset((u.dx - 0.5) * p.width * (p.flip ? -1 : 1), (u.dy - propFoot('pine')) * h);
           lights.add(at, p.width * 0.021, n++ + p.at.dx.toInt(), time, calm: calm);
         }
       }
@@ -218,9 +218,18 @@ class Scenery {
     }
   }
 
+  /// Height in its picture at which a tree or stone stands on the ground,
+  /// measured from the pictures: trunks end at 0.81, a shrub spreads from 0.80
+  /// and a stone from 0.84.
+  static double propFoot(String name) => switch (name) {
+        'shrub' => 0.80,
+        'boulder' => 0.84,
+        _ => 0.81,
+      };
+
   void _prop(Canvas c, ShoreProp p, SceneLight l) {
     ContactShadow.prop(c, p.at, p.width, l.shade, l.shadeStrength);
-    final name = dressed(p.name, snowy: l.snow != null), footAt = p.name.length > 4 && p.name != 'green' ? 0.68 : 0.90;
+    final name = dressed(p.name, snowy: l.snow != null), footAt = propFoot(name);
     final paint = Paint()
       ..colorFilter = l.filter
       ..filterQuality = FilterQuality.medium;

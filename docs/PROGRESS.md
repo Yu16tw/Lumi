@@ -6,6 +6,12 @@
 
 ---
 
+- 2026-12-23：雪絨聖誕與空島美景併進 `feat/v1.5-living-world`（依序）：雪絨聖誕 A 層（`txunxj` f87c246）、聖誕 A-5（`z77ijo` e15303a）、周邊美景（`c7zgbf` b801fb6：立體雲海、雲影、時段光線、樹腳對齊影子）。
+  - 手動解的衝突：`island_game.dart`、`scenery.dart`。雪景下的松樹燈串改用新的樹腳高度，雪景四個時段補上對應的雲與光線色。
+  - 雪景開關（空島「更多」與設定）接上 A-5：開著時夥伴會演 4 段聖誕小劇場、說短句；點夥伴的面板多一個「交換禮物」，送一件工坊成品（訂單要的先留著）換一件小擺飾，到小擺飾櫃擺出來。六件收齊後改為好感 +5。關掉後入口與台詞都收起，拿到的擺飾留著。
+  - `db.dart`、Android 專案與版本號沒有變動；沒有 `deleteDatabase`、UPSERT、金鑰或音檔。
+  - `dart analyze lib test` 0 errors 0 warnings；`flutter test` 共 552 項，全部通過（新增 `noel_ui_test.dart` 3 項）。
+  - 未做：實機、打包、部署。雪絨熱可可仍只有冬日雪燈節（12/20～1/2）期間學得到，沒學過就聽不到那 5 句熱可可台詞。未併：`v9vm9n`（已否決的微調案）、PR #3。
 - 2026-12-23：八個分支依序併進 `feat/v1.5-living-world`，全部沒有衝突：Phase 1 畫質升級（`73s5jf` 39fefed）、音樂盒 v2（`o7fooj` de13b39）、UI 精修與清理（`3swzfh` a63bb4e）、依素材篩選元件（`rqw928` e7c968d）、Phase 2 工具腳本（`v6paep` 77d4c1f，含雲朵去邊圖；腳本原樣併入）、雪絨聖誕規劃書（`jz3nag` bf0ccb5）、Phase 2 畫質藍圖 v2（`w6daok` b570d07）、菲歐娜 48 取樣動畫（`feat/v1.4-management` a967455）。
   - 建造面板的「我的收藏」與「建築商店」接上素材篩選列（`screens/island.dart`，[material_filter.md](material_filter.md)），`ui_smoke_test.dart` 補了 360×640 的篩選檢查。
   - `db.dart`、Android 專案與版本號沒有變動；沒有 `deleteDatabase`、UPSERT、金鑰或音檔。
