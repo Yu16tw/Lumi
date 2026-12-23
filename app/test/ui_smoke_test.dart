@@ -222,6 +222,14 @@ void main() {
     await settle(1);
     expect(game.grid.ground.heightAt(cell.$1, cell.$2), 0);
     expect(await rows(), 0);
+    // a stroke that cannot be stored is taken off the picture again
+    await tester.runAsync(() => Services.store.db.execute("CREATE TRIGGER no_ground BEFORE INSERT ON island_terrain BEGIN SELECT RAISE(ABORT, 'full'); END"));
+    await tester.tapAt(game.worldToScreen(gridToWorld(cell.$1 + 0.5, cell.$2 + 0.5)));
+    await settle(2);
+    expect(game.grid.ground.heightAt(cell.$1, cell.$2), 0);
+    expect(game.canUndo, isFalse);
+    expect(await rows(), 0);
+    await tester.runAsync(() => Services.store.db.execute('DROP TRIGGER no_ground'));
     await tester.tap(find.byKey(const Key('shelf-paths')));
     await settle(1);
     expect(find.byKey(const Key('path-stone')), findsOneWidget);
