@@ -8,6 +8,7 @@ import '../core/store.dart';
 import '../data.dart';
 import '../widgets/fx.dart';
 import '../widgets/notice_ui.dart';
+import '../widgets/notif_permission.dart';
 import '../widgets/status_mark.dart';
 import '../widgets/sprite.dart';
 import '../widgets/ui.dart';
@@ -158,6 +159,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
                   const Icon(Icons.mail_rounded, color: Lumi.deepLavender, size: 30),
                 ]),
               ),
+              const NotifOffBar(),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: PillTabs(
