@@ -15,10 +15,11 @@ import cv2
 import numpy as np
 
 LEVELS = dict(
+    # floor: added to the darkest tone of the coat (FLOOR)
     #            length  photo strands  tips gather  thin  wander  jitter  frizz  length_var  locks  spread  root     tip      flyaways
-    light=dict(length=0.85, keep=0.40, gather=0.70, thin=0.40, wander=0.60, jitter=0.45, frizz=0.045, length_var=0.28, locks=0.80, spread=1.20, root=1.25, tip=0.0006, fly=0.3),
-    mid=dict(length=0.72, keep=0.22, gather=0.55, thin=0.25, wander=0.40, jitter=0.25, frizz=0.020, length_var=0.15, locks=0.60, spread=1.50, root=1.53, tip=0.0009, fly=0.0),
-    strong=dict(length=0.60, keep=0.10, gather=0.42, thin=0.15, wander=0.25, jitter=0.12, frizz=0.010, length_var=0.10, locks=0.45, spread=1.75, root=1.80, tip=0.0012, fly=0.0),
+    light=dict(floor=-0.10, length=0.92, keep=0.65, gather=0.70, thin=0.40, wander=0.60, jitter=0.45, frizz=0.045, length_var=0.28, locks=0.80, spread=1.20, root=1.25, tip=0.0006, fly=0.3),
+    mid=dict(floor=0.0, length=0.72, keep=0.22, gather=0.55, thin=0.25, wander=0.40, jitter=0.25, frizz=0.020, length_var=0.15, locks=0.60, spread=1.50, root=1.53, tip=0.0009, fly=0.0),
+    strong=dict(floor=0.08, length=0.52, keep=0.04, gather=0.42, thin=0.15, wander=0.25, jitter=0.12, frizz=0.010, length_var=0.10, locks=0.45, spread=1.75, root=1.80, tip=0.0012, fly=0.0),
 )
 LEVEL = os.environ.get("LUMI_CANDY", "")
 if LEVEL and LEVEL not in LEVELS:
@@ -67,7 +68,7 @@ class Tone:
     def __init__(self, fid, coat, alpha):
         L = lab(coat[alpha > 0.5].astype(np.float64))[:, 0]
         self.lo, self.hi = np.percentile(L, 2), np.percentile(L, 98)
-        self.floor = FLOOR.get(fid, 0.56)
+        self.floor = FLOOR.get(fid, 0.56) + (on() or {}).get("floor", 0.0)
 
     def curve(self, o):
         t = np.clip((o[..., 0] - self.lo) / (self.hi - self.lo), 0, 1)
