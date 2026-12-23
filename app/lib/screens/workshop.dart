@@ -120,6 +120,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
   Future<void> _deliver(Order o) async {
     final stars = await _trade((x) => x.deliver(o.id), Cue.deliver);
     if (stars == null || !mounted) return;
+    if (o.kind == OrderKind.festival) cue(Cue.festival);
     voiceCue(o.customer, 'happy');
     _say('${friendSpecs[o.customer]!.nameZh}收到了，好開心！星光 +$stars');
   }

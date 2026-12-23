@@ -61,6 +61,7 @@ class IslandCameraState extends State<IslandCamera> {
   @override
   void initState() {
     super.initState();
+    cue(Cue.focus);
     unawaited(() async {
       try {
         final f = await widget.frames?.call() ?? const [];

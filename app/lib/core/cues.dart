@@ -12,12 +12,12 @@ enum Cue {
   closeSheet('sfx_ui_close_sheet'),
   toggle('sfx_ui_toggle'),
   harvest('sfx_starlight_gain'),
-  find('sfx_starlight_gain'),
-  craft('sfx_feed_toss'),
-  craftDone('sfx_note_save_pin'),
-  deliver('sfx_notice_complete'),
+  find('sfx_item_pickup'),
+  craft('sfx_craft_start'),
+  craftDone('sfx_craft_done'),
+  deliver('sfx_order_deliver'),
   upgrade('sfx_achievement_unlock'),
-  levelUp('sfx_achievement_unlock'),
+  levelUp('sfx_academy_levelup'),
   letter('sfx_note_open_page'),
   gift('sfx_starlight_gain'),
   station('sfx_creature_greet'),
@@ -36,7 +36,16 @@ enum Cue {
   catchStar('sfx_starlight_gain'),
   constellation('sfx_achievement_unlock'),
   water('sfx_ui_toggle'),
-  shutter('sfx_camera_focus');
+  shutter('sfx_camera_shutter'),
+  focus('sfx_camera_focus'),
+  bookOpen('sfx_ui_book_open'),
+  page('sfx_ui_page'),
+  bookmark('sfx_ui_bookmark'),
+  move('sfx_build_move'),
+  paint('sfx_build_paint'),
+  mail('sfx_mail_new'),
+  festival('sfx_festival_bell'),
+  notePin('sfx_note_save_pin');
 
   const Cue(this.sound);
   final String sound;
@@ -55,7 +64,7 @@ enum Feel { tick, light, medium }
 Feel? feelOf(Cue c) => switch (c) {
       Cue.flip => Feel.tick,
       // putting something down, picking something up, collecting
-      Cue.place || Cue.harvest || Cue.find || Cue.catchStar || Cue.gift || Cue.craftDone || Cue.shutter => Feel.light,
+      Cue.place || Cue.move || Cue.paint || Cue.harvest || Cue.find || Cue.catchStar || Cue.gift || Cue.craftDone || Cue.shutter => Feel.light,
       // a reminder done, an order delivered, something grew
       Cue.noticeDone || Cue.medTaken || Cue.deliver || Cue.upgrade || Cue.levelUp || Cue.zone || Cue.constellation => Feel.medium,
       _ => null,

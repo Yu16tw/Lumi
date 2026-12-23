@@ -169,6 +169,7 @@ class _IslandScreenState extends State<IslandScreen> {
       if (!mounted) return;
       game.weatherOf = (forced) => weatherAt(store.clock(), seed, choice: weatherChoiceOf(store.prefs.weatherMode), forced: forced);
       unawaited(Services.audio?.scene(game.phase.name));
+      if (game.festival != null) cue(Cue.festival);
       Perf.extra = () => '圖片 ${(game.textures.bytes / (1 << 20)).toStringAsFixed(0)} MB｜倍率 ${game.zoom.toStringAsFixed(2)}';
       // the fountain, the greenhouse and the cloud sea get louder when the camera is close
       _ears = Timer.periodic(const Duration(milliseconds: 700), (_) {
@@ -296,7 +297,7 @@ class _IslandScreenState extends State<IslandScreen> {
       _toast('這裡放不下，先留在原處', warn: true);
       return;
     }
-    cue(Cue.toggle);
+    cue(Cue.move);
     await DecorRepo(store.db).place(d, c.x, c.y);
     await _syncBonds();
   }
@@ -374,6 +375,7 @@ class _IslandScreenState extends State<IslandScreen> {
         if (r.gifts > 0) '${r.gifts} 份驚喜小禮',
         if (r.letters > 0) '${r.letters} 封漂浮信件',
       ];
+      if (r.letters > 0) cue(Cue.mail);
       if (news.isNotEmpty) _toast('雲海飄來了${news.join('、')}');
       await _syncBonds();
       if (greet) await showLevelUp(context, l);
@@ -698,18 +700,20 @@ class _IslandScreenState extends State<IslandScreen> {
     ];
   }
 
+  bool _napping(String id) => _game?.napping(id) ?? false;
+
   Future<bool> _interact(String id, String kind) async {
     final r = _repo;
     if (r == null) return false;
     switch (kind) {
       case 'pet':
-        voiceCue(id, 'pet');
+        voiceCue(id, _napping(id) ? 'sleep' : 'pet');
         _tourDid(2);
       case 'snack':
         cue(Cue.feedToss);
         cue(Cue.feedEat);
       case 'building':
-        voiceCue(id, 'happy');
+        voiceCue(id, _napping(id) ? 'sleep' : 'happy');
     }
     final bonded = await r.interact(id);
     if (bonded) {
@@ -873,7 +877,7 @@ class _IslandScreenState extends State<IslandScreen> {
       }
       g.setGhost(null);
       g.selectedPlacement = null;
-      cue(Cue.place);
+      cue(moving == null ? Cue.place : Cue.move);
       if (moving == null && _tour == 1) {
         // back to the island, where the next step of the guide waits
         _setBuild(false);
@@ -915,7 +919,7 @@ class _IslandScreenState extends State<IslandScreen> {
       _tellProblem();
       return;
     }
-    cue(Cue.place);
+    cue(Cue.paint);
     await _storeStroke(done);
   }
 
@@ -930,7 +934,7 @@ class _IslandScreenState extends State<IslandScreen> {
     final done = _game!.applyZone();
     setState(() {});
     if (done.isEmpty) return _tellProblem();
-    cue(Cue.place);
+    cue(Cue.paint);
     await _storeStroke(done);
   }
 

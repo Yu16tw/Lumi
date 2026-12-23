@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Three little pieces for dawn, dusk and night, written for LUMI and played by
+"""Four little pieces for dawn, day, dusk and night, written for LUMI and played by
 this script: sine pads, a music box and a soft bass. No samples, no loops and no
-melody from anywhere else, so the result may be shared freely.
+melody from anywhere else, so all rights belong to LUMI: All Rights Reserved.
 
     python art/audio/compose_bgm.py            # writes app/assets/audio/bgm/
     python art/audio/compose_bgm.py --out DIR  # somewhere else
@@ -34,6 +34,9 @@ PIECES = {
     "dawn": dict(bpm=72, seed=11, bell=0.20, pad=0.085, every=0.5, chance=0.72, chords=[
         ("F2", "A3 C4 E4"), ("E2", "G3 C4 E4"), ("D2", "A3 C4 F4"), ("Bb1", "A3 D4 F4"),
         ("F2", "A3 C4 F4"), ("A1", "A3 C4 E4"), ("Bb1", "Bb3 D4 F4"), ("C2", "G3 D4 E4")]),
+    "day": dict(bpm=84, seed=19, bell=0.21, pad=0.075, every=0.5, chance=0.78, chords=[
+        ("C2", "G3 C4 E4"), ("A1", "A3 C4 E4"), ("F2", "A3 C4 E4"), ("G2", "B3 D4 G4"),
+        ("E2", "G3 B3 E4"), ("A1", "G3 C4 E4"), ("F2", "A3 D4 F4"), ("G2", "B3 D4 E4")]),
     "dusk": dict(bpm=64, seed=23, bell=0.17, pad=0.11, every=0.5, chance=0.55, chords=[
         ("G2", "B3 D4 F#4"), ("F#2", "A3 C#4 E4"), ("E2", "G3 B3 D4"), ("D2", "F#3 A3 C#4"),
         ("G2", "B3 D4 F#4"), ("A2", "C#4 E4 G4"), ("B1", "A3 D4 F#4"), ("A1", "G3 B3 E4")]),

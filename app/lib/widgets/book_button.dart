@@ -17,7 +17,7 @@ class BookButton extends StatelessWidget {
   static void open(BuildContext context) {
     // two quick taps must not lay a second book on the first
     if (ModalRoute.of(context)?.isCurrent == false) return;
-    cue(Cue.letter);
+    cue(Cue.bookOpen);
     Services.store.prefs.setBookTourSeen();
     Navigator.of(context).push(fadeRoute(const HandbookScreen()));
   }

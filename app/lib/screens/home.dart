@@ -103,7 +103,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  void _go(Widget screen) {
+    cue(Cue.tap);
+    Navigator.of(context).push(fadeRoute(screen));
+  }
+
   void _open(Creature c) {
+    cue(Cue.openSheet);
     Navigator.of(context).push(fadeRoute(DetailScreen(creature: c)));
   }
 
@@ -191,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       tooltip: '設定與收藏',
                       style: IconButton.styleFrom(backgroundColor: Wood.paper.withValues(alpha: 0.75)),
                       icon: const Icon(Icons.settings_rounded, color: Lumi.inkSoft),
-                      onPressed: () => Navigator.of(context).push(fadeRoute(const SettingsScreen())),
+                      onPressed: () => _go(const SettingsScreen()),
                     ),
                     const SizedBox(width: 6),
                     BookButton(onOpen: () {
@@ -212,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       label: '星光委託所',
                       icon: Icons.mail_rounded,
                       color: const Color(0xFFB0705F),
-                      onTap: () => Navigator.of(context).push(fadeRoute(const StarryNoticeScreen())),
+                      onTap: () => _go(const StarryNoticeScreen()),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -222,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       label: '星光手札',
                       icon: Icons.edit_note_rounded,
                       color: const Color(0xFFA9833F),
-                      onTap: () => Navigator.of(context).push(fadeRoute(const NotesScreen())),
+                      onTap: () => _go(const NotesScreen()),
                     ),
                   ),
                 ]),
@@ -236,7 +242,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       label: '前往空島',
                       icon: Icons.cloud_rounded,
                       color: const Color(0xFF6F869C),
-                      onTap: () => Navigator.of(context).push(fadeRoute(const IslandScreen())),
+                      onTap: () => _go(const IslandScreen()),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -245,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       label: '毛球圖鑑',
                       icon: Icons.auto_stories_rounded,
                       color: Lumi.deepLavender,
-                      onTap: () => Navigator.of(context).push(fadeRoute(const CodexScreen())),
+                      onTap: () => _go(const CodexScreen()),
                     ),
                   ),
                 ]),

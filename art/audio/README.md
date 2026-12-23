@@ -1,17 +1,28 @@
 # LUMI 的聲音
 
-**音檔本身不進倉庫**（`app/.gitignore` 的 `/assets/audio/`）。倉庫只有清單、製作腳本和授權紀錄。沒有音檔時 App 會保持安靜，不會報錯。
+**所有聲音都由這個資料夾的腳本合成**（正弦泛音與濾波雜訊，不含任何外部取樣），**保留所有權利（All Rights Reserved，僅供 LUMI 使用）**。**音檔本身不進倉庫**，打包前重新產生：
 
-| 檔案 | 用途 |
+```bash
+pip install 'numpy<2' scipy        # 另需 ffmpeg
+python3 art/audio/make_audio.py    # 合成全部並檢查響度、接縫、峰值（約 1.5 分鐘）
+python3 art/pipeline/sync_assets.py --audio   # 只在打包機上，pubspec 的改動不要 commit
+```
+
+| 腳本 | 內容 |
 |---|---|
-| `audio_manifest.json` | 62 個聲音的清單；`ready` 代表已經有成品 |
-| `build_audio.py`、`recipes.py`、`spec.py`、`prompts.py` | 音效後製 |
-| `voices.py`、`friends10_voices.html` | 十位朋友的配音與試聽頁 |
-| `bgm_credits.json` | 自己匯入的背景音樂：來源與授權（匯入時自動產生） |
+| `compose_bgm.py` | 清晨、白天、黃昏、星空 4 首（-18 LUFS，無縫循環） |
+| `compose_ambience.py` | 風、噴泉、風鈴、夜草原、雲海、細雨、晨霧 7 段（-24 LUFS） |
+| `compose_sfx.py` | 37 個互動音效，另有 5 個通知聲（寫到 `res/raw`） |
+| `voices.py` | 10 位夥伴各 4 句（摸摸、開心、抱起、睡覺），共 40 句 |
+| `audio_manifest.json` | 93 個聲音的清單、來源與授權 |
 
-## 放進自己的背景音樂
+PR #3 的打包 workflow 合併前，要把「合成音樂」那一步換成上面三行。
 
-清晨、黃昏、星空三首還沒有音樂，缺的時段會先用白天那首。準備好免費的純音樂（例如 Pixabay、Suno）後，在自己的電腦執行：
+`build_audio.py`、`recipes.py`、`spec.py`、`prompts.py` 是舊版授權素材的後製工具，現在的清單不再用到。
+
+## 改用自己的背景音樂
+
+在自己的電腦執行（之後不要再跑 `compose_bgm.py`，它會蓋掉；授權不明的音檔不要放進公開倉庫）：
 
 ```bash
 python art/pipeline/import_bgm.py dawn=morning.mp3 dusk=sunset.mp3 night=stars.mp3

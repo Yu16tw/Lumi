@@ -482,6 +482,84 @@
    "category": "creatures",
    "loop": false,
    "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_ui_bookmark.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_ui_page.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_ui_book_open.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_item_pickup.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_craft_start.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_craft_done.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_order_deliver.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_academy_levelup.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_mail_new.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_camera_shutter.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_festival_bell.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_build_move.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/island/sfx_build_paint.ogg",
+   "category": "island",
+   "loop": false,
+   "ready": true
   }
  ]
 }

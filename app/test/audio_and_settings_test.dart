@@ -81,12 +81,19 @@ void main() {
       await audio.init(bundle: FileBundle(), bundled: ready);
     });
 
-    test('the manifest matches art/audio: 80 sounds, only music pieces may still be missing', () {
+    test('the manifest matches art/audio: 93 sounds, all made by the project itself', () {
       final src = jsonDecode(File('../art/audio/audio_manifest.json').readAsStringSync()) as Map<String, dynamic>;
       expect({for (final f in src['files'] as List) (f as Map)['file']}, {for (final f in audio.files.values) f.asset});
-      expect(audio.files, hasLength(80));
-      // art/pipeline/import_bgm.py marks a piece as ready once the owner has put one in
-      expect({'bgm_dawn', 'bgm_dusk', 'bgm_night'}, containsAll(audio.files.values.where((f) => !f.ready).map((f) => f.id)));
+      expect(audio.files, hasLength(93));
+      expect(audio.files.values.where((f) => !f.ready), isEmpty);
+      for (final f in src['files'] as List) {
+        expect((f as Map)['license'], startsWith('保留所有權利'), reason: '${f['file']}');
+      }
+      for (final friend in ['lumia', 'puffy', 'fiona', 'noah', 'milulu', 'yulian', 'nimo', 'vera', 'doris', 'chichiro']) {
+        for (final kind in ['pet', 'happy', 'pickup', 'sleep']) {
+          expect(audio.has('${friend}_$kind'), isTrue, reason: '$friend $kind');
+        }
+      }
     });
 
     test('missing, unknown or broken sounds stay silent and never throw', () async {
