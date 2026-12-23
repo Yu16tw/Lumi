@@ -98,6 +98,7 @@ flutter:
     - assets/creatures/yulian/island/
     - assets/creatures/nimo/
     - assets/creatures/vera/
+    - assets/creatures/vera/island/
     - assets/creatures/doris/
     - assets/creatures/chichiro/
     - assets/world/buildings/academy_gate/
