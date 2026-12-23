@@ -223,11 +223,7 @@ class FriendLorePanel extends StatelessWidget {
       key: Key('story-${s.no}-${open ? 'open' : 'locked'}'),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-      decoration: BoxDecoration(
-        color: Wood.paper.withValues(alpha: open ? 0.9 : 0.55),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: open ? Color.lerp(col, Colors.white, 0.5)! : Colors.white, width: 1.5),
-      ),
+      decoration: studyPaper(color: Wood.paper.withValues(alpha: open ? 0.9 : 0.55), edge: open ? Color.lerp(col, Wood.walnut, 0.45)! : Wood.line, lift: 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(open ? Icons.auto_stories_rounded : Icons.lock_rounded, size: 18, color: open ? deepen(col, 0.25) : const Color(0xFFB3A7C2)),

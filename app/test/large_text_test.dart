@@ -24,7 +24,9 @@ import 'package:lumi/screens/notes.dart';
 import 'package:lumi/screens/notice.dart';
 import 'package:lumi/screens/settings.dart';
 import 'package:lumi/screens/workshop.dart';
+import 'package:lumi/widgets/backup_dialogs.dart';
 import 'package:lumi/widgets/comfort.dart';
+import 'package:lumi/widgets/study.dart';
 
 import 'management_screens.dart';
 
@@ -88,10 +90,13 @@ void main() {
       final w = World();
       await w.open(tester, xp: xpForLevel(6));
       await furnish(tester, w);
-      for (final text in [1.3, 1.5]) {
+      // the two common phones, at normal and large text, in the app's own theme
+      for (final (phone, text) in [for (final phone in const [Size(360, 760), Size(393, 852)]) for (final text in [1.0, 1.3, 1.5]) (phone, text)]) {
+        tester.view.physicalSize = phone * 3;
         tester.platformDispatcher.textScaleFactorTestValue = text;
         await tester.pumpWidget(MaterialApp(
-          key: ValueKey(text),
+          key: ValueKey((phone, text)),
+          theme: studyTheme(),
           builder: (_, child) => Comfort(child: child!),
           home: e.value(w),
         ));
@@ -116,7 +121,7 @@ void main() {
             await tester.pump(const Duration(milliseconds: 80));
           }
         }
-        expect(tester.takeException(), isNull, reason: '${e.key} at $text');
+        expect(tester.takeException(), isNull, reason: '${e.key} at $text on $phone');
       }
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       await w.close(tester);
@@ -136,6 +141,7 @@ void main() {
     final page = find.byType(Scrollable).first;
     for (final (key, get) in [
       ('reduced-motion', () => Services.store.prefs.reducedMotion),
+      ('night-soft', () => !Services.store.prefs.nightSoft),
       ('high-contrast', () => Services.store.prefs.highContrast),
       ('haptics', () => !Services.store.prefs.haptics),
     ]) {
@@ -175,6 +181,38 @@ void main() {
     final screen = tester.state(find.byType(IslandScreen)) as dynamic;
     // ignore: avoid_dynamic_calls
     expect(screen.gameForTest.calm, isTrue);
+    await w.close(tester);
+  });
+
+  test('the night dimming keeps text readable and only comes at night', () {
+    expect(Comfort.isNight(DateTime(2026, 12, 23, 22)), isTrue);
+    expect(Comfort.isNight(DateTime(2026, 12, 23, 5, 59)), isTrue);
+    expect(Comfort.isNight(DateTime(2026, 12, 23, 6)), isFalse);
+    expect(Comfort.isNight(DateTime(2026, 12, 23, 18, 59)), isFalse);
+    Color night(Color c) => Color.from(alpha: c.a, red: c.r * Comfort.nightMatrix[0], green: c.g * Comfort.nightMatrix[6], blue: c.b * Comfort.nightMatrix[12]);
+    double ratio(Color a, Color b) => (b.computeLuminance() + 0.05) / (a.computeLuminance() + 0.05);
+    for (final ink in [Lumi.ink, Lumi.inkSoft]) {
+      expect(ratio(night(ink), night(Lumi.cream)), greaterThan(4.5));
+    }
+  });
+
+  testWidgets('the dialogs fit a narrow phone with large letters', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final w = World();
+    await w.open(tester);
+    for (final (name, page) in <(String, Widget)>[
+      ('backup code', BackupCodeDialog(code: 'LUMI2.${'abcdefgh' * 200}')),
+      ('paste', const BackupPasteDialog()),
+      ('other tab', AnotherTabScreen(onRetry: () {})),
+    ]) {
+      await tester.pumpWidget(MaterialApp(key: ValueKey(name), theme: studyTheme(), home: page));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull, reason: name);
+    }
     await w.close(tester);
   });
 

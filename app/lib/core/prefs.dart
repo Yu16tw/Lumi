@@ -123,6 +123,8 @@ class Prefs {
 
   /// Show the next reminder's title on the Android home screen widget. Off until
   /// asked for, and never carried to another device with a backup.
+  bool get nightSoft => sp.getBool('night_soft') ?? true;
+  Future<void> setNightSoft(bool v) => sp.setBool('night_soft', v);
   bool get widgetTitles => sp.getBool('widget_titles') ?? false;
   Future<void> setWidgetTitles(bool v) => sp.setBool('widget_titles', v);
 
