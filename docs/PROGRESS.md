@@ -6,6 +6,11 @@
 
 ---
 
+- 2026-12-23：八個分支依序併進 `feat/v1.5-living-world`，全部沒有衝突：Phase 1 畫質升級（`73s5jf` 39fefed）、音樂盒 v2（`o7fooj` de13b39）、UI 精修與清理（`3swzfh` a63bb4e）、依素材篩選元件（`rqw928` e7c968d）、Phase 2 工具腳本（`v6paep` 77d4c1f，含雲朵去邊圖；腳本原樣併入）、雪絨聖誕規劃書（`jz3nag` bf0ccb5）、Phase 2 畫質藍圖 v2（`w6daok` b570d07）、菲歐娜 48 取樣動畫（`feat/v1.4-management` a967455）。
+  - 建造面板的「我的收藏」與「建築商店」接上素材篩選列（`screens/island.dart`，[material_filter.md](material_filter.md)），`ui_smoke_test.dart` 補了 360×640 的篩選檢查。
+  - `db.dart`、Android 專案與版本號沒有變動；沒有 `deleteDatabase`、UPSERT、金鑰或音檔。
+  - `dart analyze lib test` 0 errors 0 warnings；`flutter test` 共 527 項，全部通過。其中 `island_picture_test.dart` 的廣場日夜畫面在兩組測試同時跑時超過 90 秒時限一次，單獨重跑通過（77 秒，合併前 69 秒）；時限沒有放寬。
+  - 未做：實機（畫質效能、建造面板多一列後的高度）、打包、部署。PR #3 沒有動。帕菲、桃莉絲、妮夢的動畫算完後要再併一次 `feat/v1.4-management`。
 - 2026-12-23：分支總整併進 `feat/v1.5-living-world`（依序）：建築搜尋與分享卡（`qac6as`，由該討論串併入）、雲上的音樂盒（`goz3fi`，含自製音效 `w3epit`、v1.5 審查 `hnxu42`、`feat/v1.4-management` 到 `9070169` 的尤莉安／薇拉／奇奇洛／諾亞動畫）、清空地面（`ejbcyo`）、雙人彩蛋與心情小卡（`9dd391`）、回歸卡與加密備份（`b3ymx4`）、空島擴充計畫文件（`x2v7ik`）。
   - 手動解的衝突：`island.dart`（時段按鈕以「更多」抽屜的版本為準，保留手動切換時的音樂快速淡化）、`home.dart`（歡迎卡出現時先不顯示手冊提示）、`prefs.dart`（兩邊都留）、本檔。
   - `db.dart`、Android 專案與版本號都沒有變動；沒有 `deleteDatabase`、UPSERT、金鑰或音檔。
