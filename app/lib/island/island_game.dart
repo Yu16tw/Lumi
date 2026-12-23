@@ -11,6 +11,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
 import '../core/festival.dart';
+import '../core/look.dart';
 import '../core/economy/repo.dart' show FoundItem;
 import '../core/economy/rules.dart' show Bundle, Res, kAuraRange;
 import '../core/island.dart';
@@ -33,6 +34,8 @@ import 'hit.dart';
 import 'iso.dart';
 import 'loops.dart';
 import 'festival_paint.dart';
+import 'garland.dart';
+import 'snow_fall.dart';
 import 'moods.dart';
 import 'roaming.dart';
 import 'scenery.dart';
@@ -88,6 +91,21 @@ class Lighting {
         Grade(0.018, 0.020, 0.050, 1.020, 1.040, 1.020, 0.95), Color(0xFF3A3768)),
   };
 
+  /// The same hours under the 雪絨 look: snow is brighter than grass, so the
+  /// light is a little softer, and the night turns lavender with warm lamps.
+  static const snow = <DayPhase, Lighting>{
+    DayPhase.dawn: Lighting(Color(0xFFF4D7E5), Color(0xFFFFF4E8), 0.96, 0.93, 0.95, 0.96, 0.45, 0.15, GroundTone.dawn,
+        Grade(0.035, 0.015, 0.025, 0.915, 0.975, 0.955, 1.0), Color(0xFFF9DDE0)),
+    DayPhase.day: Lighting(Color(0xFFD8E7F5), Color(0xFFFFF4E8), 1.00, 0.99, 0.98, 1, 0.0, 0.0, GroundTone.day,
+        Grade(0.012, 0.012, 0.020, 1.0, 0.992, 0.968, 1.0)),
+    DayPhase.dusk: Lighting(Color(0xFFF4CDBB), Color(0xFFD9C9F2), 0.97, 0.86, 0.84, 0.94, 0.85, 0.35, GroundTone.dusk,
+        Grade(0.045, 0.022, 0.044, 0.895, 0.955, 0.965, 1.06), Color(0xFFF0CBBB)),
+    DayPhase.night: Lighting(Color(0xFF2A2850), Color(0xFF6A5E9C), 0.50, 0.50, 0.73, 0.84, 1.6, 1.0, GroundTone.night,
+        Grade(0.018, 0.020, 0.050, 1.020, 1.040, 1.020, 0.95), Color(0xFF3A3768)),
+  };
+
+  static Map<DayPhase, Lighting> of(IslandLook look) => look == IslandLook.snowyChristmas ? snow : table;
+
   static Lighting lerp(Lighting a, Lighting b, double t) {
     double n(double x, double y) => x + (y - x) * t;
     return Lighting(Color.lerp(a.sky1, b.sky1, t)!, Color.lerp(a.sky2, b.sky2, t)!, n(a.r, b.r), n(a.g, b.g), n(a.b, b.b), n(a.sat, b.sat), n(a.glow, b.glow), n(a.night, b.night), GroundTone.lerp(a.tone, b.tone, t),
@@ -126,6 +144,9 @@ class Lighting {
     return ColorFilter.matrix(m);
   }
 }
+
+/// The snow that lies on a building (art/pipeline/snow_layers.py).
+String snowAsset(String id) => 'assets/snow/$id.webp';
 
 /// Grade of an hour: [liftR].. colours the shadows, [gainR].. holds the highlights
 /// below white, [sat] is the saturation on top of the light.
@@ -358,7 +379,7 @@ class IslandGame extends FlameGame {
       _skyAge = 0;
       _skyPhase = forcedPhase;
       final first = _sky == null;
-      _sky = weatherOf?.call(forcedPhase) ?? Weather.none;
+      _sky = _fitting(weatherOf?.call(forcedPhase) ?? Weather.none);
       // walking in, the rain is already there
       if (first) weather = _sky!;
     }
@@ -399,6 +420,29 @@ class IslandGame extends FlameGame {
     }
     return false;
   }
+
+  // ---- the look (core/look.dart): pictures only
+  IslandLook _look = IslandLook.none;
+  IslandLook get look => _look;
+  bool get snowy => _look == IslandLook.snowyChristmas;
+  set look(IslandLook v) {
+    if (v == _look) return;
+    _look = groundArt.look = v;
+    _litFrom = null;
+    _turn = 1;
+    _spotsOf = null;
+    _sky = null; // the rain stops, or comes back, at once
+  }
+
+  final SnowFall snowFall = SnowFall();
+  final Lights _strings = Lights();
+
+  /// Decoded size of the snow layers drawn in this frame, by building.
+  final Map<String, int> _snowBytes = {};
+
+  /// Nothing rains on snow; mist and sunlight stay. Weather never changes what
+  /// the player gets, so nothing is won or lost.
+  Weather _fitting(Weather w) => snowy ? Weather(beams: w.beams, mist: w.mist) : w;
 
   /// The festival whose decorations are up, and the season whose faint air
   /// drifts on ordinary days. Both null when the player turned seasons off.
@@ -447,7 +491,7 @@ class IslandGame extends FlameGame {
   double _turn = 1;
 
   Lighting get light {
-    final to = Lighting.table[_litAs ?? phase]!, from = _litFrom;
+    final to = Lighting.of(look)[_litAs ?? phase]!, from = _litFrom;
     return from == null || _turn >= 1 ? to : Lighting.lerp(from, to, (_turn * _duskSteps).floor() / _duskSteps);
   }
 
@@ -807,7 +851,7 @@ class IslandGame extends FlameGame {
     // the web's 96 MB hold the ground too; 80 are for the cache, 13 for the scenery
     if (kIsWeb) textures.reserved = math.max(0, groundArt.bytes - (3 << 20));
     loops.sharp = !saver;
-    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: (actors.where((a) => !a.creature.moving).length << 20) + textures.reserved + _bloom.bytes);
+    loops.update(time, down: _down, step: _slow ? 2 : 1, still: calm, reserved: (actors.where((a) => !a.creature.moving).length << 20) + textures.reserved + _bloom.bytes + _snowBytes.values.fold(0, (s, b) => s + b));
   }
 
 
@@ -976,7 +1020,7 @@ class IslandGame extends FlameGame {
   void _chat(CreatureActor a, {bool walking = false}) {
     if (photoMode) return;
     final line = bubbles.offer(a.id, linesFor(
-      id: a.id, phase: phase, grid: grid, at: a.cell, stop: a.stop, walking: walking, placement: a.visiting, own: ownLines, letters: contextLines,
+      id: a.id, phase: phase, grid: grid, at: a.cell, stop: a.stop, walking: walking, placement: a.visiting, own: ownLines, letters: contextLines, snowy: snowy,
     ));
     if (line != null) _bubble(a, line, bubbles.left);
   }
@@ -1005,7 +1049,7 @@ class IslandGame extends FlameGame {
     }
     a.sinceStep = 0;
     final c = a.cell;
-    if (grid.ground.terrainAt(c.x, c.y) != Terrain.snow || grid.ground.pathAt(c.x, c.y) != null) return;
+    if (groundArt.shown(grid.ground.terrainAt(c.x, c.y)) != Terrain.snow || grid.ground.pathAt(c.x, c.y) != null) return;
     a.leftFoot = !a.leftFoot;
     // toes point the way of the walk
     final next = a.path.isEmpty ? Offset.zero : gridToWorld(a.path.first.x + 0.5, a.path.first.y + 0.5) - gridToWorld(a.x, a.y);
@@ -1694,9 +1738,10 @@ class IslandGame extends FlameGame {
     final budget = weatherBudget;
     weatherPaint.beginFrame(budget);
     _leaves = 0;
+    _snowBytes.clear();
     final vis = visibleCells(), view = Rect.fromCenter(center: cam, width: size.x / zoom, height: size.y / zoom);
     final air = SceneLight(l.r * l.grade.gainR, l.g * l.grade.gainG, l.b * l.grade.gainB, l.night, l.filter, (l.r, l.g, l.b, l.sat, l.grade),
-            shade: l.tone.shadow, shadeStrength: 1 - 0.3 * l.night, hazed: l.hazed),
+            shade: l.tone.shadow, shadeStrength: 1 - 0.3 * l.night, hazed: l.hazed, snow: snowy ? creamed(l) : null),
         rich = !saver && !lowDetail;
     scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: saver ? null : shaders.fall, shaders: _shaders);
     _drawGround(canvas, vis, l);
@@ -1708,10 +1753,14 @@ class IslandGame extends FlameGame {
     _drawDistricts(canvas, vis, l);
     _drawLockedZones(canvas, view, l);
     if (!saver && !buildMode) _drawHaze(canvas, view, l);
-    // what can be tapped or read is always above the haze
+    // what can be tapped or read is always above the haze, and above falling snow
+    if (snowy) {
+      scenery.before(canvas, view, air, time, rich: rich, calm: calm);
+      _drawSnowfall(canvas);
+    }
     if (!buildMode && !photoMode) _drawReady(canvas, vis);
     _drawZoneLabels(canvas, view);
-    scenery.before(canvas, view, air, time, rich: rich, calm: calm);
+    if (!snowy) scenery.before(canvas, view, air, time, rich: rich, calm: calm);
     if (buildMode) _drawBuildOverlay(canvas, vis);
     for (final p in _particles) {
       canvas.save();
@@ -1728,6 +1777,17 @@ class IslandGame extends FlameGame {
     if (!photoMode) _drawPops(canvas);
     if (!photoMode) _drawLoupe(canvas);
     super.render(canvas);
+  }
+
+  /// Falling snow in screen space, painted from inside the world's transform.
+  /// Buttons, pages and bubbles all come later and stay in front of it.
+  void _drawSnowfall(Canvas canvas) {
+    canvas.save();
+    canvas.translate(cam.dx, cam.dy);
+    canvas.scale(1 / zoom);
+    canvas.translate(-size.x / 2, -size.y / 2);
+    snowFall.paint(canvas, Size(size.x, size.y), _t, light: saver || lowDetail, density: particleDensity, pan: calm ? Offset.zero : cam);
+    canvas.restore();
   }
 
   // ------------------------------------------------------------ light management
@@ -1887,15 +1947,16 @@ class IslandGame extends FlameGame {
       if (p.x < v.x0 - 3 || p.x > v.x1 + 3 || p.y < v.y0 - 3 || p.y > v.y1 + 3 || p.id == movingPlacement) continue;
       final d = catalog[p.defId];
       if (d == null || d.category != 'lighting') continue;
-      final c = _middleOf(p, d), r = kTileW * (1.25 + 0.35 * d.w);
+      // snow throws the light back: a wider, a little fainter pool
+      final c = _middleOf(p, d), r = kTileW * (1.25 + 0.35 * d.w) * (snowy ? 1.15 : 1), k = l.glow * (snowy ? 0.9 : 1);
       canvas.save();
       canvas.translate(c.dx, c.dy);
       canvas.scale(1, 0.5);
       canvas.drawCircle(Offset.zero, r, Paint()
         ..blendMode = BlendMode.plus
         ..shader = ui.Gradient.radial(Offset.zero, r, [
-          const Color(0xFFFFB95E).withValues(alpha: 0.36 * l.glow),
-          const Color(0xFFFFA060).withValues(alpha: 0.13 * l.glow),
+          const Color(0xFFFFB95E).withValues(alpha: 0.36 * k),
+          const Color(0xFFFFA060).withValues(alpha: 0.13 * k),
           const Color(0x00FFA060),
         ], const [0, 0.5, 1]));
       canvas.restore();
@@ -1906,7 +1967,8 @@ class IslandGame extends FlameGame {
   void _zoneBase(Canvas canvas, int zx, int zy, ColorFilter filter) {
     final x0 = zx * kZoneCells, y0 = zy * kZoneCells;
     final lawn = _zonePath(zx, zy, grow: 0.012);
-    canvas.drawPath(lawn, groundArt.terrainPaint(Terrain.grass, filter));
+    canvas.drawPath(lawn, snowy ? groundArt.lawnPaint(light) : groundArt.terrainPaint(Terrain.grass, filter));
+    if (snowy) canvas.drawPath(lawn, groundArt.snowVeil(light));
     // large soft patches of light and shade, so that the lawn does not look like wallpaper.
     // They belong to places on the whole island, so they cross from zone to zone
     // without a line (the zone's picture is clipped to the zone).
@@ -1915,11 +1977,15 @@ class IslandGame extends FlameGame {
       for (var gx = (x0 - 4) ~/ every; gx <= (x0 + kZoneCells + 4) ~/ every; gx++) {
         final h = ((gx * 7919) ^ (gy * 104729)) & 0xFFFFF;
         final c = gridToWorld(gx * every + (h % 40) / 10, gy * every + (h ~/ 64 % 40) / 10), r = 60.0 + h % 70;
-        final col = (gx + gy).isEven ? const Color(0xFFE6F6B8) : const Color(0xFF7FB56A);
+        // on snow: soft drifts of cream and lilac shade
+        final col = snowy
+            ? ((gx + gy).isEven ? const Color(0xFFFFF4E8) : const Color(0xFFC3BBE6))
+            : ((gx + gy).isEven ? const Color(0xFFE6F6B8) : const Color(0xFF7FB56A));
         canvas.save();
         canvas.translate(c.dx, c.dy);
         canvas.scale(1, 0.5);
-        canvas.drawCircle(Offset.zero, r, Paint()..colorFilter = filter..shader = ui.Gradient.radial(Offset.zero, r, [col.withValues(alpha: 0.30), col.withValues(alpha: 0)]));
+        final deep = snowy ? 0.18 : 0.30;
+        canvas.drawCircle(Offset.zero, r, Paint()..colorFilter = filter..shader = ui.Gradient.radial(Offset.zero, r, [col.withValues(alpha: deep), col.withValues(alpha: 0)]));
         canvas.restore();
       }
     }
@@ -2132,6 +2198,12 @@ class IslandGame extends FlameGame {
             final d = catalog[p.defId]!, at = _middleOf(p, d) + Offset(d.w * kTileW * 0.3, 4);
             paintOrnament(canvas, festival!, at, time, p.id, calm: calm || saver || lowDetail, night: l.night);
           }
+          if (snowy && !buildMode && _decorated.contains(p.id)) {
+            // along the two front edges of its ground
+            final d = catalog[p.defId]!, at = _middleOf(p, d), w = d.w * kTileW / 2, h = d.h * kTileH / 2;
+            hangString(canvas, _strings, at + Offset(-w * 0.78, h * 0.10), at + Offset(-w * 0.10, h * 0.78), p.id, time, calm: calm);
+            _strings.draw(canvas, l.night);
+          }
         case final DecorItem d:
           paintDecor(canvas, d, groundToWorld(grid, d.x! + 0.5, d.y! + 0.5));
         case final CreatureActor a:
@@ -2172,15 +2244,15 @@ class IslandGame extends FlameGame {
     ], weather.wet, calm ? 0 : weather.rain, _t, p.id);
   }
 
-  (Object, int, int, Festival?, bool)? _spotsOf;
+  (Object, int, int, Festival?, bool, IslandLook)? _spotsOf;
 
   /// Lamps first, then every few cells of path; chosen once per change of the island.
   void _chooseSpots() {
     final fewer = saver || lowDetail;
-    final now = (identityHashCode(grid), grid.changes, grid.ground.revision, festival, fewer);
+    final now = (identityHashCode(grid), grid.changes, grid.ground.revision, festival, fewer, look);
     if (_spotsOf == now) return;
     _spotsOf = now;
-    if (festival == null) {
+    if (festival == null && !snowy) {
       _decorated = const {};
       return;
     }
@@ -2197,18 +2269,24 @@ class IslandGame extends FlameGame {
   /// Under everything that stands, so no friend or house is ever covered.
   void _drawPathOrnaments(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
     final f = festival;
-    if (f == null || buildMode) return;
+    if (f == null && !snowy || buildMode) return;
     for (final c in _decorated.whereType<math.Point<int>>()) {
       if (c.x < v.x0 || c.x > v.x1 || c.y < v.y0 || c.y > v.y1) continue;
-      paintOrnament(canvas, f, groundToWorld(grid, c.x + 0.12, c.y + 0.5), time, c.x * 7 + c.y, calm: calm || saver || lowDetail, night: l.night);
+      if (f != null) paintOrnament(canvas, f, groundToWorld(grid, c.x + 0.12, c.y + 0.5), time, c.x * 7 + c.y, calm: calm || saver || lowDetail, night: l.night);
+      // a string along the far edge of the cell
+      if (snowy) {
+        hangString(canvas, _strings, groundToWorld(grid, c.x + 0.15, c.y + 0.08), groundToWorld(grid, c.x + 0.92, c.y + 0.08), c.x * 7 + c.y, time, calm: calm);
+      }
     }
+    _strings.draw(canvas, l.night);
   }
 
   /// A festival day: 24 pieces (8 when saving); any other day of the season a quarter.
   void _drawSeasonAir(Canvas canvas, Lighting l) {
     final f = festival ?? season;
     // leaves and petals rest while it rains
-    if (f == null || calm || _raining || photoMode && lowDetail) return;
+    // under the 雪絨 look the only thing in the air is snow
+    if (f == null || snowy || calm || _raining || photoMode && lowDetail) return;
     final full = festivalParticles(saver || lowDetail) * particleDensity;
     paintSeasonAir(canvas, f, Size(size.x, size.y), time, count: (festival != null ? full : full / 4).round(), night: l.night);
   }
@@ -2219,7 +2297,11 @@ class IslandGame extends FlameGame {
     final n = (saver ? 5 : 16) * particleDensity * (lowDetail ? 0.6 : 1);
     for (final d in _districts) {
       if (d.x + d.radius < v.x0 || d.x - d.radius > v.x1 || d.y + d.radius < v.y0 || d.y - d.radius > v.y1) continue;
-      paintMood(canvas, d, gridToWorld(d.x, d.y), time, count: math.min(26, (n * (0.7 + d.count * 0.1)).round()), night: l.night, lift: kRise * grid.heightUnder(d.x, d.y));
+      // no petals or autumn leaves over snow
+      final shown = snowy && (d.series == ThemeSeries.spring || d.series == ThemeSeries.autumn)
+          ? ThemeDistrict(ThemeSeries.winter, d.x, d.y, d.radius, d.count)
+          : d;
+      paintMood(canvas, shown, gridToWorld(d.x, d.y), time, count: math.min(26, (n * (0.7 + d.count * 0.1)).round()), night: l.night, lift: kRise * grid.heightUnder(d.x, d.y));
     }
   }
 
@@ -2335,6 +2417,17 @@ class IslandGame extends FlameGame {
               ..blendMode = BlendMode.plus
               ..filterQuality = FilterQuality.low
               ..color = Color.fromRGBO(0, 0, 0, math.min(1, l.glow * 0.7) * frame.glow * alpha));
+      }
+    }
+    if (snowy) {
+      // one still picture over the moving one, under the same light
+      final snow = textures.get(snowAsset(d.id));
+      if (snow != null) {
+        _snowBytes[d.id] = snow.width * snow.height * 4;
+        canvas.drawImageRect(snow, all(snow), whole, Paint()
+          ..colorFilter = l.filter
+          ..filterQuality = _smooth
+          ..color = Color.fromRGBO(0, 0, 0, alpha));
       }
     }
     if (d.category == 'water' && shaders.water != null && !lowDetail && !saver && alpha >= 1) {
@@ -2932,6 +3025,8 @@ class IslandGame extends FlameGame {
   void onRemove() {
     _shaders.clear();
     _bloom.clear();
+    snowFall.dispose();
+    _strings.dispose();
     groundArt.dispose();
     scenery.dispose();
     textures.dispose();

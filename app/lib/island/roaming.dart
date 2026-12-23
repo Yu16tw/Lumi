@@ -278,6 +278,7 @@ List<String> linesFor({
   int? placement,
   List<String> Function(String id, String group, [String? key])? own,
   List<String> letters = const [],
+  bool snowy = false,
 }) {
   if (stop == Stop.nap) return _napLines;
   List<String> mine(String group, [String? key]) => own?.call(id, group, key) ?? const [];
@@ -289,7 +290,7 @@ List<String> linesFor({
   return [
     if (c.path != null && walking) ..._pathLines,
     if (c.elevation == 1) ..._highLines,
-    ...?_groundLines[c.terrain],
+    ...?_groundLines[snowy && const {Terrain.grass, Terrain.moss, Terrain.flowers}.contains(c.terrain) ? Terrain.snow : c.terrain],
     ...mine('time', phase.name),
     ..._timeLines[phase]!,
     ...letters,

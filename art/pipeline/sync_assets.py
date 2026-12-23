@@ -28,7 +28,7 @@ def animated():
 
 
 def folders():
-    out = ["assets/world/", "assets/fx/", "assets/data/", "assets/items/", "assets/ground/", "assets/scenery/"]
+    out = ["assets/world/", "assets/fx/", "assets/data/", "assets/items/", "assets/ground/", "assets/scenery/", "assets/snow/"]
     # licensed sounds are never committed (art/audio/README.md): their folders are listed
     # only when an APK is built on a machine that has them
     for d in sorted((APP / "assets/audio").glob("*")) if "--audio" in sys.argv and (APP / "assets/audio").exists() else []:

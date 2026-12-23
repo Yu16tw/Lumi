@@ -60,8 +60,8 @@ class TerraceLook {
 
   /// What hangs over the edge of the high cell [x], [y] on the face [side]:
   /// leaves, a lip of snow, puffs of cloud or a stone ledge. Drawn after the top.
-  static void drape(Canvas c, IslandGrid grid, int x, int y, int side, ColorFilter f) {
-    final g = grid.ground, t = g.terrainAt(x, y);
+  static void drape(Canvas c, IslandGrid grid, int x, int y, int side, ColorFilter f, {Terrain? as}) {
+    final g = grid.ground, t = as ?? g.terrainAt(x, y);
     Offset at(double u) => (side == 0 ? gridToWorld(x + 1.0, y + u) : gridToWorld(x + u, y + 1.0)) - const Offset(0, kRise);
     // steps come up here: nothing hangs in the way
     if (grid.stairAt(x + kSides[side].$1, y + kSides[side].$2, oppositeSide(side))) return;

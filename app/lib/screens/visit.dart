@@ -80,6 +80,7 @@ class VisitScreenState extends State<VisitScreen> {
       onInteract: (_, _) async => false,
     )
       ..sightseeing = true
+      ..look = widget.island.look
       ..forcedPhase = _theirPhase
       ..weatherShown = p.weatherShown
       // their choice of sky; on "auto" each island has its own, from its number

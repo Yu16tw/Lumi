@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 
 import 'island.dart';
 import 'links.dart';
+import 'look.dart';
 
 /// The sightseeing code (訪友分享碼): what an island looks like, and nothing
 /// else. Pure functions; no database, no preferences, no clock. The encoder can
@@ -42,6 +43,7 @@ const kTourPaths = ['stone', 'cobble', 'boardwalk', 'cloud_brick', 'stardust', '
 const kTourFriends = ['lumia', 'puffy', 'fiona', 'noah', 'milulu', 'yulian', 'nimo', 'vera', 'doris', 'chichiro'];
 const kTourTimes = ['auto', 'dawn', 'day', 'dusk', 'night'];
 const kTourWeathers = ['auto', 'clear', 'rain', 'mist'];
+const kTourLooks = ['none', 'snowy_christmas'];
 const kTourBuildings = [
   'cream_cloud_house', 'strawberry_cloud_cottage', 'mint_puff_house', 'moonbeam_loft', 'teapot_house', 'shell_house', //
   'cloud_tent', 'twin_cloud_villa', 'treehouse_nest', 'starlight_dorm', 'bell_tower', 'library_rotunda', 'potion_lab',
@@ -82,10 +84,13 @@ class TourIsland {
   final Map<String, math.Point<int>> friends;
   final String time, weather;
 
+  /// How the owner has dressed the island.
+  final IslandLook look;
+
   /// Things the code holds that this version cannot show.
   final int skipped;
   const TourIsland({required this.uid, required this.name, required this.unlocked, required this.ground,
-      required this.placements, this.friends = const {}, this.time = 'auto', this.weather = 'auto', this.skipped = 0});
+      required this.placements, this.friends = const {}, this.time = 'auto', this.weather = 'auto', this.look = IslandLook.none, this.skipped = 0});
 
   /// What the game needs to draw it. Starlight, inventory and friendship stay
   /// empty: they are never part of a code.
@@ -144,7 +149,12 @@ String encodeTour(TourIsland t) {
   section(_tFriends, [
     for (final id in kTourFriends) ...[t.friends[id]?.x ?? 0xff, t.friends[id]?.y ?? 0xff],
   ]);
-  section(_tSky, [math.max(0, kTourTimes.indexOf(t.time)), math.max(0, kTourWeathers.indexOf(t.weather))]);
+  // the third byte is only there for a dressed island; older versions read two
+  section(_tSky, [
+    math.max(0, kTourTimes.indexOf(t.time)),
+    math.max(0, kTourWeathers.indexOf(t.weather)),
+    if (t.look != IslandLook.none) math.max(0, kTourLooks.indexOf(t.look.key)),
+  ]);
 
   final raw = out.takeBytes();
   // zlib, not gzip: a gzip header would carry the time the code was made
@@ -290,6 +300,7 @@ TourIsland _parse(Uint8List raw, BuildingCatalog catalog) {
     friends: friends,
     time: pick(kTourTimes, 0),
     weather: pick(kTourWeathers, 1),
+    look: IslandLook.of(pick(kTourLooks, 2)),
     skipped: skipped,
   );
 }

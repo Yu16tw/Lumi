@@ -18,6 +18,7 @@ import '../core/prefs.dart';
 import '../core/services.dart';
 import '../core/store.dart';
 import '../core/version.dart';
+import '../core/look.dart';
 import '../core/weather.dart';
 import '../data.dart';
 import '../widgets/book_button.dart';
@@ -474,6 +475,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               style: TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5)),
           _switch('節慶與季節氣氛', '關掉後不掛佈置、不送節慶訂單；已經學到和拿到的都還在。', store.prefs.festivalOn, store.prefs.setFestivalOn,
               key: const Key('festival-switch')),
+          _switch(kSnowyName, '空島披上奶油白的雪、掛起暖燈、飄起雪花。任何時候都能開關，只換外觀。', store.prefs.islandLook == IslandLook.snowyChristmas,
+              (v) => store.prefs.setIslandLook(v ? IslandLook.snowyChristmas : IslandLook.none), key: const Key('snowy-look')),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final f in Festival.values)
