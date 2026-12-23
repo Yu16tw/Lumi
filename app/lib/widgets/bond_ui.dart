@@ -9,6 +9,7 @@ import '../core/cues.dart';
 import '../core/decor.dart';
 import '../core/economy/rules.dart' show friendSpecs;
 import '../core/island.dart';
+import '../core/noel.dart';
 import '../core/services.dart';
 import '../data.dart' show Lumi;
 import '../island/decor_layer.dart';
@@ -78,7 +79,7 @@ Future<void> showDecorShelf(BuildContext context,
                   Row(children: [
                     DecorThumb(d, size: 48),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(nameOf(d), style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink))),
+                    Expanded(child: Text(noelName(d.id) ?? nameOf(d), style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink))),
                     TextButton(
                       key: Key('shelf-${d.id}'),
                       onPressed: () async {
@@ -108,7 +109,7 @@ Future<DecorAction?> showDecorSheet(BuildContext context, DecorItem d, String na
             Row(children: [
               DecorThumb(d, size: 48),
               const SizedBox(width: 12),
-              Expanded(child: Text(name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Lumi.ink))),
+              Expanded(child: Text(noelName(d.id) ?? name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Lumi.ink))),
             ]),
             const SizedBox(height: 12),
             Wrap(spacing: 10, runSpacing: 8, children: [
