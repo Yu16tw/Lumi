@@ -8,7 +8,7 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-from ... import face as F
+from ... import candy, face as F
 from ... import fur, geo, kit as K
 from ... import ultra as U
 from ...ultra import lin
@@ -52,7 +52,7 @@ def _hood(rg, cloth, plush, gold):
     co, nr, _ = geo.mesh_arrays(o)
     n1 = np.sin(co[:, 0] * 7 + 2.1 * np.sin(co[:, 2] * 5)) * np.sin(co[:, 2] * 6 + 1.7 * np.sin(co[:, 1] * 6))
     k = np.clip(0.42 + 0.42 * n1 + 0.45 * (co[:, 2] - 1.45), 0, 1)[:, None]
-    U.paint(o, lin("#BC7294") * (1 - k) + lin("#8474BC") * k)
+    U.paint(o, candy.cloth(rg.fit, lin("#BC7294") * (1 - k) + lin("#8474BC") * k))
     m = o.modifiers.new("Solid", "SOLIDIFY")
     m.thickness, m.offset = 0.030, -1
     # thick plush edge round the face
@@ -300,7 +300,7 @@ def build(pose="idle", expr=None, seed=211, hair_scale=1.0, props=True):
     co, _, _ = geo.mesh_arrays(cp)
     n1 = np.sin(co[:, 0] * 6 + 2.0 * np.sin(co[:, 2] * 4.5 + co[:, 1] * 3))
     k = np.clip(0.38 + 0.40 * n1 + 0.30 * (0.5 - co[:, 2]), 0, 1)[:, None]
-    U.paint(cp, lin("#B96D8E") * (1 - k) + lin("#8370B8") * k)
+    U.paint(cp, candy.cloth(rg.fit, lin("#B96D8E") * (1 - k) + lin("#8370B8") * k))
     J = [K.tube("DorHem", [Vector(cape(u, 0.93)) + out(u, .93) * 0.013 for u in np.linspace(0.01, 0.99, 110)], 0.0034, gold)]
     for q in (0.022, 0.978):
         J.append(K.tube(f"DorHemV{q}", [Vector(cape(q, v)) + out(q, v) * 0.013 for v in np.linspace(0.05, 0.93, 34)], 0.0034, gold))
