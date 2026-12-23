@@ -4,7 +4,7 @@
     python render_garden.py kit --out DIR                                stones, moss cushions, daisies (one atlas)
     python render_garden.py lawn --out DIR [--cells 4.4 --size 2200 1800 --at 0.5 0.42]
 
-The pictures of the buildings are never rendered again: `mask.png` says which part of an
+The pictures of the buildings are never rendered again: `mask_00.png` and on say which part of an
 existing frame is ground, `shade.png` adds contact shadow at the foot and under the eaves.
 See docs/plan_art_unification_dreamy.md, sections 3 to 5.
 """
@@ -163,9 +163,10 @@ def inside(h, x, y):
     return ok
 
 
-def house(bid, out, spp):
+def house(bid, out, spp, frames=None):
     spec = dict(next(s for s in CAT.entries() if s["id"] == bid))
-    n, res = spec["footprint_w"], 768
+    n, res = spec["footprint_w"], spec["resolution_px"]              # masks have the size of the building's own pictures
+    dense = spec["footprint_w"] < 2                                  # a small thing gets small bushes
     scn = start(res, spp)
     cam, meta = K.iso_camera(n, res)
     bd = BT.build(spec)
@@ -176,11 +177,19 @@ def house(bid, out, spp):
             and not any(c.name.startswith("Scatter_") for c in o.users_collection)]
     z0 = 0.12
     ring, hull = outline([o for o in body if not o.name.startswith(("Smoke",))], z0)
-    # 1. which pixels are ground (and grew on it)
+    # 1. which pixels are ground (and grew on it), for every picture of the animation: smoke, flags and wheels
+    #    pass in front of the ground. Only the alpha counts, so the light does not bounce.
     for o in ground:
         o.is_holdout = True
-    scn.cycles.samples = 24
-    render(os.path.join(out, "mask.png"))
+    count = frames or spec["frame_count"]
+    scn.cycles.samples, bounces, scn.cycles.max_bounces = 24, scn.cycles.max_bounces, 0
+    for i in range(count):
+        bd.animate(i / spec["frame_count"])
+        bpy.context.view_layer.update()
+        render(os.path.join(out, f"mask_{i:02d}.png"))
+    scn.cycles.max_bounces = bounces
+    bd.animate(0.0)
+    bpy.context.view_layer.update()
     # 2. contact shadow: how much sky each spot of the body sees. Pictures of the body stay as they are
     for o in ground:
         o.is_holdout = False
@@ -227,13 +236,13 @@ def house(bid, out, spp):
         th = math.tau * (i + rng.uniform(-0.3, 0.3)) / 46
         u = np.array([math.cos(th), math.sin(th)])
         front = float(u @ door)
-        if front > 0.955:
+        if front > 0.955 or (spec["is_walkable"] and front < -0.955):  # arches and bridges are open on both sides
             continue
         full = 0.35 + 0.65 * max(0.0, math.sin(3 * th + 0.8)) ** 0.7
         if rng.random() > 0.55 + 0.45 * full:
             continue
         j = np.argmax((ring - c) @ u / (np.linalg.norm(ring - c, axis=1) + 1e-9))
-        r = rng.uniform(0.045, 0.075) + 0.060 * full
+        r = (rng.uniform(0.045, 0.075) + 0.060 * full) * (0.62 if dense else 1.0)
         p = ring[j] + u * (r * 0.75 + rng.uniform(0, 0.05))
         z = top(*p)
         bl = [((p[0], p[1], z + r * 0.55), r)]
