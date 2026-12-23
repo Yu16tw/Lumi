@@ -216,8 +216,8 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('空島藍圖', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
-                    Text('存下三種擺設，換季、過節一鍵切換', style: TextStyle(fontSize: 12, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                    Text('空島藍圖', style: Wood.pageTitle),
+                    Text('存下三種擺設，換季、過節一鍵切換', style: Wood.pageSub),
                   ]),
                 ),
               ]),
@@ -228,8 +228,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
                 for (var s = 1; s <= kBlueprintSlots; s++) _card(s, plans[s]),
                 if (undo != null) _undo(undo),
                 const SizedBox(height: 8),
-                const Text('示範小區', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Lumi.ink)),
-                const SizedBox(height: 8),
+                const SectionTitle('示範小區'),
                 for (final d in demoLayouts)
                   DemoCard(
                       demo: d,

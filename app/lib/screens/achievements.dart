@@ -59,8 +59,8 @@ class _AchievementScreenState extends State<AchievementScreen> {
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('學院成就牆', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
-                        Text('一路收集到的，都在這裡', style: TextStyle(fontSize: 12, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
+                        Text('學院成就牆', style: Wood.pageTitle),
+                        Text('一路收集到的，都在這裡', style: Wood.pageSub),
                       ]),
                     ),
                   ]),
@@ -101,11 +101,7 @@ class _AchievementScreenState extends State<AchievementScreen> {
 
   Widget _hero(Milestones m) => Container(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFFFF1CF), Color(0xFFF1E2FB)]),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Wood.line, width: 3),
-        ),
+        decoration: studyPaper(color: const Color(0xFFFFF1CF), lift: 1.2),
         child: Row(children: [
           const Icon(Icons.auto_awesome_rounded, size: 44, color: Color(0xFFE8B34A)),
           const SizedBox(width: 14),
@@ -146,7 +142,7 @@ class _AchievementScreenState extends State<AchievementScreen> {
               const SizedBox(height: 5),
               Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 3, children: [
                 for (var i = 0; i < g.steps.length; i++)
-                  Icon(i < n ? Icons.star_rounded : Icons.star_outline_rounded, size: 17, color: i < n ? color : const Color(0xFFD5CADF)),
+                  Icon(i < n ? Icons.star_rounded : Icons.star_outline_rounded, size: 17, color: i < n ? color : Wood.line),
                 const SizedBox(width: 4),
                 Text(all ? '全部點亮了' : '下一顆星 $next ${g.unit}', style: const TextStyle(fontSize: 11.5, color: Lumi.inkSoft)),
               ]),
@@ -167,7 +163,7 @@ class _AchievementScreenState extends State<AchievementScreen> {
           child: Container(
             margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
             padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
-            decoration: BoxDecoration(color: Wood.paper.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(6)),
+            decoration: studyTile(Wood.paper),
             child: Column(children: [
               CompanionFace(creature: f.id, expression: 'love', size: 62),
               const SizedBox(height: 4),
@@ -196,12 +192,10 @@ class _AchievementScreenState extends State<AchievementScreen> {
             return Container(
               width: 158,
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-              decoration: BoxDecoration(
-                color: at != null ? const Color(0xFFFFF3D2) : Colors.white.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(6),
-              ),
+              decoration: studyTile(at != null ? const Color(0xFFFFF1CF) : Wood.paper.withValues(alpha: 0.6),
+                  edge: at != null ? Wood.brass : Wood.line, lift: at != null ? 0.35 : 0),
               child: Row(children: [
-                Icon(_badgeIcons[a.icon] ?? Icons.star_rounded, color: at != null ? const Color(0xFFE0A33E) : const Color(0xFFD5CADF), size: 26),
+                Icon(_badgeIcons[a.icon] ?? Icons.star_rounded, color: at != null ? const Color(0xFFE0A33E) : Wood.line, size: 26),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

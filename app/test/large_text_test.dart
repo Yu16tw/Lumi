@@ -12,6 +12,9 @@ import 'package:lumi/core/services.dart';
 import 'package:lumi/core/store.dart';
 import 'package:lumi/data.dart';
 import 'package:lumi/screens/achievements.dart';
+import 'package:lumi/screens/atlas.dart';
+import 'package:lumi/screens/handbook.dart';
+import 'package:lumi/screens/yearbook.dart';
 import 'package:lumi/screens/blueprints.dart';
 import 'package:lumi/screens/codex.dart';
 import 'package:lumi/screens/detail.dart';
@@ -80,6 +83,10 @@ void main() {
     'mailbox': (w) => MailboxScreen(life: w.life, lore: lore),
     'blueprints': (w) => BlueprintScreen(life: w.life, unlocked: const {'zone_1_1', 'zone_2_1'}),
     'achievements': (_) => const AchievementScreen(),
+    'handbook': (_) => const HandbookScreen(),
+    'handbook buildings': (_) => const HandbookScreen(chapter: 4),
+    'yearbook': (_) => const YearbookScreen(),
+    'atlas': (w) => AtlasScreen(catalog: w.life.repo.catalog),
   };
 
   for (final e in pages.entries) {
@@ -93,7 +100,7 @@ void main() {
       // the two common phones; the phone's own font size, then LUMI's 130% on top of it
       for (final (phone, (text, own)) in [
         for (final phone in const [Size(360, 760), Size(393, 852)])
-          for (final size in const [(1.0, 100), (1.3, 100), (1.5, 100), (1.0, 130), (1.5, 130)]) (phone, size),
+          for (final size in const [(1.0, 100), (1.3, 100), (1.5, 100), (1.0, 115), (1.0, 130), (1.5, 130)]) (phone, size),
       ]) {
         tester.view.physicalSize = phone * 3;
         tester.platformDispatcher.textScaleFactorTestValue = text;

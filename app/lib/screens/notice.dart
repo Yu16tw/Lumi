@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/audio_service.dart' show MotifMoment;
@@ -153,8 +155,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('星光委託所',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                      Text('星光委託所', style: Wood.pageTitle),
                       Text('Starry Notice・寄給生活的小小星光信',
                           style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
                     ]),
@@ -314,7 +315,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
       ..sort((a, b) => (a.times.firstOrNull ?? 0).compareTo(b.times.firstOrNull ?? 0));
     return Column(children: [
       SizedBox(
-        height: 48,
+        height: math.max(48, textRoom(context, 14) + 24),
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -446,17 +447,22 @@ class _OccurrenceCard extends StatelessWidget {
       onTap: onOpen,
       child: Column(children: [
         Row(children: [
+          // the hour stays on one line at every letter size
           SizedBox(
             width: 58,
-            child: Text(hm(o.at.hour * 60 + o.at.minute),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Lumi.ink)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(hm(o.at.hour * 60 + o.at.minute),
+                  maxLines: 1, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Lumi.ink)),
+            ),
           ),
           IconBubble(icon: r.icon, color: cat.color, size: 40),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: FontWeight.w800,

@@ -428,6 +428,3 @@ class AppStore extends ChangeNotifier {
   /// Lets outside code (time-zone change, resume) ask the UI to rebuild.
   void touch() => notifyListeners();
 }
-
-/// Database version the running build expects (shown in settings).
-const appSchemaVersion = kDbVersion;

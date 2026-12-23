@@ -117,7 +117,7 @@ class ResAmount extends StatelessWidget {
       ResIcon(res, size: size + 4),
       const SizedBox(width: 3),
       Text(need == null ? shortNumber(amount) : '${shortNumber(amount)}/$need',
-          style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: short ? const Color(0xFFD9708F) : Lumi.ink)),
+          style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: short ? Wood.danger : Lumi.ink)),
     ]);
   }
 }
@@ -163,7 +163,7 @@ class FriendFace extends StatelessWidget {
       child: Image.asset('assets/creatures/$id/avatar.webp',
           cacheWidth: px,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Image.asset('assets/friends_preview/$id.webp', cacheWidth: px, fit: BoxFit.cover, errorBuilder: (_, _, _) => badge())),
+          errorBuilder: (_, _, _) => badge()),
     );
   }
 }

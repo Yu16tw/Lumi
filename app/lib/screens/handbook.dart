@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/study.dart';
 import '../core/bonds.dart';
 import '../island/friend_brain.dart';
 import '../core/cues.dart';
@@ -119,7 +120,7 @@ class _HandbookScreenState extends State<HandbookScreen> {
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text('學院手冊',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: Wood.pageTitle),
                 ),
                 IconButton(
                   key: const Key('handbook-atlas'),

@@ -43,7 +43,7 @@ class _YearbookScreenState extends State<YearbookScreen> {
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('雲島年鑑', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                    Text('雲島年鑑', style: Wood.pageTitle),
                     Text('把這個月的小事收成一頁', style: TextStyle(fontSize: 12, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
                   ]),
                 ),

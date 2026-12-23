@@ -50,8 +50,6 @@ class Bundle {
 /// night split so that late-night friends have their own window.
 enum Period { dawn, day, dusk, night, late }
 
-const periodNames = <Period, String>{Period.dawn: '晨曦', Period.day: '白天', Period.dusk: '黃昏', Period.night: '夜晚', Period.late: '深夜'};
-
 Period periodOfHour(int h) {
   if (h >= 5 && h < 8) return Period.dawn;
   if (h >= 8 && h < 17) return Period.day;

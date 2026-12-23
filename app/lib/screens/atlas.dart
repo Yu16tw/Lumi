@@ -104,7 +104,7 @@ class _AtlasScreenState extends State<AtlasScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('雲海圖鑑',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Lumi.ink)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: Wood.pageTitle),
                     if (pages != null)
                       Text('已點亮 $lit / ${pages.length} 頁',
                           key: const Key('atlas-count'),

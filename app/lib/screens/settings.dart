@@ -119,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 Row(children: [
                   RoundBack(onTap: () => Navigator.of(context).pop()),
                   const SizedBox(width: 12),
-                  const Text('設定與收藏', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  const Text('設定與收藏', style: Wood.pageTitle),
                 ]),
                 const SizedBox(height: 10),
                 NoteCard(

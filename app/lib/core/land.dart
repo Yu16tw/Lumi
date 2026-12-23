@@ -91,9 +91,6 @@ int zoneCost(String id, Set<String> unlocked) {
 
 // ---------------------------------------------------------------- the coast
 
-/// Cells the rim may reach beyond the outermost squares.
-const kRimMost = 7;
-
 /// The coast as one closed line in grid coordinates, clockwise on the grid. It
 /// runs around all squares without touching one, rounds every corner and swings
 /// a little in and out.

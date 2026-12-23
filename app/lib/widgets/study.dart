@@ -19,9 +19,31 @@ class Wood {
   static const rose = Color(0xFFB0705F);
   static const line = Color(0xFFCBB083);
 
-  /// The corner cut of cards and of buttons.
-  static const card = 9.0, button = 6.0;
+  /// The corner cut of cards, of buttons and of small plates.
+  static const card = 9.0, button = 6.0, chip = 5.0;
+
+  /// Words that warn, dark enough to read on parchment.
+  static const danger = Color(0xFF9A4F3F);
+
+  /// Something finished: its wash, its edge and its words.
+  static const doneWash = Color(0xFFE8EEDB), doneEdge = Color(0xFFB4C395), doneInk = Color(0xFF55693A);
+
+  /// A button that cannot be pressed yet.
+  static const off = Color(0xFFE8DABF), offInk = Color(0xFF7E6A57);
+
+  /// The name at the top of a page, and the line under it.
+  static const pageTitle = TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Lumi.ink, height: 1.25, letterSpacing: 1);
+  static const pageSub = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Lumi.inkSoft, height: 1.4);
 }
+
+/// Two soft layers: a close one where the plate touches the desk and a wide,
+/// faint one around it.
+List<BoxShadow> studyShadows([double lift = 1]) => [
+      if (lift > 0) ...[
+        BoxShadow(color: Wood.walnutDeep.withValues(alpha: 0.12), blurRadius: 3 * lift, offset: Offset(0, 1.5 * lift)),
+        BoxShadow(color: Wood.walnutDeep.withValues(alpha: 0.11), blurRadius: 16 * lift, offset: Offset(0, 6 * lift)),
+      ],
+    ];
 
 /// A frame with cut corners, a second fine line inside and brass corner ticks.
 class StudyBorder extends OutlinedBorder {
@@ -93,13 +115,22 @@ class StudyBorder extends OutlinedBorder {
 ShapeDecoration studyPaper({Color color = Wood.paper, Color edge = Wood.walnut, double cut = Wood.card, bool inner = true, double lift = 1}) => ShapeDecoration(
       color: color,
       shape: StudyBorder(cut: cut, inner: inner, side: BorderSide(color: edge, width: 1.2)),
-      shadows: [if (lift > 0) BoxShadow(color: Wood.walnutDeep.withValues(alpha: 0.18), blurRadius: 10 * lift, offset: Offset(0, 4 * lift))],
+      shadows: studyShadows(lift),
     );
+
+/// A small plate inside a card or on a page: thin edge, hardly any shadow.
+ShapeDecoration studyTile(Color color, {Color edge = Wood.line, double lift = 0.35}) =>
+    studyPaper(color: color, edge: edge, cut: Wood.chip, inner: false, lift: lift);
 
 /// Everything Material draws by itself: buttons, dialogs, sheets, fields, chips.
 ThemeData studyTheme() {
   const button = BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Wood.button)));
   const thin = BorderSide(color: Wood.walnut, width: 1);
+  // from the theme's own lettering, so buttons and dialogs keep its typeface
+  final type = ThemeData.light().textTheme;
+  final label = type.labelLarge!.copyWith(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.4);
+  WidgetStateProperty<BorderSide> edge() =>
+      WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? const BorderSide(color: Wood.line) : thin);
   final scheme = ColorScheme.fromSeed(seedColor: Wood.walnut, surface: Wood.paper).copyWith(
     primary: Wood.walnut,
     onPrimary: Wood.paper,
@@ -120,22 +151,33 @@ ThemeData studyTheme() {
     surfaceContainerHighest: Wood.paperDeep,
   );
   OutlineInputBorder field(Color c, [double w = 1]) =>
-      OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: BorderSide(color: c, width: w));
+      OutlineInputBorder(borderRadius: BorderRadius.circular(Wood.button), borderSide: BorderSide(color: c, width: w));
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: Lumi.cream,
     textTheme: ThemeData.light().textTheme.apply(bodyColor: Lumi.ink, displayColor: Lumi.ink),
     dividerTheme: const DividerThemeData(color: Wood.line, thickness: 1),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: button)),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: button, side: thin)),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: button, side: thin, foregroundColor: Wood.walnutDeep)),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: button, foregroundColor: Wood.walnut)),
+    // one voice for every button: the same lettering, a plate that casts a
+    // little shade and settles when pressed
+    filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: button, textStyle: label, disabledBackgroundColor: Wood.off, disabledForegroundColor: Wood.offInk).copyWith(
+            elevation: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) || s.contains(WidgetState.pressed) ? 0.0 : 1.5),
+            shadowColor: const WidgetStatePropertyAll(Wood.walnutDeep))),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: button, side: thin, textStyle: label)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: button, textStyle: label, foregroundColor: Wood.walnutDeep, disabledForegroundColor: Wood.offInk)
+            .copyWith(side: edge())),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: button, textStyle: label, foregroundColor: Wood.walnut)),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(shape: button)),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: Wood.walnut, foregroundColor: Wood.paper, shape: button),
     chipTheme: const ChipThemeData(
         backgroundColor: Wood.paper, selectedColor: Wood.paperDeep, shape: button, side: BorderSide(color: Wood.line), checkmarkColor: Wood.walnut),
-    dialogTheme: const DialogThemeData(backgroundColor: Wood.paper, shape: StudyBorder(cut: 12)),
+    dialogTheme: DialogThemeData(
+        backgroundColor: Wood.paper,
+        shape: StudyBorder(cut: 12),
+        titleTextStyle: type.titleLarge!.copyWith(fontSize: 20, fontWeight: FontWeight.w900, color: Lumi.ink, height: 1.35),
+        contentTextStyle: type.bodyMedium!.copyWith(fontSize: 14, color: Lumi.inkSoft, height: 1.55)),
     bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Wood.paper, modalBackgroundColor: Wood.paper, shape: StudyBorder(cut: 14)),
     popupMenuTheme: const PopupMenuThemeData(color: Wood.paper, shape: StudyBorder(cut: 6, inner: false)),
     snackBarTheme: const SnackBarThemeData(backgroundColor: Wood.walnutDeep, contentTextStyle: TextStyle(color: Wood.paper), shape: button),

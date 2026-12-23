@@ -207,7 +207,7 @@ class _BondRewardsPanelState extends State<BondRewardsPanel> {
       key: Key('bond-${k.name}-${open ? 'open' : 'locked'}'),
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(open ? Icons.card_giftcard_rounded : Icons.lock_rounded, size: 18, color: open ? const Color(0xFFB0705F) : const Color(0xFFB3A7C2)),
+        Icon(open ? Icons.card_giftcard_rounded : Icons.lock_rounded, size: 18, color: open ? Wood.rose : Wood.offInk),
         const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

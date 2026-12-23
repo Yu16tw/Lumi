@@ -11,8 +11,6 @@ import 'rules.dart';
 /// slows things down: it draws from exactly the same content.
 enum Rhythm { standard, relaxed }
 
-const rhythmNames = <Rhythm, String>{Rhythm.standard: '標準（30 分／1 小時／2 小時）', Rhythm.relaxed: '悠閒（1 小時／2 小時／4 小時）'};
-
 enum Beat { find, gift, mail }
 
 int beatMs(Beat b, Rhythm r) =>
