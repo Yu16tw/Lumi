@@ -81,7 +81,7 @@ class Prefs {
       // 1.4.0, second part: comfort, map, island guide, medicine notice
       await def('reduced_motion', false);
       await def('high_contrast', false);
-      await def('minimap_open', true);
+      await def('minimap_open', false);
       await def('tour_step', 0);
       await def('med_notice_seen', false);
     }
@@ -168,7 +168,7 @@ class Prefs {
   bool get boldMarks => sp.getBool('bold_marks') ?? false;
   Future<void> setBoldMarks(bool v) => sp.setBool('bold_marks', v);
 
-  bool get minimapOpen => sp.getBool('minimap_open') ?? true;
+  bool get minimapOpen => sp.getBool('minimap_open') ?? false;
   Future<void> setMinimapOpen(bool v) => sp.setBool('minimap_open', v);
 
   /// Step of the island guide, 0..3; [tourDone] when finished or skipped.

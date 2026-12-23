@@ -6,6 +6,11 @@
 
 ---
 
+- 2026-12-23：前 3 分鐘與爽感回饋（審查 Top 10 第 3、4、8 項，分支 `claude/project-thread-p4xtt4`，基於 v1.5，尚未併回 `feat/v1.5-living-world`）。
+  - 只有全新遊戲：首次進島 5 秒運鏡（雲海全島→南側廣場與飛瀑，點一下跳過）；雲屋一開始就能收成、第一顆雲朵糖 10 秒、訂單板第一張是露米婭的；導引走「收成→合成→交單→擺上島」，期間只留需要的按鈕。進度存在 `economy_state` 的 `first_loop`，沒有改資料庫結構；老玩家不受影響。
+  - 小地圖新安裝預設收合；首頁手冊提示移到標題下方。
+  - 升級、交單、開新區、完成提醒有光圈、星塵與跳動數字（資源列也會滾動）；「減少動態」開啟時只顯示文字。慶典音效未加（由音效那條提供）。
+  - `dart analyze lib test` 0 errors 0 warnings、`flutter test` 全過（新增 `test/first_loop_test.dart`）。**實機手感、動畫流暢度與效能未測。**
 - 2026-12-23：精品標準審查寫好了，見 [audit_top10_standard.md](audit_top10_standard.md)（只有文件，沒有改程式；依程式碼與截圖判斷，未上實機）。最先要補：提醒權限只在設定頁才會詢問、打包版大多沒有聲音、前 3 分鐘走不完一次循環。
 - 2026-12-23：中文文筆潤飾（`feat/v1.5-living-world`）。風格準則 [writing_style_guide.md](writing_style_guide.md)；潤飾角色台詞、故事、信件、小劇場與介面文案；新增 100 棟建築＋18 種合成物短文（`core/flavor.dart`，手冊與建築面板顯示）。故事、數值、ID 不變；`dart analyze lib test` 0 errors、`flutter test` 440 項全過；畫面未目視。
 
