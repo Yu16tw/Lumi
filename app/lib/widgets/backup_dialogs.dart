@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/backup.dart';
 import '../core/backup_code.dart';
+import '../core/backup_crypto.dart';
 import '../data.dart';
 
 const _private = '備份裡有你的提醒和手札內容，請只貼給自己，不要公開分享。';
@@ -131,4 +133,149 @@ class BackupPreviewDialog extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Before a file export: the privacy reminder, and a password if wanted.
+/// Returns null when cancelled; an empty string means "no password".
+class BackupExportDialog extends StatefulWidget {
+  const BackupExportDialog({super.key});
+  @override
+  State<BackupExportDialog> createState() => _BackupExportDialogState();
+}
+
+class _BackupExportDialogState extends State<BackupExportDialog> {
+  final _one = TextEditingController(), _two = TextEditingController();
+  bool _lock = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _one.dispose();
+    _two.dispose();
+    super.dispose();
+  }
+
+  void _go() {
+    if (!_lock) return Navigator.pop(context, '');
+    if (_one.text.length < kMinPassword) return setState(() => _error = '密碼至少要 $kMinPassword 個字');
+    if (_one.text != _two.text) return setState(() => _error = '兩次輸入的密碼不一樣，再看一下就好');
+    Navigator.pop(context, _one.text);
+  }
+
+  Widget _field(Key key, TextEditingController c, String label) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: TextField(
+            key: key,
+            controller: c,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(labelText: label)),
+      );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        key: const Key('backup-export-dialog'),
+        scrollable: true,
+        title: const Text('匯出備份'),
+        content: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          const Text('備份裡有你的提醒、藥物資訊和手札。請收在只有你看得到的地方，不要公開分享或傳到群組。',
+              key: Key('backup-privacy'), style: TextStyle(height: 1.5, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            key: const Key('backup-lock'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('用密碼保護這份備份（選用）'),
+            value: _lock,
+            onChanged: (v) => setState(() {
+              _lock = v ?? false;
+              _error = null;
+            }),
+          ),
+          if (_lock) ...[
+            _field(const Key('backup-pw'), _one, '密碼'),
+            _field(const Key('backup-pw2'), _two, '再輸入一次'),
+            const SizedBox(height: 8),
+            const Text('LUMI 不會記下密碼，忘記了就打不開這份備份。請寫在安全的地方。',
+                style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft, height: 1.5)),
+          ],
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_error!, style: const TextStyle(color: Color(0xFFC0607E), fontWeight: FontWeight.w700)),
+            ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+          FilledButton(key: const Key('backup-do-export'), onPressed: _go, child: const Text('匯出')),
+        ],
+      );
+}
+
+/// Asks for the password until it opens the file or the user gives up.
+/// Returns the plain JSON.
+class BackupUnlockDialog extends StatefulWidget {
+  final String text;
+  const BackupUnlockDialog({super.key, required this.text});
+  @override
+  State<BackupUnlockDialog> createState() => _BackupUnlockDialogState();
+}
+
+class _BackupUnlockDialogState extends State<BackupUnlockDialog> {
+  final _pw = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _pw.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final json = await decryptBackup(widget.text, _pw.text);
+      if (mounted) Navigator.pop(context, json);
+    } on BackupError catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        key: const Key('backup-unlock-dialog'),
+        scrollable: true,
+        title: const Text('這份備份有密碼'),
+        content: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+              key: const Key('backup-unlock-pw'),
+              controller: _pw,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              onSubmitted: (_) => _open(),
+              decoration: const InputDecoration(labelText: '匯出時設定的密碼')),
+          if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: Text('解鎖中，請稍等一下…')),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_error!, key: const Key('backup-unlock-error'), style: const TextStyle(color: Color(0xFFC0607E), height: 1.5)),
+            ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+          FilledButton(key: const Key('backup-unlock'), onPressed: _busy ? null : _open, child: const Text('解鎖')),
+        ],
+      );
 }
