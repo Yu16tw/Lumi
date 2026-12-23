@@ -121,6 +121,11 @@ class Prefs {
   bool get islandNotices => sp.getBool('island_notices') ?? false;
   Future<void> setIslandNotices(bool v) => sp.setBool('island_notices', v);
 
+  /// Show the next reminder's title on the Android home screen widget. Off until
+  /// asked for, and never carried to another device with a backup.
+  bool get widgetTitles => sp.getBool('widget_titles') ?? false;
+  Future<void> setWidgetTitles(bool v) => sp.setBool('widget_titles', v);
+
   /// 'standard' (30 m / 1 h / 2 h) or 'relaxed' (1 h / 2 h / 4 h).
   String get islandRhythm => sp.getString('island_rhythm') ?? 'standard';
   Future<void> setIslandRhythm(String v) => sp.setString('island_rhythm', v);
