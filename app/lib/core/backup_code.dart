@@ -43,6 +43,7 @@ Map<String, dynamic> readBackup(String text) {
   try {
     if (!t.startsWith('{')) {
       final code = t.replaceAll(RegExp(r'\s'), '');
+      if (code.startsWith('LUMITOUR1.')) throw BackupError('這是朋友的空島分享碼，不是備份。請到空島的「更多」→「拜訪朋友的島」貼上');
       if (!code.startsWith(kCodeHead)) throw BackupError('這不是 LUMI 的備份碼或備份檔');
       final packed = base64Url.decode(base64Url.normalize(code.substring(kCodeHead.length)));
       t = utf8.decode(const GZipDecoder().decodeBytes(packed, verify: true, maxOutputSize: kMaxUnpackedBytes));

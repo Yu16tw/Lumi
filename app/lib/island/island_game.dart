@@ -433,6 +433,9 @@ class IslandGame extends FlameGame {
   // ---- postcard camera
   /// Only the island itself: no bubbles, labels, finds or ranges.
   bool photoMode = false;
+
+  /// Looking at somebody else's island: no price signs on the clouds.
+  bool sightseeing = false;
   CreatureActor? _posing;
   (double, double)? _posingFrom;
 
@@ -1695,7 +1698,7 @@ class IslandGame extends FlameGame {
       final z = zoneXY(e.key), path = _zonePath(z.zx, z.zy, grow: 0.6);
       _drawCloudSea(canvas, path.getBounds(), path, 1, dissolve: e.value, key: e.key);
     }
-    if (photoMode) return;
+    if (photoMode || sightseeing) return;
     for (final id in allZones()) {
       if (grid.unlocked.contains(id)) continue;
       final z = zoneXY(id);
