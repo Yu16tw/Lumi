@@ -8,7 +8,7 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-from ... import face as F
+from ... import candy, face as F
 from ... import fur, geo, kit as K
 from ... import ultra as U
 from ...ultra import lin
@@ -286,6 +286,15 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
     hand = U.velvet("LumHand", "#B5713C", grain=0.35, sss=0.4, sss_radius=(1.0, 0.45, 0.25), rough=0.6)
     orb = Vector((0.0, -0.760, 0.560))
     arms = {}
+
+    def plume(seed_, n):
+        """Plush of the flight feathers: every feather its own brown, pale at the tip."""
+        tone = np.random.default_rng(seed_).random(n)[:, None]
+
+        def col(t, i):
+            k = fur.smoothstep(0.55, 0.95, t)[:, None]
+            return U.lin(DK) * (1 - tone[i]) + U.lin(BR) * tone[i], (U.lin(BR) * (1 - tone[i]) + U.lin(BRT) * tone[i]) * (1 - k) + U.lin("#FBEDD6") * k
+        return col
     for s in (-1, 1):
         at = orb + Vector((s * 0.215, 0.055, 0.010))
         P_ = [Vector((s * 0.50, 0.04, 0.86)), Vector((s * 0.62, -0.16, 0.66)), Vector((s * 0.50, -0.46, 0.565)), at + Vector((s * 0.075, 0.10, 0.0))]
@@ -317,6 +326,8 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
                 f.data.materials.append(fm)
                 blades.append(f)
         rg.decal(blades, tol=0.12)
+        if candy.on() and not rg.hero():
+            af += candy.down(rg, f"FlightDown{s}", blades, plume(37 + s, len(blades)))
         hd = K.paw(f"LumHand{s}", at, (-s * 0.78, -0.62, 0.05), (s * 0.45, -0.75, 0.5), 0.066, 4, hand, long=0.66, fan=0.42, curl=0.50, claw=claw, claw_len=0.34)
         rg.decal(hd)
         hz = K.fuzz(rg, [o for o in hd if "Palm" in o.name], U.cols("#A5622E", "#E2A565"), length=0.022, lift=0.4)
@@ -334,6 +345,8 @@ def build(pose="idle", expr=None, seed=411, hair_scale=1.0, props=True):
         f = U.leaf(f"LumTailF{i}", r0, r0 + Vector((q * 0.45, 0.62, -0.42)).normalized() * 0.42, 0.062, normal=(q, 0.4, 1), cup=0.15, sharp=0.8)
         f.data.materials.append(fm)
         tl.append(f)
+    if candy.on() and not rg.hero():
+        tl += candy.down(rg, "TailDown", list(tl), plume(41, len(tl)))
     rg.joint("Tail", (0, 0.46, 0.34), tl, "body", "x", 7.0)
 
     # ---------------------------------------------------------------- daisy, leaves, twig circlet, felt button

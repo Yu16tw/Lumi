@@ -38,7 +38,8 @@ HIGHLIGHTS = ((-0.30, 0.36, 0.25, 1.10), (0.34, -0.36, 0.11, 1.0))      # one bi
 CALM = 0.45                          # contrast that is left in the feather and patch pattern the picture does not show
 HUE = 0.75                           # share of the picture's coat hue in the coat it does not show
 FAR = (-0.045, -0.006, -0.003)        # OKLab shift of the coat seen only from other sides: the even light turns it salmon and flat
-PLUME = (-0.055, -0.013, 0.000)       # same for feather blades
+PLUME = (-0.050, -0.022, 0.002)       # same for feather blades
+VIVID = dict(fiona=dict(limit=0.17, tint=0.45))      # coats whose colour is who they are: orange stays orange
 TOP, GAMMA, CHROMA, LIMIT, TINT = 0.955, 0.90, 1.30, 0.115, 0.038
 _M1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]])
 _M2 = np.array([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]])
@@ -73,15 +74,16 @@ class Tone:
     def __init__(self, fid, coat, alpha):
         L = lab(coat[alpha > 0.5].astype(np.float64))[:, 0]
         self.lo, self.hi = np.percentile(L, 2), np.percentile(L, 98)
-        self.hue = np.zeros(2)
+        self.hue, self.vivid = np.zeros(2), VIVID.get(fid, {})
         self.floor = FLOOR.get(fid, 0.56) + (on() or {}).get("floor", 0.0)
 
     def curve(self, o):
         t = np.clip((o[..., 0] - self.lo) / (self.hi - self.lo), 0, 1)
         a, b = o[..., 1] * CHROMA, o[..., 2] * CHROMA
         c = np.hypot(a, b)
-        k = LIMIT * np.tanh(c / LIMIT) / np.maximum(c, 1e-6)
-        s = (1 - t) ** 1.6 * TINT / 0.05                              # shadows drift to mauve and dusty rose
+        limit = self.vivid.get("limit", LIMIT)
+        k = limit * np.tanh(c / limit) / np.maximum(c, 1e-6)
+        s = (1 - t) ** 1.6 * TINT / 0.05 * self.vivid.get("tint", 1.0)      # shadows drift to mauve and dusty rose
         return np.stack([self.floor + (TOP - self.floor) * t ** GAMMA, a * k * (1 - 0.35 * s) + 0.030 * s, b * k * (1 - 0.75 * s) - 0.012 * s], -1)
 
     def colour(self, rgb):
@@ -217,9 +219,52 @@ FUR = dict(sheen=0.85, roughness=0.55, radial=0.95, ambient=0.46, coat=0.0)
 STRAND = (0.98, 1.02)
 GLOW = 0.60                          # night layer: on the paler coat the old strength burns out
 BALANCE = (0.79, 0.945, 1.03)      # the plush material under this light turns pastels salmon; measured on lumia, taken out of the picture
-BALANCES = dict(nimo=(0.88, 0.955, 0.92), chichiro=(0.79, 0.965, 0.95))    # less blue and pink, or they lose their own colour
+BALANCES = dict(fiona=(0.90, 0.945, 0.90), nimo=(0.88, 0.955, 0.92), chichiro=(0.79, 0.965, 0.95))    # less blue and pink, or they lose their own colour
 ASLEEP = ("nimo",)                    # the picture itself shows closed eyes: they stay as they are
 LIGHT = dict(key=330, fill=300, world=1.15, key_col="#FFF0DC", fill_col="#DDD0F6", sky="#EFE6FA", ground="#F6E0EC", rim_l="#FFE6EE", rim_r="#F3E4FF", top_col="#FFF0F0")
+
+
+def down(rg, name, blades, colours):
+    """Feather blades seen from behind: short plush along each blade instead of a bare flat leaf.
+    colours(t, blade number) -> root, tip colours (N,3)."""
+    import bpy
+    from scipy.spatial import cKDTree
+    from . import geo
+    vs, fs, tt, ax, no = [], [], [], [], []
+    for i, b in enumerate(blades):
+        n = len(b.data.vertices)
+        co, t = np.empty(n * 3), np.empty(n, np.float32)
+        b.data.vertices.foreach_get("co", co)
+        b.data.attributes["wt"].data.foreach_get("value", t)
+        co, base = co.reshape(-1, 3), sum(map(len, vs))
+        quads = [tuple(base + v for v in f.vertices) for f in b.data.polygons]
+        nz = np.mean([f.normal[:] for f in b.data.polygons], 0)
+        fs += quads if nz @ (co.mean(0)) > 0 else [q[::-1] for q in quads]      # plush on the outer side
+        d = co[-1] - co[0]
+        vs.append(co)
+        tt.append(t)
+        ax.append(np.tile(d / np.linalg.norm(d), (n, 1)))
+        no.append(np.full(n, i))
+    co, tt, ax, no = np.concatenate(vs), np.concatenate(tt), np.concatenate(ax), np.concatenate(no)
+    me = bpy.data.meshes.new(name + "Blades")
+    me.from_pydata(co.tolist(), [], fs)
+    ob = bpy.data.objects.new(name + "Blades", me)
+    geo.link(ob)
+    tree = cKDTree(co)
+    axis = co[no.searchsorted(no)]                                      # root of the blade of every vertex
+
+    def comb(p, n):
+        i = tree.query(p)[1]
+        side = p - axis[i]
+        side -= ax[i] * (side * ax[i]).sum(1, keepdims=True)           # barbs lean away from the shaft
+        return ax[i] + side * 9.0
+
+    def col(p, n, rng):
+        i = tree.query(p)[1]
+        return colours(tt[i], no[i])
+    out = rg.coat(ob, name, col, comb, 0.060, under=1500 * len(blades), locks=14 * len(blades), strands=30, spread=0.014, lift=0.22)
+    bpy.data.objects.remove(ob)
+    return out
 
 
 def finish(fid):
@@ -238,7 +283,7 @@ def finish(fid):
         def put(sock):
             v = sock.default_value
             c = tone.colour(np.array(v[:3])[None])[0]
-            v[:3] = c if mean is None else np.clip(far(tone.near(mean) + (c - mean) * 0.85, PLUME), 0, 1)
+            v[:3] = c if mean is None else np.clip(far(tone.near(mean) + (c - mean) * CALM, PLUME), 0, 1)
         for i in mixes:
             put(i)
         for n in m.node_tree.nodes:
