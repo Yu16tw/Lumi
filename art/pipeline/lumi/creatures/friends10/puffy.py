@@ -8,7 +8,7 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-from ... import face as F
+from ... import candy, face as F
 from ... import fur, geo, kit as K
 from ... import ultra as U
 from ...ultra import lin
@@ -36,7 +36,7 @@ LIGHT = dict(key=396, fill=72, rim=1400, top=324, world=0.3, key_col="#FFEBD0", 
              rim_l="#FFD8A4", rim_r="#FFE0B4", top_col="#FFF2DE", sky="#EEF0FF", ground="#EFD8B8")
 
 
-def _crown(SF, H):
+def _crown(SF, H, high=0.098):
     """Flower garland that leans over one ear: three blue five-petal blooms, one
     white jasmine, buds, berries and a cushion of small leaves."""
     blue = K.blade_mat("PufBlue", "#4A72C4", "#8FB2EC", glow=0.04, alpha=1.0, vein=0.05, edge=0.30)
@@ -48,7 +48,7 @@ def _crown(SF, H):
     base = []
     for d in path:                                                # follow the head surface
         q, n = SF.cast(H, d)
-        base.append((q + n * 0.098, n))
+        base.append((q + n * high, n))
     obs.append(K.tube("PufVine", [b[0] for b in base], 0.0105, K.mat("PufVineM", "#7A7A48", rough=0.6), radii=None))
     rnd = np.random.default_rng(6)
     for i in range(210):
@@ -160,7 +160,7 @@ def build(pose="idle", expr=None, seed=611, hair_scale=1.0, props=True):
                      density=lambda p, n: fur.smoothstep(-0.55, -0.10, n[:, 1] + 0.0 * p[:, 0]) + (np.hypot(p[:, 0], p[:, 2] - 0.15) > 0.125))
         M_ = Matrix.Translation(rg.H + Vector((s * 0.440, 0.03, 0.340))) @ Euler((math.radians(-6), math.radians(s * 40), math.radians(-s * 12))).to_matrix().to_4x4()
         rg.joint(f"Ear{s}", (0, 0, 0), [e] + ef, "head", "y", s * 7.0, to=M_)
-    cr = _crown(rg.surf(head), rg.H)
+    cr = _crown(rg.surf(head), rg.H, 0.040 if candy.on() and rg.fit and rg.fit.mode != "hero" else 0.098)     # rests on the shorter plush, also seen from behind
     rg.add("head", cr)
     rg.relief("crown", "head", cr, lift=0.03, bulge=0.07)
 
