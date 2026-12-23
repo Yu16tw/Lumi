@@ -222,6 +222,8 @@ class _Pop {
 /// about 13 MB of them outside this cache.
 const kWebPictureBytes = 80 << 20;
 
+const kOpeningZoom = 0.8, kOpeningSeconds = 5.0;
+
 class IslandGame extends FlameGame {
   IslandGame({
     required this.catalog,
@@ -516,7 +518,42 @@ class IslandGame extends FlameGame {
   }
 
   /// A finger on the island takes over from wherever the camera is now.
-  void stopGlide() => _glide = null;
+  void stopGlide() {
+    _glide = null;
+    _opening = false;
+  }
+
+  bool _opening = false;
+
+  /// The first look at the island is still under way; a tap ends it.
+  bool get inOpening => _opening;
+
+  /// Very first visit: from high above the whole island, gently down to the
+  /// square at (gx, gy) with the south cliffs below it. With fewer moving
+  /// things the camera simply starts there.
+  void openingShot(double gx, double gy, {double toZoom = kOpeningZoom, double lower = 0}) {
+    final to = gridToWorld(gx, gy) + Offset(0, lower / toZoom);
+    final z = toZoom.clamp(kMinZoom, kMaxZoom);
+    if (calm) {
+      cam = to;
+      zoom = z;
+      return;
+    }
+    cam = coastBounds.center; // the whole island in the clouds
+    zoom = kMinZoom;
+    _glide = CameraGlide(from: cam, to: to, fromZoom: zoom, toZoom: z, seconds: kOpeningSeconds);
+    _glideT = 0;
+    _opening = true;
+  }
+
+  void skipOpening() {
+    final g = _glide;
+    if (!_opening || g == null) return;
+    cam = g.to;
+    zoom = g.toZoom;
+    stopGlide();
+    changes.value++;
+  }
 
   /// Walking in: from a little further out to where the player left off.
   void arrive() {
@@ -708,7 +745,13 @@ class IslandGame extends FlameGame {
       final (at, z) = glide.at(calm ? glide.seconds : _glideT);
       cam = at;
       zoom = z;
-      if (calm || _glideT >= glide.seconds) _glide = null;
+      if (calm || _glideT >= glide.seconds) {
+        _glide = null;
+        if (_opening) {
+          _opening = false;
+          changes.value++;
+        }
+      }
     }
     for (final p in _pops) {
       p.age += dt;

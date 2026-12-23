@@ -174,3 +174,198 @@ class _MotePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _MotePainter old) => old.t != t;
 }
+
+/// A number that hops and rolls to its new value. With "fewer moving things"
+/// it simply changes.
+class RollingNumber extends StatefulWidget {
+  const RollingNumber(this.value, {super.key, required this.builder, this.from});
+  final int value;
+
+  /// Starts rolling from here when first shown.
+  final int? from;
+  final Widget Function(int value) builder;
+
+  @override
+  State<RollingNumber> createState() => _RollingNumberState();
+}
+
+class _RollingNumberState extends State<RollingNumber> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700), value: 1);
+  late int _from = widget.from ?? widget.value;
+  bool _started = false;
+
+  int get _shown => _from + ((widget.value - _from) * Curves.easeOutCubic.transform(_c.value)).round();
+
+  void _roll() {
+    if (MediaQuery.disableAnimationsOf(context) || _from == widget.value) {
+      _c.value = 1;
+    } else {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _roll();
+    }
+  }
+
+  @override
+  void didUpdateWidget(RollingNumber old) {
+    super.didUpdateWidget(old);
+    if (old.value == widget.value) return;
+    _from = _c.isAnimating ? _from + ((old.value - _from) * Curves.easeOutCubic.transform(_c.value)).round() : old.value;
+    _roll();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) => Transform.scale(scale: 1 + 0.16 * math.sin(math.pi * _c.value), child: widget.builder(_shown)),
+      );
+}
+
+/// Soft rings of light and a little stardust, once. Draws nothing with
+/// "fewer moving things".
+class HaloBurst extends StatefulWidget {
+  const HaloBurst({super.key, this.color = const Color(0xFFF8E4A8), this.onDone, this.child});
+  final Color color;
+  final VoidCallback? onDone;
+  final Widget? child;
+
+  static const duration = Duration(milliseconds: 1500);
+
+  @override
+  State<HaloBurst> createState() => _HaloBurstState();
+}
+
+class _HaloBurstState extends State<HaloBurst> with SingleTickerProviderStateMixin {
+  // the words of a celebration must stay readable even when the system
+  // shortens animations
+  late final AnimationController _c = AnimationController(vsync: this, duration: HaloBurst.duration, animationBehavior: AnimationBehavior.preserve);
+  bool _started = false, _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    if (_started) return;
+    _started = true;
+    _c.forward().whenComplete(() => widget.onDone?.call());
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _still
+      ? widget.child ?? const SizedBox.shrink()
+      : CustomPaint(key: const Key('halo-burst'), painter: HaloPainter(_c, widget.color), child: widget.child);
+}
+
+class HaloPainter extends CustomPainter {
+  HaloPainter(this.t, this.color) : super(repaint: t);
+  final Animation<double> t;
+  final Color color;
+
+  static const stars = 18;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = t.value;
+    if (v <= 0 || v >= 1) return;
+    final c = size.center(Offset.zero), reach = math.max(90.0, size.shortestSide * 0.7);
+    for (var i = 0; i < 2; i++) {
+      final k = ((v - i * 0.16) / 0.75).clamp(0.0, 1.0);
+      if (k <= 0 || k >= 1) continue;
+      final r = reach * Curves.easeOutCubic.transform(k);
+      canvas.drawCircle(
+          c,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 14 * (1 - k) + 2
+            ..color = color.withValues(alpha: 0.7 * (1 - k))
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    }
+    final e = Curves.easeOutCubic.transform(v);
+    const tints = [Color(0xFFF8E4A8), Color(0xFFD9C9F2), Color(0xFFF4D7E5), Color(0xFFD9EBDD)];
+    for (var i = 0; i < stars; i++) {
+      final a = i * 2.39996, far = reach * (0.55 + 0.45 * ((i * 37) % 10) / 10);
+      final at = c + Offset(math.cos(a) * far * e, math.sin(a) * far * e + 26 * v * v);
+      _star(canvas, at, (3.5 + (i % 3) * 1.6) * (1 - v), tints[i % tints.length].withValues(alpha: 1 - v * v));
+    }
+  }
+
+  static void _star(Canvas canvas, Offset at, double r, Color color) {
+    final path = Path()..moveTo(at.dx, at.dy - r * 2);
+    for (var i = 1; i < 8; i++) {
+      final a = -math.pi / 2 + i * math.pi / 4, d = i.isEven ? r * 2 : r * 0.7;
+      path.lineTo(at.dx + math.cos(a) * d, at.dy + math.sin(a) * d);
+    }
+    canvas.drawPath(path..close(), Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(HaloPainter old) => old.color != color;
+}
+
+/// A short moment over the whole screen: a line of thanks, the starlight rolling
+/// up, rings and stardust. It takes no touches and leaves by itself. With
+/// "fewer moving things" only the words are shown.
+void celebrate(BuildContext context, {String? title, int? starlight, Widget Function(int value)? amount, Color color = const Color(0xFFF8E4A8)}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  late final OverlayEntry entry;
+  var gone = false;
+  void leave() {
+    if (gone) return;
+    gone = true;
+    entry.remove();
+  }
+
+  entry = OverlayEntry(
+    builder: (_) => IgnorePointer(
+      child: Align(
+        alignment: const Alignment(0, -0.35),
+        child: HaloBurst(
+          color: color,
+          onDone: leave,
+          child: SizedBox(
+            width: 260,
+            height: 200,
+            child: Center(
+              child: title == null
+                  ? null
+                  : Material(
+                      key: const Key('celebration'),
+                      color: const Color(0xF2FFF4E8),
+                      shape: const StadiumBorder(side: BorderSide(color: Color(0xFFF8E4A8), width: 2)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF5B4636))),
+                          if (starlight != null && amount != null) RollingNumber(starlight, from: 0, builder: amount),
+                        ]),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+}

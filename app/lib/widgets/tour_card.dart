@@ -20,20 +20,30 @@ const tourSteps = <TourStep>[
   TourStep('看看學院在忙什麼', '訂單板會有人想要你做的小禮物；星光手札可以記下今天的心情。選一個打開看看。', Icons.assignment_rounded),
 ];
 
+/// The first round of play of a new game. The first entry is the welcome gift.
+const loopSteps = <TourStep>[
+  TourStep('歡迎來到雲海空島', '學院幫你留了一份見面禮。收下後，我們一起做一顆雲朵糖。', Icons.card_giftcard_rounded),
+  TourStep('奶油雲屋有東西可以收了', '點一下雲屋就能收成，或讓我帶你收。', Icons.home_work_rounded),
+  TourStep('合成一顆雲朵糖', '到工坊按「合成」。第一顆只要 10 秒。', Icons.science_rounded),
+  TourStep('交給露米婭', '訂單板第一張就是露米婭的訂單，把雲朵糖交給她。', Icons.assignment_rounded),
+  TourStep('把雲屋擺上島', '收藏裡還有一間雲屋，挑個喜歡的地方放下。', Icons.add_location_alt_rounded),
+];
+
 class TourCard extends StatelessWidget {
   final int step;
+  final List<TourStep> steps;
   final VoidCallback onSkip;
 
   /// Buttons of the step: label, key, action.
   final List<(String, Key, VoidCallback)> actions;
   final bool gift;
-  const TourCard({super.key, required this.step, required this.onSkip, required this.actions, this.gift = false});
+  const TourCard({super.key, required this.step, required this.onSkip, required this.actions, this.gift = false, this.steps = tourSteps});
 
   @override
   Widget build(BuildContext context) {
-    final s = tourSteps[step];
+    final s = steps[step];
     return Container(
-      key: Key('tour-$step'),
+      key: Key(steps == loopSteps && step > 0 ? 'loop-$step' : 'tour-$step'),
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
@@ -54,7 +64,7 @@ class TourCard extends StatelessWidget {
           ]),
           const SizedBox(height: 6),
           Row(children: [
-            for (var i = 0; i < tourSteps.length; i++)
+            for (var i = 0; i < steps.length; i++)
               Container(
                 width: i == step ? 16 : 7,
                 height: 7,

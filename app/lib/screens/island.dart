@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../core/perf.dart';
 import '../core/cues.dart';
 import '../core/db.dart' show kStarterDone;
+import '../core/economy/first_loop.dart';
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
@@ -32,6 +33,7 @@ import '../core/themes.dart';
 import '../core/weather.dart';
 import '../data.dart';
 import '../island/island_game.dart';
+import '../widgets/fx.dart';
 import '../island/roaming.dart' show everyLine;
 import '../widgets/minimap.dart';
 import 'atlas.dart';
@@ -164,7 +166,13 @@ class _IslandScreenState extends State<IslandScreen> {
         ..season = store.prefs.festivalOn ? seasonOf(store.clock()) : null
         ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1)
         ..textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-      game.arrive();
+      if (_tour == 0 && await EconomyRepo(store.db, catalog, clock: store.clock).firstStep(store.db) == FirstStep.harvest) {
+        // the very first look: down from the clouds to the square by the south coast
+        final o = StarterLayout.originOf(snap.unlocked);
+        game.openingShot(23.0 + o.$1, 24.0 + o.$2, lower: MediaQuery.sizeOf(context).height * 0.18);
+      } else {
+        game.arrive();
+      }
       final seed = await _weatherSeed();
       if (!mounted) return;
       game.weatherOf = (forced) => weatherAt(store.clock(), seed, choice: weatherChoiceOf(store.prefs.weatherMode), forced: forced);
@@ -467,9 +475,15 @@ class _IslandScreenState extends State<IslandScreen> {
   // ------------------------------------------------------------ first visit
   bool get _touring => _tour < Prefs.tourDone;
 
+  FirstStep get _first => _life?.snap.first ?? FirstStep.none;
+
+  /// The guide of a new game: one round of play, with only what it needs on screen.
+  bool get _quiet => _touring && _first.running;
+
   /// Moves the guide on when the thing it talks about has happened.
   void _tourDid(int step) {
-    if (_tour != step) return;
+    // the first round follows what has happened in the game, not these steps
+    if (_tour != step || (step > 0 && _first.running)) return;
     _setTour(step + 1);
     cue(step + 1 == Prefs.tourDone ? Cue.levelUp : Cue.craftDone);
     if (step + 1 == Prefs.tourDone) _toast('引導完成！這座島是你的了，慢慢玩就好');
@@ -498,14 +512,77 @@ class _IslandScreenState extends State<IslandScreen> {
     if (near.isNotEmpty) g.flyTo(near.first.x, near.first.y);
   }
 
-  Widget _tourCard() => TourCard(
+  int? get _house {
+    for (final p in _game!.grid.placements.values) {
+      if (p.defId == 'cream_cloud_house') return p.id;
+    }
+    return null;
+  }
+
+  Future<void> _harvestFirst() async {
+    final id = _house;
+    if (id == null) return;
+    _game!.showBuilding(id);
+    await _harvest(id);
+  }
+
+  /// Build mode with the spare house already held over a free spot.
+  void _placeFirst() {
+    final def = _catalog!['cream_cloud_house']!, g = _game!;
+    _setBuild(true);
+    final c = worldToGrid(g.cam);
+    final cx = c.$1.floor(), cy = c.$2.floor();
+    for (var r = 0; r < 14; r++) {
+      for (var dy = -r; dy <= r; dy++) {
+        for (var dx = -r; dx <= r; dx++) {
+          if (math.max(dx.abs(), dy.abs()) != r || g.grid.check(def, cx + dx, cy + dy) != PlaceProblem.none) continue;
+          g.setGhost(def, x: cx + dx, y: cy + dy);
+          setState(() {});
+          return;
+        }
+      }
+    }
+    g.setGhost(def);
+    setState(() {});
+  }
+
+  Future<void> _firstRoundDone() async {
+    await _life!.act((r) => r.firstPlaced());
+    if (!mounted) return;
+    _setBuild(false);
+    _setTour(Prefs.tourDone);
+    cue(Cue.levelUp);
+    celebrate(context, title: '第一顆雲朵糖，完成！');
+    _toast('這座島是你的了，慢慢玩就好');
+  }
+
+  Widget _skipCard(int step, List<(String, Key, VoidCallback)> actions) => TourCard(
+        steps: loopSteps,
+        step: step,
+        onSkip: _skipTour,
+        actions: actions,
+      );
+
+  Widget _loopCard() => switch (_first) {
+        FirstStep.harvest => _skipCard(1, [('幫我收成', const Key('loop-harvest'), () => unawaited(_harvestFirst()))]),
+        FirstStep.craft || FirstStep.making => _skipCard(2, [('打開工坊', const Key('loop-workshop'), () => unawaited(_openWorkshop()))]),
+        FirstStep.deliver => _skipCard(3, [('打開訂單板', const Key('loop-orders'), () => unawaited(_openWorkshop(tab: 1)))]),
+        _ => _skipCard(4, [('帶我去擺放', const Key('loop-place'), _placeFirst)]),
+      };
+
+  void _skipTour() {
+    cue(Cue.closeSheet);
+    _setTour(Prefs.tourDone);
+    _toast('好的，想再看一次可以到「設定」重播引導');
+  }
+
+  Widget _tourCard() => _tour > 0 && _first.running
+      ? _loopCard()
+      : TourCard(
+        steps: _first.running ? loopSteps : tourSteps,
         step: _tour,
         gift: _tour == 0 && _welcome == true,
-        onSkip: () {
-          cue(Cue.closeSheet);
-          _setTour(Prefs.tourDone);
-          _toast('好的，想再看一次可以到「設定」重播引導');
-        },
+        onSkip: _skipTour,
         actions: switch (_tour) {
           0 => [(_welcome == true ? '收下見面禮' : '開始逛逛', const Key('tour-claim'), () => unawaited(_claimWelcome()))],
           1 => [('帶我去擺放', const Key('tour-build'), () => _setBuild(true))],
@@ -655,7 +732,10 @@ class _IslandScreenState extends State<IslandScreen> {
     cue(Cue.openSheet);
     if (tab == 1) _tourDid(3);
     await Navigator.of(context).push(fadeRoute(WorkshopScreen(life: _life!, tab: tab)));
-    if (mounted) _syncGame();
+    if (!mounted) return;
+    // a note from the workshop must not lie over the guide's button
+    if (_quiet) ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    _syncGame();
   }
 
   Future<void> _openMailbox() async {
@@ -682,6 +762,7 @@ class _IslandScreenState extends State<IslandScreen> {
     final g = _game;
     final r = _repo;
     if (g != null && r != null) {
+      g.skipOpening(); // never remember a place half way down
       final c = worldToGrid(g.cam);
       unawaited(r.saveCamera(c.$1, c.$2, g.zoom));
     }
@@ -821,6 +902,7 @@ class _IslandScreenState extends State<IslandScreen> {
       final granted = await _repo!.unlockZone(zone);
       game.unlockZone(zone);
       cue(Cue.zone);
+      if (mounted) celebrate(context, title: '「${zoneNames[zone]}」的雲海散開了', color: const Color(0xFFD9C9F2));
       if (granted != null) _inv[granted] = (_inv[granted] ?? 0) + 1;
       await _refreshStarlight();
       _toast(granted == null
@@ -874,7 +956,9 @@ class _IslandScreenState extends State<IslandScreen> {
       g.setGhost(null);
       g.selectedPlacement = null;
       cue(Cue.place);
-      if (moving == null && _tour == 1) {
+      if (moving == null && _quiet && _first == FirstStep.place) {
+        await _firstRoundDone();
+      } else if (moving == null && _tour == 1) {
         // back to the island, where the next step of the guide waits
         _setBuild(false);
         _tourDid(1);
@@ -1023,6 +1107,7 @@ class _IslandScreenState extends State<IslandScreen> {
   // ------------------------------------------------------------ gestures
 
   void _onScaleStart(ScaleStartDetails d) {
+    if (_game!.inOpening) _game!.skipOpening();
     final g = _game!
       ..stopSkit()
       ..stopGlide();
@@ -1080,6 +1165,7 @@ class _IslandScreenState extends State<IslandScreen> {
 
   void _onTap(TapUpDetails d) {
     if (_photo) return;
+    if (_game!.inOpening) return _game!.skipOpening();
     final g = _game!..stopSkit();
     final p = d.localPosition;
     if (_build) {
@@ -1229,13 +1315,13 @@ class _IslandScreenState extends State<IslandScreen> {
               ),
               if (_photo)
                 IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera, frames: _myFrames)
-              else
+              else if (!game.inOpening)
                 SafeArea(
                   child: Column(children: [
                     _topBar(game),
                     Expanded(
                       child: Stack(children: [
-                        if (!_drawerOpen(game))
+                        if (!_drawerOpen(game) && !_quiet)
                           Align(
                             alignment: Alignment.topLeft,
                             child: Padding(
@@ -1284,12 +1370,15 @@ class _IslandScreenState extends State<IslandScreen> {
   Widget _shortcuts() {
     final l = _life;
     if (l == null || !l.loaded) return const SizedBox.shrink(); // never flashes empty numbers
+    // during the first round only the door the guide is talking about
+    final workshop = !_quiet || _first == FirstStep.craft || _first == FirstStep.making;
+    final orders = !_quiet || _first == FirstStep.deliver;
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 10, 12, 0),
       child: SingleChildScrollView(
         clipBehavior: Clip.none,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          IslandButton(
+          if (!_quiet) IslandButton(
               key: const Key('harvest-all'),
               icon: Icons.auto_fix_high_rounded,
               label: l.level < kHarvestCircleLevel ? 'Lv.$kHarvestCircleLevel' : '收成陣',
@@ -1297,28 +1386,28 @@ class _IslandScreenState extends State<IslandScreen> {
               badge: l.ready.length,
               color: const Color(0xFF6F8F6A),
               onTap: _harvestAll),
-          IslandButton(
+          if (workshop) IslandButton(
               key: const Key('open-workshop'),
               icon: Icons.science_rounded,
               label: '工坊',
               badge: l.finishedJobs,
               color: const Color(0xFFB27650),
               onTap: _openWorkshop),
-          IslandButton(
+          if (orders) IslandButton(
               key: const Key('open-orders'),
               icon: Icons.assignment_rounded,
               label: '訂單',
               badge: l.deliverable,
               color: const Color(0xFF6F869C),
               onTap: () => _openWorkshop(tab: 1)),
-          IslandButton(
+          if (!_quiet) IslandButton(
               key: const Key('open-mailbox'),
               icon: Icons.markunread_mailbox_rounded,
               label: '信箱',
               badge: l.snap.newLetters + l.snap.gifts.length,
               color: const Color(0xFFB0705F),
               onTap: _openMailbox),
-          IslandButton(key: const Key('open-more'), icon: Icons.apps_rounded, label: '更多', color: const Color(0xFF7C6250), onTap: _more),
+          if (!_quiet) IslandButton(key: const Key('open-more'), icon: Icons.apps_rounded, label: '更多', color: const Color(0xFF7C6250), onTap: _more),
         ]),
       ),
     );
@@ -1346,7 +1435,7 @@ class _IslandScreenState extends State<IslandScreen> {
           const SizedBox(width: 8),
           Expanded(child: life == null || !life.loaded ? const SizedBox(height: 44) : LevelCard(life: life, zones: unlocked, onTap: _levelHint)),
           const SizedBox(width: 6),
-          PopupMenuButton<String>(
+          if (!_quiet) PopupMenuButton<String>(
             tooltip: '時段',
             initialValue: _time,
             onSelected: (v) {
@@ -1363,7 +1452,7 @@ class _IslandScreenState extends State<IslandScreen> {
                 MediaQuery.sizeOf(context).width < 420 ? '' : _phaseChoices[_time]!, const Color(0xFFD8E7F5)),
           ),
           const SizedBox(width: 6),
-          Material(
+          if (!_quiet || _build || _first == FirstStep.place) Material(
             color: _build ? Lumi.deepLavender : Colors.white.withValues(alpha: 0.85),
             shape: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
             child: InkWell(
@@ -1378,7 +1467,7 @@ class _IslandScreenState extends State<IslandScreen> {
             ),
           ),
           const SizedBox(width: 4),
-          const BookButton(),
+          if (!_quiet) const BookButton(),
         ]),
         const SizedBox(height: 6),
         // nothing is shown before it is known: a zero would look like a loss

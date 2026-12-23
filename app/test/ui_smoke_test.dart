@@ -160,6 +160,12 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: IslandScreen(catalogJson: catalog)));
     await settle(5);
     expect(find.byKey(const Key('island-surface')), findsOneWidget);
+    // a new game: one tap ends the opening shot, one more leaves the guide
+    await tester.tapAt(const Offset(180, 400));
+    await settle(1);
+    await tester.tap(find.byKey(const Key('tour-skip')));
+    await tester.pump(const Duration(seconds: 3)); // the little note leaves again
+    await settle(1);
     expect(find.byKey(const Key('starlight')), findsOneWidget);
 
     {
@@ -240,6 +246,9 @@ void main() {
     await tester.tap(find.byKey(const Key('shelf-cream_cloud_house')));
     await settle();
     expect(find.byKey(const Key('confirm-place')), findsOneWidget);
+    // a note from the brush steps may still lie over the button
+    ScaffoldMessenger.of(tester.element(find.byKey(const Key('confirm-place')))).removeCurrentSnackBar();
+    await settle(1);
     await tester.tap(find.byKey(const Key('confirm-place')));
     await settle();
 

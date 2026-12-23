@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import 'db.dart';
+import 'economy/first_loop.dart';
+import 'economy/rules.dart';
 import 'island.dart';
 
 /// 學院小廣場: the first thing a new player sees. A house on a little terrace with
@@ -63,7 +65,7 @@ class StarterLayout {
       await repo.db.update('island_state', {'starter_layout_applied': kStarterNever}, where: 'id = ?', whereArgs: [1]);
       return false;
     }
-    await apply(repo);
+    await apply(repo, firstRound: true);
     return true;
   }
 
@@ -78,7 +80,10 @@ class StarterLayout {
   /// Everything or nothing, and free: the buildings are a present on top of the
   /// collection (what is in there stays free to place), starlight is not touched.
   /// Refused as soon as one building stands; possible once per game.
-  static Future<void> apply(IslandRepo repo) => repo.db.transaction((t) async {
+  ///
+  /// [firstRound]: only for a game just created. The first house already has
+  /// something ready, and the little guide through one round of play begins.
+  static Future<void> apply(IslandRepo repo, {bool firstRound = false}) => repo.db.transaction((t) async {
         if (!await canOffer(t)) throw IslandError('島上已經有你的擺設了，小廣場不會去動它');
         final now = repo.clock().millisecondsSinceEpoch;
         final grid = await repo.gridIn(t);
@@ -100,6 +105,14 @@ class StarterLayout {
             'level': 1, 'last_collected_at': now, 'theme_series': d.series,
           });
           grid.add(Placement(id: pid, defId: id, x: x, y: y, flipped: flip));
+          if (firstRound && id == 'cream_cloud_house') {
+            // one full cycle has already passed
+            final ripe = rateOf(Producer(placementId: pid, def: d, x: x, y: y, since: now)).cycleMs;
+            await t.update('island_placements', {'last_collected_at': now - ripe}, where: 'id = ?', whereArgs: [pid]);
+          }
+        }
+        if (firstRound) {
+          await t.insert('economy_state', {'key': kFirstLoopKey, 'value': FirstStep.harvest.index}, conflictAlgorithm: ConflictAlgorithm.replace);
         }
         // nobody ends up inside a wall
         final taken = <int>{};
