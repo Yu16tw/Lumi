@@ -429,20 +429,17 @@ audio fade dusk>night target=4.00s actual=4.06s waited=7.31s result=done
 
 > **保留所有權利（All Rights Reserved，僅供 LUMI 使用）**
 
-範圍：LUMI 自製的全部聲音，包含這份規格的新檔與現有的音效、環境音、通知聲、配音。機器可讀欄位用 `LicenseRef-LUMI-All-Rights-Reserved`。
+範圍：LUMI 自製的全部聲音，包含這份規格的新檔與現有的音效、環境音、通知聲、配音。新檔的 `license` 欄位沿用現有清單的寫法，開頭必須是「保留所有權利」（測試會檢查）。
 
-**目前的標註互相矛盾，實作時要一起改：**
+`claude/project-thread-w3epit` 已在 `13847a5` 把清單 93 筆、README、腳本說明與測試從 CC0 改成保留所有權利。**還沒改的三處，實作時一起改：**
 
 | 位置 | 現在寫的 |
 |---|---|
-| `art/audio/README.md`（w3epit） | 以 CC0 1.0 公開 |
-| `art/audio/audio_manifest.json` 與 App 內副本（w3epit） | 93 筆都是 `CC0-1.0` |
-| `art/audio/bgm_credits.json` | 專案自有原創，可公開散布 |
-| `compose_bgm.py`、`compose_sfx.py` 開頭說明 | may be shared freely |
-| `app/test/audio_and_settings_test.dart`（w3epit） | 檢查授權必須以 `CC0-1.0` 開頭、總數 93 |
+| `art/audio/bgm_credits.json` | 3 首都是「專案自有原創，可公開散布」 |
+| `docs/PROGRESS.md` 晨間簡報的配樂那一條 | 「可公開散布」 |
 | `app/lib/core/legal.dart`（v1.5） | 部分由 Creative Claw 生成、部分來自 SoundWeaver（MIT）；打包內容若已全部自製就不正確 |
 
-**注意**：這是公開倉庫，CC0 字樣已經推上 `claude/project-thread-w3epit`。CC0 的設計是不能撤回的，已經依它取得的人可能仍可使用那個版本；改標註只能保護之後的內容。建議在併入前就改好。這不是法律意見。
+**注意**：這是公開倉庫，CC0 字樣曾經推上去，git 歷史裡還看得到。CC0 的設計是不能撤回的，已經依它取得的人可能仍可使用那個版本；改標註主要保護之後的內容。這不是法律意見。
 
 ---
 
