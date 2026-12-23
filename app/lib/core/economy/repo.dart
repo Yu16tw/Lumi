@@ -9,6 +9,7 @@ import '../island.dart';
 import '../theatre.dart';
 import 'drops.dart';
 import 'festival_repo.dart';
+import 'first_loop.dart';
 import 'rules.dart';
 import 'surprises.dart';
 
@@ -123,6 +124,9 @@ class EconomySnapshot {
   /// Festival recipes learned so far, and orders handed in per festival.
   final Set<String> learned;
   final Map<Festival, int> festivalDone;
+
+  /// Where a new game stands in its first round of play.
+  final FirstStep first;
   const EconomySnapshot(
     this.stock,
     this.goods,
@@ -138,6 +142,7 @@ class EconomySnapshot {
     this.ground,
     this.learned = const {},
     this.festivalDone = const {},
+    this.first = FirstStep.none,
   });
   int get level => levelForXp(xp);
   int get newLetters => letters.where((l) => l.isNew).length;
@@ -216,9 +221,25 @@ class EconomyRepo {
     return xp;
   }
 
+  // ---- the first round of play
+  Future<FirstStep> firstStep(DatabaseExecutor t) async => FirstStep.values[(await _get(t, kFirstLoopKey)).clamp(0, FirstStep.values.length - 1)];
+
+  Future<void> _step(DatabaseExecutor t, FirstStep to) => _set(t, kFirstLoopKey, to.index);
+
+  /// The house of the new player has been set down: the round is over.
+  Future<void> firstPlaced() => db.transaction((t) async {
+    if (await firstStep(t) == FirstStep.place) await _step(t, FirstStep.done);
+  });
+
   // ---- reading
   Future<EconomySnapshot> load() => db.transaction((t) async {
-    final xp = await _syncXp(t);
+    final xp = await _syncXp(t), first = await firstStep(t);
+    final orders = (await t.query('academy_orders', where: 'delivered_at IS NULL', orderBy: "kind = 'urgent' DESC, id")).map(Order.fromRow).toList();
+    if (first.beforeHandIn) {
+      // the order of the guide on top, above anything a festival brought
+      final i = orders.indexWhere((o) => o.customer == kFirstCustomer && o.wants.length == 1 && o.wants[kFirstRecipe] == 1);
+      if (i > 0) orders.insert(0, orders.removeAt(i));
+    }
     return EconomySnapshot(
       Bundle({
         Res.starlight: await IslandRepo.starlightOf(t),
@@ -229,7 +250,7 @@ class EconomyRepo {
       await _crew(t),
       await _buildings(t),
       (await t.query('workshop_jobs', orderBy: 'ready_at, id')).map(Job.fromRow).toList(),
-      (await t.query('academy_orders', where: 'delivered_at IS NULL', orderBy: "kind = 'urgent' DESC, id")).map(Order.fromRow).toList(),
+      orders,
       [
         for (final table in const ['island_finds', 'friend_drops']) ...(await t.query(table, orderBy: 'id')).map(FoundItem.fromRow),
       ],
@@ -239,6 +260,7 @@ class EconomyRepo {
       ground: await IslandGround.load(t),
       learned: await learnedFestivalRecipes(t),
       festivalDone: {for (final f in Festival.values) f: await festivalOrdersDone(t, f)},
+      first: first,
     );
   });
 
@@ -263,12 +285,17 @@ class EconomyRepo {
     return sum;
   }
 
-  Future<Bundle> collect(int placementId) => db.transaction((t) => _collect(t, [placementId]));
+  Future<Bundle> collect(int placementId) => db.transaction((t) async => _harvested(t, await _collect(t, [placementId])));
+
+  Future<Bundle> _harvested(DatabaseExecutor t, Bundle got) async {
+    if (!got.isEmpty && await firstStep(t) == FirstStep.harvest) await _step(t, FirstStep.craft);
+    return got;
+  }
 
   /// 一鍵收成魔法陣, from academy level 5.
   Future<Bundle> collectAll() => db.transaction((t) async {
     if (levelForXp(await _syncXp(t)) < kHarvestCircleLevel) throw IslandError('學院 Lv.$kHarvestCircleLevel 就會學會一鍵收成魔法陣');
-    return _collect(t, null);
+    return _harvested(t, await _collect(t, null));
   });
 
   /// Level up a building. What was ready is harvested first, so an upgrade can
@@ -313,12 +340,14 @@ class EconomyRepo {
     final busy = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM workshop_jobs')) ?? 0;
     if (busy >= workshopSlots(level)) throw IslandError('工坊的欄位都在忙，先收成品吧');
     await _take(t, r.cost);
-    final now = _now;
+    final now = _now, step = await firstStep(t);
+    final first = recipeId == kFirstRecipe && (step == FirstStep.harvest || step == FirstStep.craft);
     await t.insert('workshop_jobs', {
       'recipe_id': recipeId,
       'started_at': now,
-      'ready_at': now + r.craftMs(crew: await _crew(t), hour: _hour),
+      'ready_at': now + (first ? kFirstCraftMs : r.craftMs(crew: await _crew(t), hour: _hour)),
     });
+    if (first) await _step(t, FirstStep.making);
   });
 
   /// Picks up every finished piece. Finished pieces wait as long as they must.
@@ -343,6 +372,7 @@ class EconomyRepo {
     for (final e in out.entries) {
       await _addGoods(t, e.key, e.value);
     }
+    if (out.containsKey(kFirstRecipe) && await firstStep(t) == FirstStep.making) await _step(t, FirstStep.deliver);
     if (out.isNotEmpty) await _syncXp(t, out.values.fold<int>(0, (a, b) => a + b) * 2);
     return out;
   });
@@ -377,6 +407,7 @@ class EconomyRepo {
     await _syncXp(t, o.xp);
     if (o.kind == OrderKind.festival) await countFestivalOrder(t, o.wants, clock());
     await t.update('academy_orders', {'delivered_at': _now}, where: 'id = ?', whereArgs: [orderId]);
+    if (o.wants.containsKey(kFirstRecipe) && (await firstStep(t)).beforeHandIn) await _step(t, FirstStep.place);
     return stars;
   });
 
@@ -493,7 +524,12 @@ class EconomyRepo {
     if (fresh) {
       final rng = beatRandom(seed ^ 0x55, Beat.find, now);
       await t.delete('academy_orders', where: "delivered_at IS NULL AND kind = 'normal'");
-      for (var i = 0; i < orderSlots(level, crew: crew); i++) {
+      // a new player always finds the one order they can fill, at the top
+      final guided = (await firstStep(t)).beforeHandIn;
+      if (guided) {
+        await _insertOrder(t, const OrderDraft(OrderKind.normal, kFirstCustomer, {kFirstRecipe: 1}, kFirstOrderStarlight, kFirstOrderXp), now);
+      }
+      for (var i = guided ? 1 : 0; i < orderSlots(level, crew: crew); i++) {
         await _insertOrder(t, draftOrder(rng, level, crew: crew, hour: hour), now);
       }
       await _set(t, 'board_due', now + nextBoardDelayMs(rng));
@@ -584,6 +620,11 @@ class EconomyRepo {
       stars += r.price * e.value;
     }
     if (stars == 0) return 0;
+    // the candy was traded in instead: the guide goes back to making one
+    if ((pieces[kFirstRecipe] ?? 0) > 0 && await firstStep(t) == FirstStep.deliver) {
+      final left = Sqflite.firstIntValue(await t.rawQuery('SELECT amount FROM goods WHERE recipe_id = ?', [kFirstRecipe])) ?? 0;
+      if (left == 0) await _step(t, FirstStep.craft);
+    }
     await _add(t, Bundle({Res.starlight: stars}));
     await _syncXp(t, math.max(1, (effortOf(pieces) * 0.25).round()));
     return stars;

@@ -35,7 +35,7 @@ class BookButton extends StatelessWidget {
       );
 }
 
-/// Shown once, under the book button: a gentle pointer at it.
+/// Shown once, below the title: a gentle pointer at the book button.
 class BookHint extends StatelessWidget {
   const BookHint({super.key, required this.onRead, required this.onLater});
   final VoidCallback onRead, onLater;
@@ -44,13 +44,7 @@ class BookHint extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 270),
         child: Column(key: const Key('book-hint'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          const Padding(
-            padding: EdgeInsets.only(right: 58),
-            child: Icon(Icons.arrow_drop_up_rounded, size: 32, color: Lumi.cream),
-          ),
-          Transform.translate(
-            offset: const Offset(0, -10),
-            child: SoftCard(
+          SoftCard(
               color: Lumi.cream,
               padding: const EdgeInsets.fromLTRB(14, 12, 12, 8),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -64,7 +58,6 @@ class BookHint extends StatelessWidget {
                 ]),
               ]),
             ),
-          ),
         ]),
       );
 }

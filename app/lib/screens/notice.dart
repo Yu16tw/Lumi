@@ -113,6 +113,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
     final id = ++_reactionId;
     setState(() => _reaction = reaction);
     if (s == OccStatus.done) {
+      celebrate(context);
       final box = _bannerKey.currentContext?.findRenderObject() as RenderBox?;
       if (box != null) {
         _fx.currentState?.burst(box.localToGlobal(Offset(56, box.size.height / 2)), scale: 1.1);

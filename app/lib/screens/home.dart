@@ -161,23 +161,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               Transform.translate(offset: Offset(0, dy), child: Stack(children: placed)),
               FxLayer(key: _fx),
               child!,
-              if (_bookHint)
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 52, 10, 0),
-                      child: BookHint(
-                        onLater: _closeBookHint,
-                        onRead: () {
-                          _closeBookHint();
-                          BookButton.open(context);
-                        },
-                      ),
-                    ),
-                  ),
-                ),
             ]);
           },
           child: SafeArea(
@@ -201,7 +184,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ),
               const LumiTitle(),
-              const Spacer(),
+              // below the title, never over it; scrolls if the room is short
+              Expanded(
+                child: _bookHint
+                    ? Align(
+                        alignment: Alignment.topRight,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(left: 12, right: 10),
+                          child: BookHint(
+                            onLater: _closeBookHint,
+                            onRead: () {
+                              _closeBookHint();
+                              BookButton.open(context);
+                            },
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
               HintBubble(text: _hint),
               const SizedBox(height: 14),
               Padding(
