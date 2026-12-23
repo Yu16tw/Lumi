@@ -85,7 +85,7 @@
 ## 實際跑過的檢查
 
 - v1.5 @ `d3f845e`：遷移、備份、分享碼、天氣、作息、節慶、大字體、效能共 99 項全過。審查途中多了 `30e0398`，只改文案，本報告引用的行號不受影響。
-- 模擬合併（`30e0398`＋`2516f9a`）：完整 `flutter test` 共 464 項全過（460 項在同一輪；該輪到時間上限被我中斷，剩下 4 項圖片測試另外補跑）。 `dart analyze lib test` 0 errors，倉庫程式 0 warnings。
+- 模擬合併（`30e0398`＋`2516f9a`）：完整 `flutter test` 共 440 項全過（54 個測試檔分三批跑：183＋152＋105）。 `dart analyze lib test` 0 errors，倉庫程式 0 warnings。
 - 倉庫沒有金鑰、`key.properties` 或授權音檔。
 
 **沒做：** Android 與 iPhone 實機、GPU 幀時間、長時間雨天的溫度、連續進出觀光 10 次的記憶體（計畫第 7 節的 `visit_memory_test` 尚未寫）、Chrome 上的分享碼測試、APK 打包。
