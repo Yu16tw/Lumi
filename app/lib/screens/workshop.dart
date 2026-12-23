@@ -7,6 +7,7 @@ import '../core/cues.dart';
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
+import '../core/festival.dart';
 import '../core/island.dart' show IslandError;
 import '../data.dart';
 import '../widgets/fx.dart';
@@ -35,7 +36,9 @@ class RecipeIcon extends StatelessWidget {
         ),
         child: Opacity(
           opacity: faded ? 0.38 : 1,
-          child: Image.asset(recipeById[recipe]!.picture, fit: BoxFit.contain, semanticLabel: recipeById[recipe]!.nameZh, filterQuality: FilterQuality.medium),
+          child: Image.asset(recipeById[recipe]!.picture, fit: BoxFit.contain, semanticLabel: recipeById[recipe]!.nameZh, filterQuality: FilterQuality.medium,
+              // the festival goods have no picture of their own yet
+              errorBuilder: (_, _, _) => Icon(Icons.redeem_rounded, size: size * 0.6, color: Wood.walnut)),
         ),
       );
 }
@@ -175,6 +178,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
   Widget _workshop() {
     final jobs = life.snap.jobs;
     return ListView(key: const Key('workshop-list'), padding: const EdgeInsets.fromLTRB(14, 0, 14, 28), children: [
+      ..._bookmark(),
       SoftCard(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -217,6 +221,14 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
       const SectionTitle('配方'),
       const SizedBox(height: 6),
       for (final r in recipes) _recipe(r),
+      // only what has been learned: nothing is shown as missed
+      if (festivalRecipes.any((r) => life.snap.learned.contains(r.id))) ...[
+        const SizedBox(height: 8),
+        const SectionTitle('節慶配方'),
+        const SizedBox(height: 6),
+        for (final r in festivalRecipes)
+          if (life.snap.learned.contains(r.id)) _recipe(r),
+      ],
       if ((life.snap.goods[kPetal] ?? 0) > 0) _petals(life.snap.goods[kPetal]!),
     ]);
   }
@@ -430,10 +442,39 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
     );
   }
 
+  /// The season's bookmark, while a festival is on.
+  List<Widget> _bookmark() {
+    final f = life.prefs.festivalOn ? festivalAt(life.repo.clock()) : null;
+    if (f == null) return const [];
+    final done = life.snap.festivalDone[f] ?? 0;
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: SoftCard(
+          key: const Key('festival-bookmark'),
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+          child: Row(children: [
+            const Icon(Icons.bookmark_rounded, color: Wood.walnut),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(f.nameZh, style: const TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
+                Text(
+                    done >= kSouvenirOrders ? '紀念品「${f.souvenirZh}」已收藏。${f.returnText}。' : '紀念品「${f.souvenirZh}」$done／$kSouvenirOrders 張訂單。${f.returnText}。',
+                    style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    ];
+  }
+
   // ------------------------------------------------------------ order board
   Widget _board() {
     final orders = life.snap.orders;
     return ListView(key: const Key('order-list'), padding: const EdgeInsets.fromLTRB(14, 0, 14, 28), children: [
+      ..._bookmark(),
       Row(children: [
         const Icon(Icons.schedule_rounded, size: 16, color: Lumi.inkSoft),
         const SizedBox(width: 5),
@@ -455,7 +496,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
   }
 
   Widget _order(Order o) {
-    final urgent = o.kind == OrderKind.urgent;
+    final urgent = o.kind == OrderKind.urgent, festive = o.kind == OrderKind.festival;
     final can = o.canDeliver(life.snap.goods);
     final stars = (o.starlight * (1 + life.crew.bonus('doris', life.hour))).round();
     return NoteCard(
@@ -471,6 +512,13 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Lumi.ink)),
           ),
+          if (festive)
+            Container(
+              key: Key('festival-order-${o.id}'),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFF4D7E5), borderRadius: BorderRadius.circular(12)),
+              child: const Text('節慶訂單', style: TextStyle(color: Lumi.ink, fontSize: 11.5, fontWeight: FontWeight.w900)),
+            ),
           if (urgent)
             Container(
               key: Key('urgent-${o.id}'),

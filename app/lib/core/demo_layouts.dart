@@ -4,6 +4,7 @@
 // or places what the player already owns, all in one transaction, and the layout
 // of before goes into the undo slot of the blueprints.
 
+import 'festival.dart';
 import 'dart:math' as math;
 
 import 'package:sqflite/sqflite.dart';
@@ -200,6 +201,8 @@ class Frame {
 final allFrames = <Frame>[
   for (final s in ThemeSeries.values) Frame('frame_series_${s.id}', '${s.nameZh}典藏框', s),
   for (final d in demoLayouts) Frame('frame_demo_${d.id}', '${d.name}紀念框', d.series),
+  for (final f in Festival.values)
+    Frame(f.frameKey, '${f.nameZh}紀念框', const [ThemeSeries.spring, ThemeSeries.summer, ThemeSeries.autumn, ThemeSeries.winter][f.index]),
 ];
 
 /// Demos whose pieces all stand together in one zone right now.

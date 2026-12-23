@@ -6,8 +6,8 @@ import 'iso.dart';
 
 /// The quiet particles above a district. Nothing is stored: every particle is a
 /// function of the time, so a hundred of them cost no memory and no garbage.
-void paintMood(Canvas c, ThemeDistrict d, Offset middle, double time, {required int count, required double night, double lift = 0}) {
-  final wide = d.radius * kTileW * 0.9, high = 150.0;
+void paintMood(Canvas c, ThemeDistrict d, Offset middle, double time, {required int count, required double night, double lift = 0, double high = 150}) {
+  final wide = d.radius * kTileW * 0.9;
   double r(int i, int k) => (math.sin((i * 12.9898 + k * 78.233 + d.x * 3.1 + d.y * 7.7)) * 43758.5453) % 1;
   final p = Paint();
   for (var i = 0; i < count; i++) {

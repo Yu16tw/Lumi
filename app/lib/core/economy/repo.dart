@@ -4,9 +4,11 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import '../../island/day_phase.dart';
+import '../festival.dart';
 import '../island.dart';
 import '../theatre.dart';
 import 'drops.dart';
+import 'festival_repo.dart';
 import 'rules.dart';
 import 'surprises.dart';
 
@@ -117,6 +119,10 @@ class EconomySnapshot {
   final List<LetterItem> letters;
   final int boardDue;
   final IslandGround? ground;
+
+  /// Festival recipes learned so far, and orders handed in per festival.
+  final Set<String> learned;
+  final Map<Festival, int> festivalDone;
   const EconomySnapshot(
     this.stock,
     this.goods,
@@ -130,6 +136,8 @@ class EconomySnapshot {
     this.letters,
     this.boardDue, {
     this.ground,
+    this.learned = const {},
+    this.festivalDone = const {},
   });
   int get level => levelForXp(xp);
   int get newLetters => letters.where((l) => l.isNew).length;
@@ -229,6 +237,8 @@ class EconomyRepo {
       (await t.query('letters', orderBy: 'arrived_at DESC, id DESC')).map(LetterItem.fromRow).toList(),
       await _get(t, 'board_due'),
       ground: await IslandGround.load(t),
+      learned: await learnedFestivalRecipes(t),
+      festivalDone: {for (final f in Festival.values) f: await festivalOrdersDone(t, f)},
     );
   });
 
@@ -296,6 +306,10 @@ class EconomyRepo {
     if (r == null) throw IslandError('找不到這個配方');
     final level = levelForXp(await _syncXp(t));
     if (r.level > level) throw IslandError('學院 Lv.${r.level} 會學到這個配方');
+    final from = festivalOfRecipe(recipeId);
+    if (from != null && !(await learnedFestivalRecipes(t)).contains(recipeId)) {
+      throw IslandError('${from.nameZh}期間到空島走走，就會學到這個配方');
+    }
     final busy = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM workshop_jobs')) ?? 0;
     if (busy >= workshopSlots(level)) throw IslandError('工坊的欄位都在忙，先收成品吧');
     await _take(t, r.cost);
@@ -361,6 +375,7 @@ class EconomyRepo {
     final stars = (o.starlight * (1 + (await _crew(t)).bonus('doris', _hour))).round();
     await _add(t, Bundle({Res.starlight: stars}));
     await _syncXp(t, o.xp);
+    if (o.kind == OrderKind.festival) await countFestivalOrder(t, o.wants, clock());
     await t.update('academy_orders', {'delivered_at': _now}, where: 'id = ?', whereArgs: [orderId]);
     return stars;
   });
@@ -368,7 +383,7 @@ class EconomyRepo {
   // ---- surprises
   /// Lets everything arrive that is due: new order board, finds, gifts and mail.
   /// Safe to call as often as you like; one beat is only ever counted once.
-  Future<ArrivalReport> arrive({Rhythm rhythm = Rhythm.standard}) => db.transaction((t) async {
+  Future<ArrivalReport> arrive({Rhythm rhythm = Rhythm.standard, bool festivals = true}) => db.transaction((t) async {
     final now = _now, hour = _hour;
     final crew = await _crew(t);
     final level = levelForXp(await _syncXp(t));
@@ -468,6 +483,9 @@ class EconomyRepo {
 
     // --- a friend's note: rare, and never a pile of them
     await _dropNote(t, now, seed, hour);
+
+    // --- a festival, if one is on: its recipes and special orders
+    if (festivals) await visitFestival(t, clock(), math.Random(seed ^ now));
 
     // --- order board: swaps what was not delivered, never charges for it
     final due = await _get(t, 'board_due');

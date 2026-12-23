@@ -1,4 +1,4 @@
-// 《學院手冊》: all five chapters, numbers from the game's own rules, the button
+// 《學院手冊》: every chapter, numbers from the game's own rules, the button
 // at the top right, and the pointer that is shown once.
 
 import 'dart:io';
@@ -24,8 +24,8 @@ Finder k(String s) => find.byKey(Key(s));
 void main() {
   test('every chapter is there, one leaf for each friend, and nothing is missing', () {
     final pages = handbookPages(book(), (_) {});
-    expect({for (final p in pages) p.chapter}, {0, 1, 2, 3, 4, 5});
-    expect(handbookChapters, hasLength(5));
+    expect({for (final p in pages) p.chapter}, {0, 1, 2, 3, 4, 5, 6});
+    expect(handbookChapters, hasLength(6));
     // contents first, then the chapters in order
     expect(pages.map((p) => p.chapter).toList(), [...pages.map((p) => p.chapter)]..sort());
     final two = [for (final p in pages) if (p.chapter == 2) p.title];
@@ -52,7 +52,7 @@ void main() {
         await tester.pumpAndSettle();
       }
     }
-    for (var chapter = 1; chapter <= 5; chapter++) {
+    for (var chapter = 1; chapter <= 6; chapter++) {
       await tester.tap(k('handbook-tab-$chapter'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'chapter $chapter');

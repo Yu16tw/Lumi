@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/cues.dart';
 import '../core/economy/drops.dart';
+import '../core/festival.dart';
 import '../core/economy/rules.dart';
 import '../core/economy/surprises.dart';
 import '../core/island.dart';
@@ -25,19 +26,19 @@ class HandbookScreen extends StatefulWidget {
   /// Texts and buildings; loaded from the app when not given.
   final StoryBook? book;
 
-  /// 0 = contents, 1..5 = a chapter.
+  /// 0 = contents, 1..6 = a chapter.
   final int chapter;
 
   @override
   State<HandbookScreen> createState() => _HandbookScreenState();
 }
 
-const handbookChapters = <String>['初登雲端學院', '十位夥伴圖鑑', '材料與魔法工坊', '百棟建築與十二主題', '大地、步道與景觀共鳴'];
-const _numerals = ['一', '二', '三', '四', '五'];
+const handbookChapters = <String>['初登雲端學院', '十位夥伴圖鑑', '材料與魔法工坊', '百棟建築與十二主題', '大地、步道與景觀共鳴', '四季、天氣與訪友'];
+const _numerals = ['一', '二', '三', '四', '五', '六'];
 
 /// One leaf of the book.
 class HandbookPage {
-  /// 0 = contents, 1..5.
+  /// 0 = contents, 1..6.
   final int chapter;
   final String title;
   final Widget Function(BuildContext context) build;
@@ -237,6 +238,7 @@ List<HandbookPage> handbookPages(StoryBook book, void Function(int chapter) goTo
       ..._chapter3(book.catalog),
       HandbookPage(4, handbookChapters[3], (_) => BuildingIndex(catalog: book.catalog)),
       ..._chapter5(),
+      ..._chapter6(),
     ];
 
 List<HandbookPage> _chapter1() => [
@@ -425,6 +427,33 @@ List<HandbookPage> _chapter5() => [
                 _note('開啟「減少動態」時，這些飄落會停下來。'),
               ])),
     ];
+
+List<HandbookPage> _chapter6() {
+  String two(Festival f) => '${f.fromMonth}/${f.fromDay}～${f.toMonth}/${f.toDay}';
+  return [
+    HandbookPage(
+        6,
+        '四季小節慶',
+        (_) => _sheet('四季小節慶', kicker: '第六章｜四季、天氣與訪友', [
+              _p('一年裡有四個小節慶。日子到了，空島會自己換上佈置；沒遇到也沒關係，明年同一時候會再回來。'),
+              for (final f in Festival.values) _row(f.nameZh, '每年 ${two(f)}', key: Key('handbook-festival-${f.name}')),
+              _note('平常的日子，空中也會偶爾飄過一點當季的小東西。想先看看佈置，可以到「設定與收藏」的「季節與節慶」。'),
+            ])),
+    HandbookPage(
+        6,
+        '節慶合成與訂單',
+        (_) => _sheet('限定合成與特別訂單', kicker: '第六章｜四季、天氣與訪友', [
+              _p('節慶期間到空島走走，就學會當季的兩種配方。學會以後全年都能做。'),
+              for (final r in festivalRecipes)
+                _row(r.nameZh, '${festivalOfRecipe(r.id)!.nameZh}・${r.cost}，${r.minutes} 分鐘，直接兌換 ${r.price} 星光', key: Key('handbook-festival-recipe-${r.id}')),
+              _h('節慶訂單'),
+              _p('同時最多 $kFestivalOrdersOpen 張；交完大約 ${kFestivalOrderGapMs ~/ 3600000} 小時後才有下一張。收到的訂單會一直留著，節慶結束後也能慢慢交。'),
+              _h('紀念擺飾'),
+              _p('同一個節慶累計交 $kSouvenirOrders 張就會得到，今年和明年的算在一起。'),
+              for (final f in Festival.values) _row(f.nameZh, f.souvenirZh),
+            ])),
+  ];
+}
 
 const _moodNames = <Mood, String>{
   Mood.pages: '書頁',

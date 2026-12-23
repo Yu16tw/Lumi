@@ -173,7 +173,7 @@ void main() {
       final rng = Random(5);
       var normal = 0.0, urgent = 0.0;
       for (var i = 0; i < 400; i++) {
-        for (final k in OrderKind.values) {
+        for (final k in const [OrderKind.normal, OrderKind.urgent]) {
           final o = draftOrder(rng, 1 + i % 30, kind: k);
           expect(o.wants, isNotEmpty);
           expect(o.wants.keys.every((r) => recipeById[r]!.level <= 1 + i % 30), isTrue);
@@ -357,7 +357,7 @@ void main() {
     });
 
     test('order board: 3 orders, replaced without any penalty, pays starlight and experience', () async {
-      expect((await eco.arrive()).newBoard, isTrue);
+      expect((await eco.arrive(festivals: false)).newBoard, isTrue);
       var s = await eco.load();
       expect(s.orders, hasLength(3));
       final stars = s.stock[Res.starlight], xp = s.xp;
@@ -376,7 +376,7 @@ void main() {
       expect(s.goods.values.toSet(), {1});
       expect(s.orders, hasLength(2));
       later(const Duration(hours: 2));
-      await eco.arrive();
+      await eco.arrive(festivals: false);
       final n = await eco.load();
       expect(n.orders.where((x) => x.kind == OrderKind.normal), hasLength(3));
       expect(n.stock[Res.starlight], greaterThanOrEqualTo(s.stock[Res.starlight]), reason: 'late orders cost nothing');
@@ -386,7 +386,7 @@ void main() {
     test('Doris and Lumia at work', () async {
       await eco.setWorking('lumia', true);
       await eco.setWorking('doris', true);
-      await eco.arrive();
+      await eco.arrive(festivals: false);
       final s = await eco.load();
       expect(s.orders, hasLength(4));
       final o = s.orders.first;

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../festival.dart';
 import '../island.dart' show BuildingDef;
 import '../prefs.dart';
 import 'repo.dart';
@@ -54,7 +55,7 @@ class IslandLife extends ChangeNotifier {
 
   /// Lets everything arrive that is due and reads the island again.
   Future<ArrivalReport> arrive() async {
-    final r = await repo.arrive(rhythm: rhythm);
+    final r = await repo.arrive(rhythm: rhythm, festivals: prefs.festivalOn);
     await repo.friendDrops(at: whereabouts?.call() ?? const {});
     await refresh();
     return r;
@@ -128,7 +129,7 @@ class IslandLife extends ChangeNotifier {
 
   /// Finished things in the bag, in the order of the recipes.
   Map<String, int> get bag => {
-    for (final r in recipes)
+    for (final r in [...recipes, ...festivalRecipes])
       if ((snap.goods[r.id] ?? 0) > 0) r.id: snap.goods[r.id]!,
   };
 

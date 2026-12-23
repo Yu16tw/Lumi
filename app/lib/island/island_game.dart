@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
+import '../core/festival.dart';
 import '../core/economy/repo.dart' show FoundItem;
 import '../core/economy/rules.dart' show Bundle, Res, kAuraRange;
 import '../core/island.dart';
@@ -23,6 +24,7 @@ import 'ground_paint.dart';
 import 'hit.dart';
 import 'iso.dart';
 import 'loops.dart';
+import 'festival_paint.dart';
 import 'moods.dart';
 import 'roaming.dart';
 import 'scenery.dart';
@@ -333,6 +335,11 @@ class IslandGame extends FlameGame {
     }
     return false;
   }
+
+  /// The festival whose decorations are up, and the season whose faint air
+  /// drifts on ordinary days. Both null when the player turned seasons off.
+  Festival? festival, season;
+  Set<Object> _decorated = const {};
 
   /// Clock of everything that only sways or shimmers.
   double get _t => calm ? 0 : time;
@@ -1444,6 +1451,8 @@ class IslandGame extends FlameGame {
     final air = SceneLight(l.r, l.g, l.b, l.night, l.filter, (l.r, l.g, l.b, l.sat)), rich = !saver && !lowDetail;
     scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: saver ? null : shaders.fall, shaders: _shaders);
     _drawGround(canvas, vis, l);
+    _chooseSpots();
+    _drawPathOrnaments(canvas, vis, l);
     if (!buildMode && !photoMode) _drawAuraRange(canvas);
     _drawEntities(canvas, vis, l);
     _drawDistricts(canvas, vis, l);
@@ -1461,6 +1470,7 @@ class IslandGame extends FlameGame {
     if (weatherShown && weather != Weather.none) {
       weatherPaint.overlay(canvas, Size(size.x, size.y), weather, budget, _t);
     }
+    _drawSeasonAir(canvas, l);
     if (!photoMode) _drawBubbles(canvas);
     if (!photoMode) _drawPops(canvas);
     super.render(canvas);
@@ -1875,6 +1885,10 @@ class IslandGame extends FlameGame {
           _drawBuilding(canvas, p, l);
           if (weatherShown && weather.wet > 0) _drawRoofShine(canvas, p);
           if (p.level > 1 && !lowDetail) _drawLevelSparkle(canvas, p);
+          if (festival != null && _decorated.contains(p.id)) {
+            final d = catalog[p.defId]!, at = _middleOf(p, d) + Offset(d.w * kTileW * 0.3, 4);
+            paintOrnament(canvas, festival!, at, time, p.id, calm: calm || saver || lowDetail, night: l.night);
+          }
         case final CreatureActor a:
           _drawCreature(canvas, a, l);
         case final FoundItem f:
@@ -1907,6 +1921,47 @@ class IslandGame extends FlameGame {
       if ((at.dx - m.dx).abs() < d.w * kTileW * 0.34 && at.dy < m.dy && at.dy > m.dy - 30 - 26 * d.w) return true;
     }
     return false;
+  }
+
+  (Object, int, int, Festival?, bool)? _spotsOf;
+
+  /// Lamps first, then every few cells of path; chosen once per change of the island.
+  void _chooseSpots() {
+    final fewer = saver || lowDetail;
+    final now = (identityHashCode(grid), grid.changes, grid.ground.revision, festival, fewer);
+    if (_spotsOf == now) return;
+    _spotsOf = now;
+    if (festival == null) {
+      _decorated = const {};
+      return;
+    }
+    final all = <Object>[
+      for (final p in grid.placements.values)
+        if (catalog[p.defId]?.category == 'lighting') p.id,
+      for (final e in grid.ground.cells.entries)
+        if (e.value.path != null && (e.key % kGrid + e.key ~/ kGrid * 2) % 5 == 0) math.Point(e.key % kGrid, e.key ~/ kGrid),
+    ];
+    final most = festivalSpots(fewer), step = math.max(1.0, all.length / most);
+    _decorated = {for (var i = 0.0; i < all.length; i += step) all[i.floor()]};
+  }
+
+  /// Under everything that stands, so no friend or house is ever covered.
+  void _drawPathOrnaments(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
+    final f = festival;
+    if (f == null || buildMode) return;
+    for (final c in _decorated.whereType<math.Point<int>>()) {
+      if (c.x < v.x0 || c.x > v.x1 || c.y < v.y0 || c.y > v.y1) continue;
+      paintOrnament(canvas, f, groundToWorld(grid, c.x + 0.12, c.y + 0.5), time, c.x * 7 + c.y, calm: calm || saver || lowDetail, night: l.night);
+    }
+  }
+
+  /// A festival day: 24 pieces (8 when saving); any other day of the season a quarter.
+  void _drawSeasonAir(Canvas canvas, Lighting l) {
+    final f = festival ?? season;
+    // leaves and petals rest while it rains
+    if (f == null || calm || _raining || photoMode && lowDetail) return;
+    final full = festivalParticles(saver || lowDetail) * particleDensity;
+    paintSeasonAir(canvas, f, Size(size.x, size.y), time, count: (festival != null ? full : full / 4).round(), night: l.night);
   }
 
   /// Three or more buildings of a series close together: their own quiet weather.

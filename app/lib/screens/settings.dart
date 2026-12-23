@@ -10,6 +10,7 @@ import '../core/backup_code.dart';
 import '../widgets/backup_dialogs.dart';
 import '../core/host.dart' show kWebApp;
 import '../core/db.dart';
+import '../core/festival.dart';
 import '../core/models.dart';
 import '../core/services.dart';
 import '../core/store.dart';
@@ -21,6 +22,7 @@ import '../widgets/med_notice.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
+import 'festival_preview.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -234,6 +236,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 if (!kWebApp) ..._widgetSection(),
                 ..._soundSection(),
                 ..._islandSection(),
+                ..._festivalSection(),
                 ..._comfortSection(),
                 ..._qualitySection(),
                 const SectionTitle('資料與備份'),
@@ -443,6 +446,26 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       ]),
     ];
   }
+
+  List<Widget> _festivalSection() => [
+        const SectionTitle('季節與節慶'),
+        _card([
+          const Text('四個小節慶每年輪流回來，沒遇到也沒關係。下面可以先看看佈置：只換外觀，不會改動任何東西。',
+              style: TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5)),
+          _switch('節慶與季節氣氛', '關掉後不掛佈置、不送節慶訂單；已經學到和拿到的都還在。', store.prefs.festivalOn, store.prefs.setFestivalOn,
+              key: const Key('festival-switch')),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final f in Festival.values)
+              SoftChoice(
+                key: Key('festival-preview-${f.name}'),
+                label: '預覽${f.nameZh}',
+                selected: false,
+                onTap: () => Navigator.of(context).push(fadeRoute(FestivalPreviewScreen(festival: f))),
+              ),
+          ]),
+        ]),
+      ];
 
   List<Widget> _comfortSection() {
     final p = store.prefs;

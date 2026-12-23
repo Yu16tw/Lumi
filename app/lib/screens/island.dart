@@ -13,6 +13,7 @@ import '../core/db.dart' show kStarterDone;
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
+import '../core/festival.dart';
 import '../core/island.dart';
 import '../core/lore.dart';
 import '../core/models.dart' show OccStatus;
@@ -150,6 +151,8 @@ class _IslandScreenState extends State<IslandScreen> {
         ..farLowFps = store.prefs.farLowFps
         ..calm = store.prefs.reducedMotion
         ..weatherShown = store.prefs.weatherShown
+        ..festival = store.prefs.festivalOn ? festivalAt(store.clock()) : null
+        ..season = store.prefs.festivalOn ? seasonOf(store.clock()) : null
         ..particleDensity = store.prefs.particles / 100 * (store.prefs.reducedMotion ? 0.15 : 1);
       final seed = await _weatherSeed();
       if (!mounted) return;

@@ -5,6 +5,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../festival.dart';
 import '../island.dart';
 
 // ---------------------------------------------------------------- resources
@@ -383,7 +384,9 @@ const recipes = <Recipe>[
   Recipe('glass_lantern', '琉璃小夜燈', 4, 4, 5, 75, 350, level: 23),
 ];
 
-final recipeById = {for (final r in recipes) r.id: r};
+/// Everything that can be made, the festival goods included. [recipesAt] and
+/// with it the everyday order board only ever know [recipes].
+final recipeById = {for (final r in [...recipes, ...festivalRecipes]) r.id: r};
 List<Recipe> recipesAt(int level) => [
   for (final r in recipes)
     if (r.level <= level) r,
@@ -419,7 +422,7 @@ List<String> unlocksAt(int level) => [
 
 // ---------------------------------------------------------------- order board
 
-enum OrderKind { normal, urgent }
+enum OrderKind { normal, urgent, festival }
 
 class OrderDraft {
   final OrderKind kind;
