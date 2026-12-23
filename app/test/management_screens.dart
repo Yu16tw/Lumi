@@ -145,6 +145,30 @@ void managementScreens() {
     return shows(f) ? tester.widget<Text>(f).data : null;
   }
 
+  for (final text in const [1.3, 1.95]) {
+    testWidgets('the island map leads to the cloud atlas, text x$text', (tester) async {
+      phone(tester);
+      final w = World();
+      await w.open(tester);
+      await tester.pumpWidget(MaterialApp(
+          builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(text)), child: child!),
+          home: IslandScreen(catalogJson: catalogJson)));
+      await until(tester, () => shows(find.byKey(const Key('minimap-atlas'))) || shows(find.byKey(const Key('minimap-open'))), 'the island opens');
+      await settle(tester);
+      if (!shows(find.byKey(const Key('minimap-atlas')))) {
+        await tester.tap(find.byKey(const Key('minimap-open')));
+        await settle(tester, 1);
+      }
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('minimap-atlas')));
+      await until(tester, () => shows(find.byKey(const Key('atlas-count'))), 'the atlas opens');
+      // the four squares the island of this test began with
+      expect(textOf(tester, 'atlas-count'), '已點亮 4 / 26 頁');
+      expect(tester.takeException(), isNull);
+      await w.close(tester);
+    });
+  }
+
   testWidgets('island bar, harvest circle and building drawer', (tester) async {
     phone(tester);
     final w = World();
