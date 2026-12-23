@@ -225,6 +225,10 @@ class Prefs {
   /// Starred buildings in the shop, kept as one comma-separated line.
   Set<String> get favoriteBuildings => {...?sp.getString('building_favorites')?.split(',').where((id) => id.isNotEmpty)};
   Future<void> setFavoriteBuildings(Set<String> ids) => sp.setString('building_favorites', ids.join(','));
+  /// When the app was last in front, for the welcome-back card. Belongs to this
+  /// phone, never in a backup.
+  int? get lastSeen => sp.getInt('last_seen');
+  Future<void> setLastSeen(DateTime v) => sp.setInt('last_seen', v.millisecondsSinceEpoch);
 
   String? get lastTimeZone => sp.getString('last_tz');
   Future<void> setLastTimeZone(String v) => sp.setString('last_tz', v);

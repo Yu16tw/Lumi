@@ -10,6 +10,7 @@ import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import '../widgets/study.dart';
+import 'yearbook.dart';
 
 const _icons = <String, (IconData, Color)>{
   'starlight': (Icons.auto_awesome_rounded, Color(0xFFE8B34A)),
@@ -64,6 +65,17 @@ class _AchievementScreenState extends State<AchievementScreen> {
                     ),
                   ]),
                   const SizedBox(height: 12),
+                  NoteCard(
+                    key: const Key('open-yearbook'),
+                    tint: Lumi.vanilla,
+                    onTap: () => Navigator.of(context).push(fadeRoute(const YearbookScreen())),
+                    child: const Row(children: [
+                      Icon(Icons.auto_stories_rounded, color: Lumi.inkSoft),
+                      SizedBox(width: 12),
+                      Expanded(child: Text('雲島年鑑：這個月與上個月', style: TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink))),
+                      Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
+                    ]),
+                  ),
                   if (m == null)
                     Padding(
                       padding: const EdgeInsets.all(40),

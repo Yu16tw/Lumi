@@ -8,6 +8,7 @@ import '../core/perf.dart';
 import '../core/audio_service.dart';
 import '../core/backup.dart';
 import '../core/backup_code.dart';
+import '../core/backup_crypto.dart';
 import '../widgets/backup_dialogs.dart';
 import '../core/host.dart' show kWebApp;
 import '../core/db.dart';
@@ -272,10 +273,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                         label: const Text('匯出備份'),
                         onPressed: _busy.isNotEmpty
                             ? null
-                            : () => _run('匯出備份', () async {
-                                  final ok = await BackupFiles.save(backupFileName(DateTime.now()), await exportJson());
-                                  if (ok) _toast(kWebApp ? '備份檔已存出，可以在「檔案」App 裡找到' : '備份已儲存');
-                                }),
+                            : _export,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -564,6 +562,18 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     ];
   }
 
+  /// The file export: privacy reminder first, password if the user wants one.
+  Future<void> _export() async {
+    final password = await showDialog<String>(context: context, builder: (_) => const BackupExportDialog());
+    if (password == null || !mounted) return;
+    await _run('匯出備份', () async {
+      var content = await exportJson();
+      if (password.isNotEmpty) content = await encryptBackup(content, password);
+      final ok = await BackupFiles.save(backupFileName(DateTime.now()), content);
+      if (ok) _toast(kWebApp ? '備份檔已存出，可以在「檔案」App 裡找到' : '備份已儲存');
+    });
+  }
+
   Future<void> _import() async {
     final text = await BackupFiles.open();
     if (text == null || !mounted) return;
@@ -571,7 +581,13 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 
   /// Shows what is inside and what is here now; only 匯入 changes anything.
-  Future<void> _offer(String text) async {
+  Future<void> _offer(String input) async {
+    var text = input;
+    if (isEncryptedBackup(text)) {
+      final plain = await showDialog<String>(context: context, builder: (_) => BackupUnlockDialog(text: input));
+      if (plain == null || !mounted) return;
+      text = plain;
+    }
     final BackupSummary theirs, mine;
     try {
       theirs = BackupSummary.of(readBackup(text));
@@ -762,6 +778,9 @@ class SafeModeScreen extends StatelessWidget {
                   },
                   child: const Text('先匯出一份備份'),
                 ),
+              if (boot.db.readOnly != null)
+                const Text('備份裡有提醒和藥物資訊，請收好，不要公開分享。',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
               if (defaultTargetPlatform == TargetPlatform.android)
                 const Text('若問題持續，請保留 App 不要解除安裝，並更新到最新版。',
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),

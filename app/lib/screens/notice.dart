@@ -265,6 +265,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(children: [
             SectionTitle('今天的星光信 ${now.month}/${now.day}（${weekdayNames[now.weekday - 1]}）'),
+            ..._sameMinuteToday(now),
             if (_today.isEmpty)
               NoteCard(
                 tint: Lumi.lavender,
@@ -280,6 +281,27 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
         ),
       ],
     );
+  }
+
+  /// A gentle line when several letters still to come share a minute.
+  List<Widget> _sameMinuteToday(DateTime now) {
+    final at = <int, int>{};
+    for (final o in _today) {
+      if (o.reminder.active && o.status(now) == OccStatus.pending && o.at.isAfter(now)) {
+        final m = o.at.hour * 60 + o.at.minute;
+        at[m] = (at[m] ?? 0) + 1;
+      }
+    }
+    final busy = [for (final e in at.entries) if (e.value > 1) '${hm(e.key)} 有 ${e.value} 封'];
+    if (busy.isEmpty) return const [];
+    return [
+      Padding(
+        key: const Key('same-minute'),
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        child: Text('${busy.join('、')}會一起抵達。想分開的話，點開其中一封改時間就好。',
+            style: const TextStyle(fontSize: 12.5, height: 1.5, color: Lumi.inkSoft)),
+      ),
+    ];
   }
 
   // ------------------------------------------------------------------ all

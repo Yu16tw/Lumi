@@ -6,6 +6,7 @@ import '../core/cues.dart';
 import '../core/db.dart' show categoryCompanion;
 import '../core/models.dart';
 import '../core/services.dart';
+import '../core/templates.dart';
 import '../data.dart';
 import '../widgets/med_notice.dart';
 import '../widgets/notice_ui.dart';
@@ -75,6 +76,46 @@ class _ReminderEditorState extends State<ReminderEditor> {
         companion: wasDefaultCompanion ? (categoryCompanion[c.key] ?? r.companion) : null,
       );
     });
+  }
+
+  void _useTemplate(ReminderTemplate t) {
+    final c = store.categoryByKey(t.category);
+    if (c.isMed) _medNotice();
+    final today = dateOnly(store.clock());
+    setState(() {
+      _error = null;
+      _title.text = t.title;
+      r = r.copyWith(
+        categoryId: c.id,
+        icon: t.icon,
+        companion: categoryCompanion[t.category] ?? r.companion,
+        repeat: t.repeat,
+        weekdays: t.weekdays,
+        times: t.times,
+        startDate: today,
+        clearEndDate: true,
+      );
+    });
+  }
+
+  Widget _overlapHint() {
+    final clash = sameMinute(r, store.reminders, store.clock());
+    if (clash.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      key: const Key('overlap-hint'),
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.info_outline_rounded, size: 18, color: Lumi.inkSoft),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '${[for (final e in clash.entries) '${hm(e.key)} 也有「${e.value.join('」「')}」'].join('；')}。'
+            '會在同一分鐘響起，想分開可以改一下時間，維持這樣也沒問題。',
+            style: const TextStyle(fontSize: 12.5, height: 1.5, color: Lumi.inkSoft),
+          ),
+        ),
+      ]),
+    );
   }
 
   Future<void> _addCategory() async {
@@ -237,6 +278,22 @@ class _ReminderEditorState extends State<ReminderEditor> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                 children: [
                   if (!_isNew) LinkedNotes(reminderId: r.id!),
+                  if (widget.reminder == null)
+                    _card([
+                      const _Label('一鍵常用模板'),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final t in reminderTemplates)
+                          ActionChip(
+                            key: Key('template-${t.id}'),
+                            avatar: Icon(iconFor(t.icon), size: 16, color: Lumi.inkSoft),
+                            label: Text(t.label),
+                            onPressed: () => _useTemplate(t),
+                          ),
+                      ]),
+                      const SizedBox(height: 4),
+                      const Text('點一下先幫你填好，時間都可以改，寄出才會生效。',
+                          style: TextStyle(fontSize: 12, color: Lumi.inkSoft)),
+                    ]),
                   _card([
                     TextField(
                       controller: _title,
@@ -290,6 +347,7 @@ class _ReminderEditorState extends State<ReminderEditor> {
                         onPressed: () => _editTime(null),
                       ),
                     ]),
+                    _overlapHint(),
                     const SizedBox(height: 14),
                     const _Label('重複'),
                     Wrap(spacing: 8, runSpacing: 8, children: [
