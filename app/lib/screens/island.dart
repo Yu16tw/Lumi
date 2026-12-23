@@ -20,6 +20,7 @@ import '../core/island.dart';
 import '../core/bonds.dart';
 import '../core/decor.dart';
 import '../core/lore.dart';
+import '../core/material_index.dart';
 import '../widgets/bond_ui.dart';
 import '../core/models.dart' show OccStatus;
 import '../core/prefs.dart';
@@ -36,6 +37,7 @@ import '../data.dart';
 import '../island/island_game.dart';
 import '../widgets/fx.dart';
 import '../island/roaming.dart' show everyLine;
+import '../widgets/material_filter.dart';
 import '../widgets/minimap.dart';
 import 'atlas.dart';
 import '../widgets/notice_ui.dart';
@@ -105,6 +107,7 @@ class _IslandScreenState extends State<IslandScreen> {
   bool _build = false;
   _Shelf _shelf = _Shelf.owned;
   String? _shopCategory;
+  Res? _material;
   ThemeSeries? _series;
 
   // ground editor
@@ -1812,6 +1815,8 @@ class _IslandScreenState extends State<IslandScreen> {
           )
         else if (!typing) ...[
           SeriesFilter(selected: series, counts: counts, onPick: (t) => setState(() => _series = t)),
+          const SizedBox(height: 6),
+          MaterialFilter(selected: _material, counts: MaterialIndex(list).counts, onPick: (m) => setState(() => _material = m)),
           if (_shelf == _Shelf.shop) ...[
             const SizedBox(height: 6),
             SizedBox(
@@ -1836,8 +1841,9 @@ class _IslandScreenState extends State<IslandScreen> {
           ShopShelf(
             key: const ValueKey('shop-shelf'),
             height: typing ? 88 : 128,
-            visible: list,
-            all: _shelf == _Shelf.owned ? all : cat.defs.where((d) => !d.isZoneReward).toList(),
+            visible: byMaterial(list, _material),
+            all: byMaterial(_shelf == _Shelf.owned ? all : cat.defs.where((d) => !d.isZoneReward), _material),
+            material: _material == null ? null : resNames[_material],
             placements: game.grid.placements.values,
             card: (d) => _shelfCard(game, d),
           )

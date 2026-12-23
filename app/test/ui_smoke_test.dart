@@ -274,6 +274,17 @@ void main() {
 
     await tester.tap(find.byKey(const Key('shelf-shop')));
     await settle();
+    // the material chips narrow the shop, also on a shorter phone
+    tester.view.physicalSize = Size(360, 640) * tester.view.devicePixelRatio;
+    await settle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('material-dew')));
+    await settle();
+    expect(find.byKey(const Key('shelf-tulip_bed')), findsOneWidget);
+    expect(find.byKey(const Key('shelf-cream_cloud_house')), findsNothing);
+    await tester.tap(find.byKey(const Key('material-dew')));
+    tester.view.physicalSize = Size(360, 760) * tester.view.devicePixelRatio;
+    await settle();
     final shopCard = find.byWidgetPredicate((w) {
       final k = w.key;
       return k is ValueKey<String> && catalogIds.contains(k.value.replaceFirst('shelf-', ''));

@@ -28,7 +28,7 @@
 
 學院鐘樓（`bell_tower`）、圓頂圖書館（`library_rotunda`）、藥水實驗室（`potion_lab`）、雲端教室（`classroom_hall`）、魔法書塔（`spellbook_stack`）、星信郵局（`star_post_office`）、水晶講台（`crystal_lectern`）、卷軸書庫（`scroll_archive`）、音樂涼亭（`music_pavilion`）、學院拱門（`academy_gate`）、星象台（`star_observatory`）、望遠鏡平台（`telescope_deck`）、行星儀（`orrery`）、月晷（`moon_dial`）、彗星風向儀（`comet_vane`）、星座天球（`constellation_globe`）、星砂沙漏（`star_hourglass`）、極光塔（`aurora_tower`）、天象館（`planetarium_dome`）、流星捕手（`meteor_catcher`）
 
-## 接線（`app/lib/screens/island.dart`，尚未套用）
+## 接線（`app/lib/screens/island.dart`，2026-12-23 已套用）
 
 1. import：
 
@@ -58,6 +58,6 @@ all: byMaterial(_shelf == _Shelf.owned ? all : cat.defs.where((d) => !d.isZoneRe
 material: _material == null ? null : resNames[_material],
 ```
 
-`Res`、`resNames` 該檔已可使用。以上四步曾暫時套用在 3ebeb0d 上，`flutter test` 519 項全過，之後還原。
+`Res`、`resNames` 該檔已可使用。以上四步已接進 `feat/v1.5-living-world`。
 
 行為：素材條件與主題、種類、搜尋、最愛、最近同時生效（取交集）；「最近」是先取最近擺放的 12 棟再篩選。鍵盤打開時篩選列跟其他按鈕一起收起，條件仍有效，空白時會顯示是因為素材。篩選列讓建造面板多一列高度，需在手機上看一下是否太擠。
