@@ -3,6 +3,7 @@
     python render_buildings.py demo                 # the three review-gate demos
     python render_buildings.py all                  # resumable batch (skips finished frames)
     python render_buildings.py cream_cloud_house --quick
+    python render_buildings.py cream_cloud_house,shell_house --look-version 2
 
 Per building, into app/assets/world/buildings/<id>/:
     base_XX.webp   Cycles beauty frame (Khronos PBR Neutral, film transparent)
@@ -11,6 +12,11 @@ Per building, into app/assets/world/buildings/<id>/:
     meta.json      frames, fps, anchor / tile size in pixels, emissive flag
 Raw PNG/EXR stay in the scratch render dir; previews and QC go to
 art/renders/buildings/<id>/.
+
+--look-version 2 re-renders finished buildings whose meta.json is older. Frames
+go to <raw>/<id>/v2/stage first; still blocks reuse frame 0; app/assets is
+replaced only when the whole building passes QC. It needs the new materials
+(lumi/buildings.py: LOOK_VERSION = 2).
 """
 import argparse
 import json
@@ -24,7 +30,9 @@ sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
+import building_stage as BS  # noqa: E402
 import buildings_catalog as CAT  # noqa: E402
+import qc_look  # noqa: E402
 from lumi import building_types as BT  # noqa: E402
 from lumi import buildings as K  # noqa: E402
 
@@ -114,8 +122,8 @@ def load_rgba(path):
 # ---------------------------------------------------------------------------
 # render
 # ---------------------------------------------------------------------------
-def frame_paths(bid, i):
-    a = os.path.join(ASSETS, bid)
+def frame_paths(bid, i, folder=None):
+    a = folder or os.path.join(ASSETS, bid)
     return os.path.join(a, f"base_{i:02d}.webp"), os.path.join(a, f"emit_{i:02d}.webp")
 
 
@@ -127,19 +135,25 @@ def is_done(spec):
     return os.path.exists(os.path.join(ASSETS, spec["id"], "meta.json"))
 
 
-def render_building(spec, quick=False, extra=False, log=None):
+def settings(spec):
+    """Full-quality resolution, samples and frame count."""
+    return spec["resolution_px"], (256 if spec["footprint_w"] >= 3 else 192), spec["frame_count"]
+
+
+def render_building(spec, quick=False, extra=False, log=None, stage=None, raw_dir=None, look_version=1):
     bid = spec["id"]
     n = spec["footprint_w"]
     look = quick == "look"   # design check: half size, 1 frame, low samples
-    res = spec["resolution_px"] if not quick else max(128, spec["resolution_px"] // (2 if look else 4))
-    spp = (256 if n >= 3 else 192) if not quick else (24 if look else 12)
-    frames = spec["frame_count"] if not quick else (1 if look else 3)
-    out_a = os.path.join(ASSETS, bid) if not quick else os.path.join(RAW, "_look" if look else "_quick", bid)
-    raw = os.path.join(RAW, bid)
+    res, spp, frames = settings(spec)
+    if quick:
+        res, spp, frames = max(128, res // (2 if look else 4)), (24 if look else 12), (1 if look else 3)
+    out_a = (stage or os.path.join(ASSETS, bid)) if not quick else os.path.join(RAW, "_look" if look else "_quick", bid)
+    raw = raw_dir or os.path.join(RAW, bid)
     os.makedirs(out_a, exist_ok=True)
     os.makedirs(raw, exist_ok=True)
     todo = [i for i in range(frames) if quick or not all(
-        os.path.exists(p) for p in frame_paths(bid, i)[: 2 if spec["has_emissive"] else 1])]
+        os.path.exists(p) for p in frame_paths(bid, i, out_a)[: 2 if spec["has_emissive"] else 1])
+        or (stage and not os.path.exists(os.path.join(raw, f"base_{i:02d}.png")))]
     if extra and not os.path.exists(os.path.join(raw, "loop_check.png")):
         todo.append(frames)
     if not todo and os.path.exists(os.path.join(out_a, "meta.json")):
@@ -169,8 +183,7 @@ def render_building(spec, quick=False, extra=False, log=None):
         if i == frames:
             print(f"  loop-check frame {time.time() - t:.1f}s", flush=True)
             continue
-        base_w, emit_w = (frame_paths(bid, i) if not quick else
-                          (os.path.join(out_a, f"base_{i:02d}.webp"), os.path.join(out_a, f"emit_{i:02d}.webp")))
+        base_w, emit_w = frame_paths(bid, i, out_a)
         save_webp(load_rgba(png), base_w)
         if fo is not None:
             exr = os.path.join(raw, f"emit_{i:02d}_glow.exr")
@@ -181,7 +194,7 @@ def render_building(spec, quick=False, extra=False, log=None):
         print(f"  frame {i + 1}/{frames} {dt:.1f}s", flush=True)
     meta.update(id=bid, frames=frames, fps=spec["fps"], resolution_px=res, footprint=[n, n],
                 has_emissive=spec["has_emissive"], emissive_color=spec["emissive_color"],
-                samples=spp, loop=True)
+                samples=spp, loop=True, look_version=look_version)
     with open(os.path.join(out_a, "meta.json"), "w") as f:
         json.dump(meta, f, indent=1)
     if log is not None and times:
@@ -193,7 +206,7 @@ def render_building(spec, quick=False, extra=False, log=None):
 # ---------------------------------------------------------------------------
 # QC (numpy): seamless loop, emissive mask, edge fringes
 # ---------------------------------------------------------------------------
-def qc(spec, folder=None):
+def qc(spec, folder=None, raw_dir=None):
     from scipy import ndimage
     bid = spec["id"]
     folder = folder or os.path.join(ASSETS, bid)
@@ -206,7 +219,7 @@ def qc(spec, folder=None):
     med = float(np.median(d))
     r = dict(id=bid, frames=N, res=res, step_median=med, step_max=max(d), wrap=wrap)
     r["loop_seamless"] = wrap <= 1.6 * max(d) + 1e-4 and wrap <= 2.5 * med + 2e-4
-    chk = os.path.join(RAW, bid, "loop_check.png")
+    chk = os.path.join(raw_dir or os.path.join(RAW, bid), "loop_check.png")
     if os.path.exists(chk):
         c = load_rgba(chk)
         r["frameN_vs_frame0"] = float(np.abs(np.concatenate([c[..., :3] * c[..., 3:], c[..., 3:]], -1) - pm[0]).mean())
@@ -345,6 +358,58 @@ def previews(spec, folder=None):
     return out
 
 
+# ---------------------------------------------------------------------------
+# look version >= 2: staged re-render, swapped in only when the building passes
+# ---------------------------------------------------------------------------
+def rerender(spec, version, extra=False, reuse=True, strict_look=False, log=None):
+    bid = spec["id"]
+    final = os.path.join(ASSETS, bid)
+    stage = os.path.join(RAW, bid, f"v{version}", "stage")
+    raw = os.path.join(RAW, bid, f"v{version}", "raw")
+    BS.recover(final)
+    res, spp, frames = settings(spec)
+    key = BS.stamp(dict(spec=spec, res=res, spp=spp, frames=frames, look=version))
+    BS.prepare(stage, raw, key)
+    render_building(spec, extra=extra, log=log, stage=stage, raw_dir=raw, look_version=version)
+    reused = None
+    if reuse:
+        from PIL import Image
+        pngs = [np.asarray(Image.open(os.path.join(raw, f"base_{i:02d}.png")).convert("RGBA")) for i in range(frames)]
+        out, share, masks = BS.reuse_static(pngs)
+        paths = [frame_paths(bid, i, stage)[0] for i in range(frames)]
+        for a, p in zip(out, paths):                      # encoded once more from the raw picture
+            save_webp(a.astype(np.float32) / 255, p)
+        reused = dict(share=round(share, 3), mean_error=round(BS.reused_error(paths, masks), 3))
+        print(f"[{bid}] still blocks reused {share:.0%}, mean error after encoding {reused['mean_error']:.2f}/255",
+              flush=True)
+    r = qc(spec, folder=stage, raw_dir=raw)
+    r["look_version"] = version
+    r["reuse"] = reused
+    if reused and reused["mean_error"] > 1:
+        r["pass"] = False
+    old = os.path.join(final, "base_00.webp")
+    r["look"] = qc_look.check(os.path.join(stage, "base_00.webp"), old if os.path.exists(old) else None)
+    print(qc_look.line(bid, r["look"]), flush=True)
+    if strict_look and not r["look"]["ok"]:
+        r["pass"] = False
+    out = os.path.join(PREVIEW, bid)
+    if not r["pass"]:
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, "qc_failed.json"), "w") as f:
+            json.dump(r, f, indent=1)
+        print(f"[{bid}] QC FAIL, app pictures unchanged; new ones stay in {stage}", flush=True)
+        return r
+    BS.replace(stage, final, BS.frame_names(frames, spec["has_emissive"]))
+    try:
+        previews(spec)
+    except Exception as ex:                       # the building is already in; only the preview sheet is missing
+        print(f"[{bid}] previews failed: {ex}", flush=True)
+    if os.path.exists(os.path.join(out, "qc_failed.json")):
+        os.remove(os.path.join(out, "qc_failed.json"))
+    print(f"[{bid}] QC PASS, replaced", flush=True)
+    return r
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ids", help="comma separated ids, 'demo' or 'all'")
@@ -352,6 +417,11 @@ def main():
     ap.add_argument("--look", action="store_true", help="half-size single-frame design check")
     ap.add_argument("--extra", action="store_true", help="render frame N too and prove it equals frame 0")
     ap.add_argument("--qc-only", action="store_true")
+    ap.add_argument("--look-version", type=int, default=1, help="re-render buildings older than this")
+    ap.add_argument("--no-reuse", action="store_true", help="look >= 2: do not reuse still blocks of frame 0")
+    ap.add_argument("--strict-look", action="store_true", help="look >= 2: qc_look ranges must pass too")
+    ap.add_argument("--allow-old-materials", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="only list what would be rendered")
     args = ap.parse_args()
     cat = CAT.by_id()
     ids = DEMO if args.ids == "demo" else (list(cat) if args.ids == "all" else args.ids.split(","))
@@ -360,17 +430,53 @@ def main():
     log = json.load(open(tpath)) if os.path.exists(tpath) else {}
     qpath = os.path.join(PREVIEW, "_qc.json")
     qlog = json.load(open(qpath)) if os.path.exists(qpath) else {}
+    version = args.look_version
+    preview_only = args.quick or args.look
+    materials = getattr(K, "LOOK_VERSION", 1)
+    if not (preview_only or args.qc_only or args.dry_run or args.allow_old_materials) and version > materials:
+        ap.error(f"materials are look {materials}; rendering them as look {version} would mark old looks as new "
+                 "(set LOOK_VERSION in lumi/buildings.py, or --allow-old-materials)")
+    failed = []
     for bid in ids:
         spec = cat[bid]
         if spec["base_mesh"] not in BT.BUILDERS:
             print(f"[{bid}] no builder for {spec['base_mesh']} yet", flush=True)
             continue
-        if not args.qc_only:
-            if not (args.quick or args.look) and is_done(spec) and qlog.get(bid, {}).get("pass"):
+        have = BS.look_of(os.path.join(ASSETS, bid))
+        if not preview_only and have > version:
+            print(f"[{bid}] already look {have}, never downgraded", flush=True)
+            continue
+        current = is_done(spec) and have >= version and qlog.get(bid, {}).get("pass")
+        if args.dry_run:
+            print(f"[{bid}] look {have} -> {version}: {'skip' if current and not preview_only else 'render'}", flush=True)
+            continue
+        if version > 1 and not preview_only and not args.qc_only:
+            if is_done(spec) and have >= version:
+                if current:
+                    continue
+            else:
+                try:
+                    r = rerender(spec, version, extra=args.extra, reuse=not args.no_reuse,
+                                 strict_look=args.strict_look, log=log)
+                except Exception as ex:
+                    import traceback
+                    traceback.print_exc()
+                    print(f"[{bid}] FAILED {ex}", flush=True)
+                    failed.append(bid)
+                    continue
+                json.dump(log, open(tpath, "w"), indent=1)
+                if r["pass"]:
+                    qlog[bid] = r
+                    json.dump(qlog, open(qpath, "w"), indent=1)
+                else:
+                    failed.append(bid)
+                continue
+        elif not args.qc_only:
+            if not preview_only and is_done(spec) and qlog.get(bid, {}).get("pass"):
                 continue  # finished and already verified in an earlier run
             try:
                 render_building(spec, quick="look" if args.look else args.quick, extra=args.extra,
-                                log=None if (args.quick or args.look) else log)
+                                log=None if preview_only else log, look_version=version)
             except Exception as ex:  # keep the batch going; the failure is logged
                 import traceback
                 traceback.print_exc()
@@ -387,6 +493,9 @@ def main():
             print(f"[{bid}] QC {'PASS' if r['pass'] else 'FAIL'} "
                   + " ".join(f"{k}={v:.4f}" if isinstance(v, float) else f"{k}={v}" for k, v in r.items()
                              if k not in ("id",)), flush=True)
+    if failed:
+        print("not replaced:", ",".join(failed), flush=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,17 @@
 """Raw 512 px frames of the ten friends -> app assets, model sheets, family picture.
 
-    python3 export_ultra.py [id ...] [--check]     (needs only Pillow + numpy)
+    python3 export_ultra.py [id ...] [--check] [--large 1152]     (needs only Pillow + numpy)
 
 <raw>/creatures/<id>/*.png  (render_ultra.py)
   -> app/assets/creatures/<id>/*.webp and island/*.webp + island.json
   -> art/sheets/friends10/<id>_sheet.png (2560 x 1600), family.png when all are there
 Every image gets its edge colours bled outwards first, so no dark fringe can
 appear when the app scales it.
+
+The raw folder may hold only one batch (walk, large or loops): whatever needs a
+missing picture (card, avatar, island.json, sheet) is left as it is in the app.
+--large is the longest side of the turn / pose / expression pictures (768 by
+default, 1152 for the big close-ups); bigger raw pictures are scaled down.
 """
 import argparse
 import json
@@ -126,9 +131,40 @@ def sheet(c, d):
     return p
 
 
-def export(c):
+LARGE_DEFAULT = 768
+LARGE_PREFIXES = ("turn_", "pose_", "expr_")
+
+
+def shrink(im, side):
+    """Scale down (never up) to the longest side, without darkening the edges."""
+    if max(im.size) <= side:
+        return im
+    k = side / max(im.size)
+    size = (round(im.width * k), round(im.height * k))
+    return bleed(im.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"))
+
+
+def island_json(d, out):
+    """island.json from the walk batch, its "stage" from the loop batch."""
+    path = os.path.join(out, "island", "island.json")
+    walk, stage = os.path.join(d, "island.json"), os.path.join(d, "stage.json")
+    if not (os.path.exists(walk) or os.path.exists(stage)):
+        return
+    j = json.load(open(path)) if os.path.exists(path) else {}
+    if os.path.exists(walk):
+        j.update(json.load(open(walk)))
+    if os.path.exists(stage):
+        j["stage"] = json.load(open(stage))         # measures of the loops at rest
+    if "frames" not in j:
+        print(f"  {os.path.basename(out)}: no walk pictures yet, island.json not written")
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    json.dump(j, open(path, "w"), indent=1)
+
+
+def export(c, large=LARGE_DEFAULT):
     d, out = os.path.join(RAW, "creatures", c), os.path.join(APP, c)
-    n = 0
+    n, small = 0, 0
     for f in sorted(os.listdir(d)):
         if not f.endswith(".png") or f.endswith(".part.png") or f == "card_src.png":
             continue
@@ -145,17 +181,26 @@ def export(c):
         if m:
             webp(im, os.path.join(out, "island", (m.group(1) or "") + m.group(2) + ".webp"))
         else:
+            if f.startswith(LARGE_PREFIXES):
+                small += max(im.size) < large
+                im = shrink(im, large)
             webp(im, os.path.join(out, f[:-4] + ".webp"))
         n += 1
-    src = Image.open(os.path.join(d, "card_src.png")).convert("RGBA")
-    front = Image.open(os.path.join(d, "expr_default.png")).convert("RGBA")
-    webp(bleed(front.resize((256, 256), Image.LANCZOS)), os.path.join(out, "avatar.webp"))
-    webp(card(src, *CAST[c][3:]), os.path.join(out, "card.webp"))
-    j = json.load(open(os.path.join(d, "island.json")))
-    j["stage"] = json.load(open(os.path.join(d, "stage.json")))      # measures of the loops at rest
-    json.dump(j, open(os.path.join(out, "island", "island.json"), "w"), indent=1)
+    have = lambda name: os.path.exists(os.path.join(d, name))
+    if small:
+        print(f"  !! {c}: {small} large pictures are under {large} px (rendered at a smaller --res?)")
+    if have("expr_default.png"):
+        front = Image.open(os.path.join(d, "expr_default.png")).convert("RGBA")
+        webp(bleed(front.resize((256, 256), Image.LANCZOS)), os.path.join(out, "avatar.webp"))
+    if have("card_src.png"):
+        src = Image.open(os.path.join(d, "card_src.png")).convert("RGBA")
+        webp(card(src, *CAST[c][3:]), os.path.join(out, "card.webp"))
+    island_json(d, out)
     size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(out) for f in fs)
-    print(f"{c}: {n} images, {size / 1e6:.1f} MB, sheet {sheet(c, d)}")
+    needed = (["card_src"] + ["turn_" + v for v, _ in VIEWS] + ["pose_" + v for v, _ in POSES]
+              + ["expr_" + v for v, _ in EXPRS] + [f"anim_idle_{i:02d}" for i in range(16)])
+    drawn = sheet(c, d) if all(have(n + ".png") for n in needed) else "kept (raw folder is one batch only)"
+    print(f"{c}: {n} images, {size / 1e6:.1f} MB, sheet {drawn}")
 
 
 def check(c):
@@ -164,6 +209,10 @@ def check(c):
     bad = []
     fs = os.listdir(d)
     for stem in sorted({re.sub(r"_\d\d\.png$", "", f) for f in fs if re.search(r"_\d\d\.png$", f) and not f.startswith("emit_")}):
+        if not all(os.path.exists(os.path.join(d, f"{stem}_{i:02d}.png")) for i in range(16)):
+            print(f"  BAD {c} {stem}: frames missing")
+            bad.append(stem)
+            continue
         F = [np.asarray(Image.open(os.path.join(d, f"{stem}_{i:02d}.png")).convert("RGBA")).astype(np.float32) for i in range(16)]
         P = [f[..., :3] * f[..., 3:] / 255 for f in F]
         dif = [np.abs(P[(i + 1) % 16] - P[i]).mean() for i in range(16)]
@@ -228,6 +277,7 @@ def main():
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--data", action="store_true", help="write frame numbers, notification faces and the launcher icon into the app")
+    ap.add_argument("--large", type=int, default=LARGE_DEFAULT, help="longest side of turn / pose / expr pictures")
     a = ap.parse_args()
     ids = a.ids or [c for c in CAST if os.path.exists(os.path.join(RAW, "creatures", c, "island.json"))]
     if a.data:
@@ -237,7 +287,7 @@ def main():
         if bad:
             print("  !!", c, bad)
         if not a.check:
-            export(c)
+            export(c, a.large)
     if not a.check and all(os.path.exists(os.path.join(RAW, "creatures", c, "card_src.png")) for c in CAST):
         family()
 
