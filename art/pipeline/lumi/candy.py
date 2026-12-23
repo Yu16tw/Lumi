@@ -81,6 +81,11 @@ class Tone:
         """Linear colours without neighbours (N,3)."""
         return unlab(self.curve(lab(np.asarray(rgb, float))))
 
+    def pattern(self, rgb):
+        """Colours of the unseen coat: same pattern, larger and softer marks."""
+        c = self.colour(rgb)
+        return c.mean(0) + (c - c.mean(0)) * CALM
+
     def picture(self, rgb, alpha):
         """Linear picture (H,W,3): strands of the photo smoothed away, then the curve."""
         o, m = lab(rgb.astype(np.float64)), (alpha > 0.02).astype(np.float64)
@@ -191,6 +196,7 @@ def groom(g):
 
 FUR = dict(sheen=0.85, roughness=0.55, radial=0.95, ambient=0.46, coat=0.0)
 STRAND = (0.98, 1.02)
+CALM = 0.60                          # contrast that is left in the feather and patch pattern the picture does not show
 BALANCE = (0.79, 0.945, 1.03)      # the plush material under this light turns pastels salmon; measured on lumia, taken out of the picture
 LIGHT = dict(key=330, fill=300, world=1.15, key_col="#FFF0DC", fill_col="#DDD0F6", sky="#EFE6FA", ground="#F6E0EC", rim_l="#FFE6EE", rim_r="#F3E4FF", top_col="#FFF0F0")
 
@@ -205,16 +211,17 @@ def finish(fid):
         if not m.use_nodes or not m.name.startswith(CLAY.get(fid, ("\0",))) or m.get("candy"):
             continue
         m["candy"] = True
+        mixes = [i for n in m.node_tree.nodes if n.type == "MIX" and n.data_type == "RGBA" and n.blend_type == "MIX" for i in n.inputs if i.type == "RGBA" and not i.links]
+        mean = np.mean([tone.colour(np.array(i.default_value[:3])[None])[0] for i in mixes], 0) if len(mixes) > 2 else None
 
         def put(sock):
             v = sock.default_value
-            v[:3] = tone.colour(np.array(v[:3])[None])[0]
+            c = tone.colour(np.array(v[:3])[None])[0]
+            v[:3] = c if mean is None else mean + (c - mean) * CALM
+        for i in mixes:
+            put(i)
         for n in m.node_tree.nodes:
-            if n.type == "MIX" and n.data_type == "RGBA" and n.blend_type == "MIX":
-                for i in n.inputs:
-                    if i.type == "RGBA" and not i.links:
-                        put(i)
-            elif n.type == "BSDF_PRINCIPLED":
+            if n.type == "BSDF_PRINCIPLED":
                 if not n.inputs["Base Color"].links:
                     put(n.inputs["Base Color"])
                 if not n.inputs["Roughness"].links:

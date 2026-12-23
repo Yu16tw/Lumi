@@ -30,8 +30,9 @@ from lumi import building_types as BT  # noqa: E402
 from lumi import buildings as K  # noqa: E402
 from lumi import fur, geo, palette as P  # noqa: E402
 
-GRASS = ("#A9D884", "#C2E699", "#E0EFAE", "#B2E0BC")          # deep, lime, butter, mint
-PASTEL = ("#FFF1E2", "#F5DDE2", "#E6DBF4", "#FAE6CB", "#DCE8F3", "#F6D6C6")
+GRASS = ("#A9D197", "#B6DA9D", "#CBE1A8", "#AFD8B6")          # deep, lime, butter, mint
+PASTEL = ("#EFE4DA", "#E9D3DB", "#D8D0EA", "#EFDDC4", "#CFDCEC", "#E9D0C6")
+MOSS = ("#A2CE90", "#B8DB9F", "#92C48A", "#B0D9BB")
 S45 = math.sqrt(0.5)
 
 
@@ -54,7 +55,7 @@ def green(x, y):
     """Colour of the lawn at a place: large patches that never stop at a zone border."""
     ss = fur.smoothstep
     c = np.tile(lin(GRASS[1]), (len(x), 1))
-    for hx, size, seed, k in ((GRASS[0], 0.55, 3, 0.75), (GRASS[2], 0.70, 4, 0.75), (GRASS[3], 0.80, 5, 0.70)):
+    for hx, size, seed, k in ((GRASS[0], 1.2, 3, 0.75), (GRASS[2], 1.5, 4, 0.75), (GRASS[3], 1.7, 5, 0.70)):
         w = (ss(0.50, 0.78, field(x, y, size, seed)) * k)[:, None]
         c = c * (1 - w) + lin(hx) * w
     return c
@@ -81,7 +82,7 @@ def sheet(name, X, Y, Z, keep=None):
     return ob
 
 
-def plush(ob, density, length=0.040, seed=1, thin=None):
+def plush(ob, density, length=0.026, seed=1, thin=None):
     """Short, soft grass like the pile of a blanket."""
     n = len(ob.data.vertices)
     co = np.empty(n * 3)
@@ -99,7 +100,7 @@ def plush(ob, density, length=0.040, seed=1, thin=None):
         return g * 0.86, np.clip(g * 1.10, 0, 1)
     swirl = lambda p, nrm: np.c_[np.cos(6.3 * field(p[:, 0], p[:, 1], 0.5, 9)), np.sin(6.3 * field(p[:, 0], p[:, 1], 0.5, 9)), np.zeros(len(p))]
     mat = fur.fur_material("LawnPile", roughness=0.6, radial=0.95, coat=0.0, sheen=0.92, ambient=0.05)
-    g = fur.Groom(count=int(area * density), length=length, length_var=0.25, segments=4, radius_root=0.0046, radius_tip=0.0022, lift=0.62, bend=0.5, comb=swirl,
+    g = fur.Groom(count=int(area * density), length=length, length_var=0.25, segments=4, radius_root=0.0052, radius_tip=0.0032, lift=0.72, bend=0.35, comb=swirl,
                   frizz=0.05, clump=0.35, clump_size=0.045, clump2=0, color_fn=col, density=thin, seed=seed)
     return fur.grow(ob, g, ob.name + "Pile", mat)
 
@@ -169,7 +170,7 @@ def house(bid, out, spp):
     bd = BT.build(spec)
     bd.animate(0.0)
     bpy.context.view_layer.update()
-    ground = [o for o in bpy.data.objects if o.name.startswith(("Plinth", "Paver"))]
+    ground = [o for o in bpy.data.objects if o.name.startswith(("Plinth", "Paver", "Step"))]
     body = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE", "CURVES") and o not in ground and not o.hide_render and o.name in scn.objects
             and not any(c.name.startswith("Scatter_") for c in o.users_collection)]
     z0 = 0.12
@@ -209,13 +210,13 @@ def house(bid, out, spp):
     Z = z0 * k + cushions(X, Y) - 0.012
     mound = sheet("Mound", X, Y, Z, d < wide + 0.16)
     edge = lambda p: tree.query(p[:, :2])[0] - (0.30 + 0.24 * (field(np.cos(np.arctan2(p[:, 1], p[:, 0])) * 1.1, np.sin(np.arctan2(p[:, 1], p[:, 0])) * 1.1, 0.5, 21) - 0.5) * 2)
-    plush(mound, 26000, seed=2)
+    plush(mound, 34000, seed=2)
     rng = np.random.default_rng(spec["seed"] if "seed" in spec else 11)
     door = np.array([S45, -S45])
     top = lambda x, y: float(map_coordinates(Z, [[(y + R) / 0.012], [(x + R) / 0.012]], order=1, mode="nearest")[0])
     # planting: full at the corners, thin at the sides, open at the door
     c = hull.mean(0)
-    greens, balls = ("#A6D67F", "#BCE296", "#93CB7E", "#B4E0B4"), 0
+    greens, balls = MOSS, 0
     for i in range(46):
         th = math.tau * (i + rng.uniform(-0.3, 0.3)) / 46
         u = np.array([math.cos(th), math.sin(th)])
@@ -236,7 +237,7 @@ def house(bid, out, spp):
             bl.append(((q[0], q[1], z + rr * 0.6 + rng.uniform(0, r * 0.4)), rr))
         T.leafy(f"Bush{i}", bl, hex_=greens[int(rng.integers(4))], flowers=int(130 + 160 * full), seed=i + 5, res=0.013)
         balls += 1
-    K.scatter(mound, "flowers", density=34, seed=6, min_nz=0.6, noise_lo=0.56, noise_scale=1.7, scale=(0.55, 0.95))
+    K.scatter(mound, "flowers", density=34, seed=6, min_nz=0.6, noise_lo=0.56, noise_scale=1.7, scale=(0.45, 0.75))
     for o in body:
         o.visible_camera = False
     scn.cycles.samples = spp
@@ -268,11 +269,11 @@ def pebble(name, r, hx, rng, thick):
     v, f = [], []
     for i in range(nr + 1):
         t = i / nr * math.pi * 0.62
-        s, h = math.sin(min(t, math.pi / 2)) ** 0.62, math.cos(t)
+        s, h = math.sin(min(t, math.pi / 2)) ** 0.88, math.cos(t)
         for j in range(nth):
             a = math.tau * j / nth
             w = 1 + 0.07 * math.sin(2 * a + ph[0]) + 0.05 * math.sin(3 * a + ph[1]) + 0.02 * math.sin(5 * a + ph[2])
-            v.append((r * s * w * math.cos(a), r * s * w * ext * math.sin(a), thick * (0.55 + 0.45 * np.sign(h) * abs(h) ** 0.55 if h > 0 else 0.55 + 1.6 * h)))
+            v.append((r * s * w * math.cos(a), r * s * w * ext * math.sin(a), thick * (0.55 + 0.45 * np.sign(h) * abs(h) ** 0.9 if h > 0 else 0.55 + 1.6 * h)))
     for i in range(nr):
         for j in range(nth):
             q = (j + 1) % nth
@@ -284,6 +285,26 @@ def pebble(name, r, hx, rng, thick):
     geo.link(ob)
     ob.rotation_euler = (math.radians(rng.uniform(-2.5, 2.5)), math.radians(rng.uniform(-2.5, 2.5)), rng.uniform(0, 6.3))
     ob.data.materials.append(K.stucco("Peb" + hx, hx, rough=0.62, var=0.10, bump=0.3, sheen=0.35, sss=0.10, shade_hex="#B79CCB"))
+    return ob
+
+
+def cushion(name, at, r, k, hx, rng):
+    """Little heap of soft moss domes, joined into one mesh."""
+    v, f = [], []
+    for i in range(k):
+        q = np.asarray(at) + (rng.normal(0, r * 0.55, 2) if i else 0)
+        s = r * (rng.uniform(0.40, 0.70) if i else 0.75)
+        n0, nu, nv = len(v), 18, 7
+        for a in range(nv + 1):
+            t = a / nv * math.pi * 0.55
+            v += [(q[0] + s * math.sin(t) * math.cos(math.tau * j / nu), q[1] + s * math.sin(t) * math.sin(math.tau * j / nu), s * 0.80 * math.cos(t)) for j in range(nu)]
+        f += [(n0 + a * nu + j, n0 + (a + 1) * nu + j, n0 + (a + 1) * nu + (j + 1) % nu, n0 + a * nu + (j + 1) % nu) for a in range(nv) for j in range(nu)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(v, [], f)
+    me.polygons.foreach_set("use_smooth", [True] * len(f))
+    ob = bpy.data.objects.new(name, me)
+    geo.link(ob)
+    ob.data.materials.append(K.velvet("Moss" + hx, hx))
     return ob
 
 
@@ -302,24 +323,20 @@ def kit(out, spp):
         at = right * gx + down * gy
         moss_n = 0
         if kind == "stone":
-            o = pebble(f"S{i}", r, PASTEL[i % 6], rng, 0.050 + 0.10 * r)
+            o = pebble(f"S{i}", r, PASTEL[i % 6], rng, 0.045 + 0.16 * r)
             o.location = (at[0], at[1], 0)
-            moss_n = 7 if r > 0.15 else 5 if r > 0.1 else 3
+            moss_n = 9 if r > 0.15 else 7 if r > 0.1 else 5
         elif kind == "moss":
-            bl = [((at[0], at[1], r * 0.30), r, (1, 1, 0.62))]
-            for _ in range(4):
-                q = at + rng.normal(0, r * 0.7, 2)
-                bl.append(((q[0], q[1], r * 0.22), r * rng.uniform(0.4, 0.7), (1, 1, 0.65)))
-            T.leafy(f"M{i}", bl, hex_=("#A6D67F", "#BCE296", "#93CB7E", "#B4E0B4")[i % 4], flowers=90 if i % 2 else 0, seed=i, res=0.012)
+            o = cushion(f"M{i}", at, r, 9, MOSS[i % 4], rng)
+            if i % 2:
+                K.scatter(o, "flowers", density=60, seed=i, min_nz=0.3, noise_lo=0.2, scale=(0.45, 0.7))
         else:
-            base = K.blob(f"B{i}", [((at[0] + dx, at[1] + dy, 0.0), r * 0.8, (1, 1, 0.35)) for dx, dy in rng.normal(0, r * 0.7, (4, 2))], K.velvet("BloomTurf", "#ACDA86"), res=0.014, smooth=3)
-            K.scatter(base, "flowers", density=420, seed=i, min_nz=0.2, noise_lo=0.1, scale=(0.6, 1.0))
+            base = cushion(f"B{i}", at, r, 7, MOSS[i % 4], rng)
+            K.scatter(base, "flowers", density=260, seed=i, min_nz=0.3, noise_lo=0.05, scale=(0.5, 0.8))
         for m in range(moss_n):                                      # collar: the stone lies in the moss, not on it
             a = rng.uniform(0, 6.3)
             q = at + np.array([math.cos(a), math.sin(a)]) * r * 0.98
-            s = rng.uniform(0.018, 0.036)
-            K.blob(f"C{i}_{m}", [((q[0] + dx * s, q[1] + dy * s, s * 0.35), s * rng.uniform(0.6, 1.0), (1, 1, 0.7)) for dx, dy in rng.normal(0, 0.9, (3, 2))],
-                   K.velvet("Collar%d" % (m % 2), ("#A6D67F", "#BCE296")[m % 2]), res=0.010, smooth=2)
+            cushion(f"C{i}_{m}", q, rng.uniform(0.026, 0.046), 4, MOSS[m % 4], rng)
         names.append(dict(kind=kind, r=r))
     me = bpy.data.meshes.new("Catch")
     me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)])
@@ -344,7 +361,7 @@ def lawn(out, spp, cells, size, at):
     U_, V_ = np.meshgrid(u, v)
     X, Y = (U_ + V_) * S45, (U_ - V_) * S45
     ob = sheet("Lawn", X, Y, cushions(X, Y) - 0.012)
-    plush(ob, 26000, seed=2)
+    plush(ob, 34000, seed=2)
     render(os.path.join(out, "lawn.png"))
 
 

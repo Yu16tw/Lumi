@@ -338,7 +338,7 @@ class Refit:
     def colours(self, o, P, N, proc, root=None, raw=False):
         """Colour of the points P (N,3). `proc` = the friend's own colours there."""
         if self.tone is not None:
-            proc = self.tone.colour(proc)
+            proc = self.tone.pattern(proc)
         k = P.shape[0] // N.shape[0]
         R0 = P[::k] if root is None else root
         U, V, _ = self.uvw(P)
