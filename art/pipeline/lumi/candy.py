@@ -147,12 +147,33 @@ def is_body(key):
     return key.startswith(BODY)
 
 
+def under_lids(fit, img):
+    """The painted-out eyes of a panda were filled with the light coat: fill them from the dark patch
+    right around each eye, so that a closed lid is a part of the patch."""
+    raw = fit.raw if fit.raw.shape == img.shape else cv2.resize(fit.raw, img.shape[1::-1], interpolation=cv2.INTER_AREA)
+    sy, sx = img.shape[0] / fit.a.shape[0], img.shape[1] / fit.a.shape[1]
+    Y, X = np.mgrid[:img.shape[0], :img.shape[1]].astype(np.float32)
+    for ex, ey, rx, ry, _ in fit.dd.get("eyes", ()):
+        rho = np.hypot((X / sx - ex) / rx, (Y / sy - ey) / ry)
+        ring = ((rho > 1.20) & (rho < 1.42)).astype(np.float32)
+        ring *= raw.mean(-1) <= np.median(raw.mean(-1)[ring > 0]) * 1.6            # the patch, not the coat beside it
+        s = 0.6 * rx * sx
+        fill = cv2.GaussianBlur(raw * ring[..., None], (0, 0), s) / (cv2.GaussianBlur(ring, (0, 0), s)[..., None] + 1e-6)
+        k = np.clip((1.32 - rho) / 0.12, 0, 1)[..., None]
+        new = raw * (1 - k) + fill * k
+        w = np.clip((1.75 - rho) / 0.12, 0, 1)[..., None]
+        img[:] = img * (1 - w) + new * w
+
+
 def load(fit):
     """Regrades the pictures of a Refit right after they were read."""
     h, w = fit.a.shape
     size = lambda im, like: im if im.shape[:2] == like.shape[:2] else cv2.resize(im, like.shape[1::-1], interpolation=cv2.INTER_LINEAR)
-    fit.tone = Tone(fit.id, fit.img, size(fit.a, fit.img))
     same = fit.pic is fit.img
+    if fit.id in PATCHED:
+        for im in (fit.img,) if same else (fit.img, fit.pic):
+            under_lids(fit, im)
+    fit.tone = Tone(fit.id, fit.img, size(fit.a, fit.img))
     fit.img = fit.tone.picture(fit.img, np.ones(fit.img.shape[:2])).astype(np.float32)
     fit.pic = fit.img if same else fit.tone.picture(fit.pic, np.ones(fit.pic.shape[:2])).astype(np.float32)
     # the picture itself: animal, ornaments and eyes each in their own way
@@ -229,6 +250,7 @@ STRAND = (0.98, 1.02)
 GLOW = 0.60                          # night layer: on the paler coat the old strength burns out
 BALANCE = (0.79, 0.945, 1.03)      # the plush material under this light turns pastels salmon; measured on lumia, taken out of the picture
 BALANCES = dict(fiona=(0.90, 0.945, 0.90), nimo=(0.88, 0.955, 0.92), chichiro=(0.79, 0.965, 0.95))    # less blue and pink, or they lose their own colour
+PATCHED = ("puffy",)                  # dark patches around the eyes
 ASLEEP = ("nimo",)                    # the picture itself shows closed eyes: they stay as they are
 LIGHT = dict(key=330, fill=300, world=1.15, key_col="#FFF0DC", fill_col="#DDD0F6", sky="#EFE6FA", ground="#F6E0EC", rim_l="#FFE6EE", rim_r="#F3E4FF", top_col="#FFF0F0")
 
