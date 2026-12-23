@@ -8,6 +8,7 @@
 
 - 2026-12-23：三件小收口（`feat/v1.5-living-world`）。
   - 併入花草小路的擺放演算法（`oz4ggs` 9e8b8e4，還沒接上畫面，接線步驟見 [path_garden_wiring.md](path_garden_wiring.md)）與夢幻畫風的品檢門檻（`oefo6h` 6095c62，基準見 [qc_look_baseline.md](qc_look_baseline.md)），沒有衝突。
+  - 併入新版美術聖經 [ART_BIBLE.md](ART_BIBLE.md)（`2zejhf` a0f8dd9，只有文件）。
   - 雪絨熱可可與雪燈改成全年都學得到：第一次打開「雪絨聖誕」（空島「更多」或設定）就學會；更新前已經開著雪景的玩家，下次進島補學。關掉雪景後配方留著，節慶日期、訂單與紀念擺飾不變。寫入現有 `festival_recipes`（`INSERT OR IGNORE`），`db.dart` 與資料庫版本沒有變動。
   - 買下熱可可小舖（`cocoa_stand`）也會學到，但這棟建築還沒做、商店裡沒有；上架時 id 要用 `cocoa_stand` 才會生效。
   - `dart analyze lib test` 0 errors 0 warnings；`flutter test` 共 584 項，全部通過（新增 `snow_recipes_test.dart` 7 項）。
