@@ -1,0 +1,45 @@
+{
+ "creature": "nimo",
+ "mode": "float",
+ "frames": 16,
+ "fps": 16,
+ "res": 384,
+ "directions": [
+  "fl",
+  "fr",
+  "bl",
+  "br"
+ ],
+ "clips": {
+  "float_fl": {
+   "frames": 16,
+   "fps": 16,
+   "loop": true
+  },
+  "float_fr": {
+   "frames": 16,
+   "fps": 16,
+   "loop": true
+  },
+  "float_bl": {
+   "frames": 16,
+   "fps": 16,
+   "loop": true
+  },
+  "float_br": {
+   "frames": 16,
+   "fps": 16,
+   "loop": true
+  },
+  "interact": {
+   "frames": 16,
+   "fps": 14,
+   "loop": true
+  }
+ },
+ "anchor_px": [
+  192.0,
+  297.61
+ ],
+ "px_per_unit": 134.003
+}
