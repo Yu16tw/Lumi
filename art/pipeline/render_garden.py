@@ -205,6 +205,13 @@ def house(bid, out, spp, frames=None):
     z0 = 0.12
     flat, low = low_things(body, z0)
     ring, hull = outline([o for o in body if not o.name.startswith(("Smoke",))], z0)
+    if n > 1 and not spec["is_walkable"]:                             # a thin foot (a trunk) on a big plot: a round bed, not a strip
+        reach = min(float(np.ptp(hull @ np.array([math.cos(t), math.sin(t)]))) for t in np.linspace(0, math.pi, 24, endpoint=False))
+        if reach < 0.36 * n:
+            t = np.linspace(0, math.tau, 200, endpoint=False)
+            q = np.r_[hull, hull.mean(0) + 0.24 * n * np.c_[np.cos(t), np.sin(t)]]
+            hull = q[ConvexHull(q).vertices]
+            ring = np.concatenate([a + (b - a) * np.linspace(0, 1, 24, endpoint=False)[:, None] for a, b in zip(hull, np.roll(hull, -1, 0))])
     # 1. which pixels are ground (and grew on it), for every picture of the animation: smoke, flags and wheels
     #    pass in front of the ground. Only the alpha counts, so the light does not bounce.
     for o in ground:
