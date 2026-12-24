@@ -36,6 +36,7 @@ PASTEL = ("#EFE4DA", "#E9D3DB", "#D8D0EA", "#EFDDC4", "#CFDCEC", "#E9D0C6")
 MOSS = ("#A2CE90", "#B8DB9F", "#92C48A", "#B0D9BB")
 WATER = ("PondWater", "PondBed")
 PAVED = ("path_tile", "plaza")                                 # the paving is the building itself: it stays
+TURNED = {"glowmote_jar": -90}
 S45 = math.sqrt(0.5)
 
 
@@ -200,6 +201,13 @@ def house(bid, out, spp, frames=None):
     bd = BT.build(spec)
     bd.animate(0.0)
     bpy.context.view_layer.update()
+    if bid in TURNED:                                                 # its picture is older than the model: same lamp, other way round
+        pv = bpy.data.objects.new("Turned", None)
+        scn.collection.objects.link(pv)
+        for o in [o for o in scn.objects if o.parent is None and o.name.startswith(("LampPost", "Jar"))]:
+            o.parent = pv
+        pv.rotation_euler = (0, 0, math.radians(TURNED[bid]))
+        bpy.context.view_layer.update()
     paved = spec["base_mesh"] in PAVED
     ground = [o for o in bpy.data.objects if o.name.startswith("Plinth" if paved else ("Plinth", "Paver", "Step"))
               and not (o.name.startswith("Step") and max(o.dimensions) > 0.25)]    # wide steps belong to the building
@@ -226,7 +234,12 @@ def house(bid, out, spp, frames=None):
     for i in range(count):
         bd.animate(i / spec["frame_count"])
         bpy.context.view_layer.update()
-        render(os.path.join(out, f"mask_{i:02d}.png"))
+        path = os.path.join(out, f"mask_{i:02d}.png")
+        render(path)
+        if bid in TURNED:                                             # above the slab everything in the picture is the lamp
+            im = np.array(Image.open(path).convert("RGBA"))
+            im[:int(res * 0.485), :, 3] = 255
+            Image.fromarray(im).save(path)
     scn.cycles.max_bounces = bounces
     bd.animate(0.0)
     bpy.context.view_layer.update()
