@@ -126,9 +126,14 @@ def iris_mat(name, s, side=0):
     if name in M._cache:
         return M._cache[name]
     g = N(name)
-    tc = g.add("ShaderNodeTexCoord")
     sep = g.add("ShaderNodeSeparateXYZ")
-    g.link(tc.outputs["Object"], sep.inputs[0])
+    if candy.on():                                    # places on the round ball: fitting to the picture bends the mesh, not the iris
+        tc = g.add("ShaderNodeAttribute")
+        tc.attribute_name = "eye_co"
+        g.link(tc.outputs["Vector"], sep.inputs[0])
+    else:
+        tc = g.add("ShaderNodeTexCoord")
+        g.link(tc.outputs["Object"], sep.inputs[0])
     x, y = sep.outputs["X"], sep.outputs["Y"]
     size, off = getattr(s, "iris_size", 1.0), getattr(s, "iris_off", (0.0, 0.0))
     if size != 1.0 or off != (0.0, 0.0):              # iris disc inside a visible eye white
@@ -222,6 +227,9 @@ class Face2(F.Face):
             T = Matrix.Translation(center)
             ball = geo.uv_sphere(f"Eye_{side}", r=1.0, seg=192, rings=128)
             ball.matrix_world = T @ (rot_look @ S).to_4x4()
+            co = np.empty(len(ball.data.vertices) * 3, np.float32)
+            ball.data.vertices.foreach_get("co", co)
+            ball.data.attributes.new("eye_co", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", co)
             ball.data.materials.append(iris_mat(f"Iris_{s.name}_{side}", s, side))
             self._add(ball)
             shell = geo.uv_sphere(f"Cornea_{side}", r=1.0, seg=64, rings=32)
@@ -360,6 +368,10 @@ class Face2(F.Face):
 
     def mouth(self, kind="smile"):
         kind = getattr(self.s, "mouth_map", {}).get(kind, kind)
+        if kind == "frown" and candy.on():                # enough points to stay on a round muzzle
+            w, y0 = self.s.mouth_w, self.s.mouth_y
+            self.stroke("Mouth", [(x * w, y0 + 0.08 * w - 0.40 * w * x * x) for x in np.linspace(-0.8, 0.8, 13)], self.s.line_w * 0.9, self.mat_ink, off=0.010)
+            return
         if kind == "none":             # beaks bring their own mouth
             return
         if kind in ("laugh", "tri", "wopen", "cub", "moon"):
