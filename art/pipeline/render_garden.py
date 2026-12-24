@@ -282,7 +282,7 @@ def house(bid, out, spp, frames=None):
         dry = ~inside(outline(wet, z0)[1], X, Y)
         Z = np.where(dry, Z, 0.0)
     mound = sheet("Mound", X, Y, Z, (d < wide + 0.16) & dry)
-    plush(mound, 34000, seed=2, thin=thin)
+    plush(mound, 34000, 0.011 if bid == "petal_path" else 0.026, seed=2, thin=thin)   # short, or the petals drown
     rng = np.random.default_rng(spec["seed"] if "seed" in spec else 11)
     door = np.array([S45, -S45])
     top = lambda x, y: float(map_coordinates(Z, [[(y + R) / 0.012], [(x + R) / 0.012]], order=1, mode="nearest")[0])
