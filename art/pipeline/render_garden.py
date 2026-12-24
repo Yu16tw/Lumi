@@ -198,7 +198,8 @@ def house(bid, out, spp, frames=None):
     bd.animate(0.0)
     bpy.context.view_layer.update()
     paved = spec["base_mesh"] in PAVED
-    ground = [o for o in bpy.data.objects if o.name.startswith("Plinth" if paved else ("Plinth", "Paver", "Step"))]
+    ground = [o for o in bpy.data.objects if o.name.startswith("Plinth" if paved else ("Plinth", "Paver", "Step"))
+              and not (o.name.startswith("Step") and max(o.dimensions) > 0.25)]    # wide steps belong to the building
     body = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE", "CURVES") and o not in ground and not o.hide_render and o.name in scn.objects
             and not any(c.name.startswith("Scatter_") for c in o.users_collection)]
     z0 = 0.12
@@ -271,7 +272,8 @@ def house(bid, out, spp, frames=None):
         front = float(u @ door)
         if spec["base_mesh"] == "path_tile":                          # paths continue on all sides
             break
-        if front > 0.955 or (spec["is_walkable"] and front < -0.955):  # arches and bridges are open on both sides
+        gap = 0.62 if spec["base_mesh"].endswith(("arch", "gate")) else 0.955
+        if front > gap or (spec["is_walkable"] and front < -gap):      # arches and bridges are open on both sides
             continue
         full = 0.35 + 0.65 * max(0.0, math.sin(3 * th + 0.8)) ** 0.7
         if rng.random() > 0.55 + 0.45 * full:
