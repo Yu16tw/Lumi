@@ -1,0 +1,18 @@
+{
+ "id": "rain_cloud_planter",
+ "footprint": [
+  1,
+  1
+ ],
+ "tile_w_px": 660.48,
+ "resolution_px": 998,
+ "anchor_px": [
+  499.0,
+  667.8923076923077
+ ],
+ "bushes": 32,
+ "door": [
+  0.3327935760595453,
+  -0.32434068864802
+ ]
+}
