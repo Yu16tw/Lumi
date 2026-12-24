@@ -324,6 +324,8 @@ v2 看到同一個落差，選擇把建築往角色拉。現在方向相反：**
 4. 花園最外圈的顏色要跟腳下的草地接合。
 5. 現在存的是高解析母檔，共 23.8 MB（花園 16.1、遮罩 6.1、陰影 1.6）。花園裁邊並縮成一半後實測 5.3 MB，比第 7 節訂的 5 MB 略多；每格遮罩另計，內容相同的格只需存一張（省多少還沒量）。
 
+6. 帕菲、妮夢、桃莉絲的走路與待機動畫已在素材資料夾，但 App 還沒啟用：要跑 `sync_assets.py`（會改 `app/lib/data.dart` 與 `pubspec.yaml`，加 `--help` 也會直接執行），再跑一次完整測試。
+
 **測試：** `dart analyze` 0 errors；Flutter 測試 527 項都通過，其中 `the opening square by day, at dusk and at night` 第一次與算圖搶處理器而超過 90 秒，算圖結束後單獨重跑通過（74 秒）。沒有在實機上看過。
 
 **看圖：** `art-unification/batch/10_friends.jpg`、`11_buildings.jpg`，以及每隻一張 `<id>_full.jpg`（專案檔案，不進 git）。
