@@ -1,0 +1,18 @@
+{
+ "id": "strawberry_cloud_cottage",
+ "footprint": [
+  2,
+  2
+ ],
+ "tile_w_px": 495.36,
+ "resolution_px": 1497,
+ "anchor_px": [
+  748.5,
+  1001.8384615384616
+ ],
+ "bushes": 32,
+ "door": [
+  0.4921265177580775,
+  -0.42125444038181886
+ ]
+}
