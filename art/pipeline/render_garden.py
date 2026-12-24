@@ -143,14 +143,17 @@ def outline(obs, z0):
     pts = []
     dg = bpy.context.evaluated_depsgraph_get()
     for o in obs:
-        if o.type != "MESH":
+        if o.type not in ("MESH", "CURVE"):                           # posts and legs are often curves
             continue
         e = o.evaluated_get(dg)
-        n = len(e.data.vertices)
+        me = e.to_mesh()
+        n = len(me.vertices)
         if not n:
+            e.to_mesh_clear()
             continue
         v = np.empty(n * 3)
-        e.data.vertices.foreach_get("co", v)
+        me.vertices.foreach_get("co", v)
+        e.to_mesh_clear()
         v = v.reshape(-1, 3) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]
         pts.append(v[(v[:, 2] < z0 + 0.10)][:, :2])
     p = np.concatenate(pts)
