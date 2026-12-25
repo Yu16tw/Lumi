@@ -6,7 +6,9 @@ import 'study.dart';
 /// Height of [lines] lines of text at the font size the phone is set to.
 double textRoom(BuildContext context, double fontSize, [int lines = 1]) => MediaQuery.textScalerOf(context).scale(fontSize) * 1.5 * lines;
 
+/// The page travels with the route, so that the music can tell which screen it is.
 Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
+      settings: RouteSettings(arguments: page),
       transitionDuration: const Duration(milliseconds: 450),
       reverseTransitionDuration: const Duration(milliseconds: 350),
       pageBuilder: (_, _, _) => page,

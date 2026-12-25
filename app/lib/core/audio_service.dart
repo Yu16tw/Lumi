@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../island/day_phase.dart';
 import '../widgets/comfort.dart' show Comfort;
 import 'prefs.dart';
 
@@ -53,8 +54,12 @@ enum LoopSlot {
 const kMusicLayers = ['main', 'bed', 'pulse'];
 
 /// Length of one loop and of one phrase (four bars) of each piece, in seconds.
-const kLoopSeconds = {'bgm_dawn': 72.0, 'bgm_day': 200 / 3, 'bgm_dusk': 600 / 7, 'bgm_night': 100.0};
-const kPhraseSeconds = {'bgm_dawn': 7.2, 'bgm_day': 20 / 3, 'bgm_dusk': 60 / 7, 'bgm_night': 10.0};
+const kLoopSeconds = {'bgm_dawn': 72.0, 'bgm_day': 200 / 3, 'bgm_dusk': 80.0, 'bgm_night': 600 / 7};
+const kPhraseSeconds = {'bgm_dawn': 7.2, 'bgm_day': 20 / 3, 'bgm_dusk': 8.0, 'bgm_night': 60 / 7};
+
+/// The pieces of the screens (section 9 of the score); the island and the home
+/// screen play the piece of the time of day instead.
+const kScreenMusic = ['bgm_notes', 'bgm_notice', 'bgm_market', 'bgm_book', 'bgm_play', 'bgm_cozy'];
 
 /// How long each friend's motif lasts (the score, section 3).
 const kMotifSeconds = {
@@ -120,6 +125,7 @@ class AudioService extends ChangeNotifier {
   AudioService(this.prefs, this.backend,
       {this.crossfade = const Duration(milliseconds: 2400),
       this.phaseFade = const Duration(milliseconds: 3200),
+      this.screenFade = const Duration(milliseconds: 1600),
       this.motifDelay = const Duration(milliseconds: 350),
       DateTime Function()? clock})
     : clock = clock ?? DateTime.now;
@@ -134,6 +140,9 @@ class AudioService extends ChangeNotifier {
   /// The blend when the clock moves on to another time of day. It begins at the
   /// end of a phrase; a time picked by hand uses [crossfade] at once.
   final Duration phaseFade;
+
+  /// The blend when another screen with its own music is opened or left.
+  final Duration screenFade;
   final Duration motifDelay;
   final DateTime Function() clock;
 
@@ -150,6 +159,10 @@ class AudioService extends ChangeNotifier {
   final Set<String> _reported = {};
   Timer? _mixer;
   bool _active = true;
+
+  // whose music it is: the piece of the island's time of day, or a screen's own
+  String? _island, _screen;
+  bool _routed = false, _atHome = false;
 
   // music: the layer mix, a change that waits for its phrase, the running blend
   final Map<String, double> _layer = {'main': 1, 'bed': 1, 'pulse': 1};
@@ -271,7 +284,9 @@ class AudioService extends ChangeNotifier {
     }
     final started = <_Lane>[];
     for (final layer in layers) {
-      final l = _Lane(layer.isEmpty || layer == 'main' ? base : '$base/$layer', s, id, layer)..level = at;
+      final l = _Lane(layer.isEmpty || layer == 'main' ? base : '$base/$layer', s, id, layer)
+        ..level = at
+        ..rising = id == _wanted[s]; // the screen may have changed while the last layer loaded
       lanes.add(l);
       l.sent = _volume(l);
       if (await _safe(() => backend.startLoop(l.key, _files[l.sound]!.asset, l.sent, held: layers.length > 1))) {
@@ -486,7 +501,10 @@ class AudioService extends ChangeNotifier {
     final wanted = 'bgm_$phase';
     final bgm = _layersOf(LoopSlot.bgm, wanted).isNotEmpty ? wanted : 'bgm_day';
     final playing = _lanes[LoopSlot.bgm]!.isNotEmpty;
-    if (bgm == _wanted[LoopSlot.bgm]) {
+    _island = bgm;
+    if (_screen != null) {
+      // a screen with its own music is in front; the island's waits behind it
+    } else if (bgm == _wanted[LoopSlot.bgm]) {
       _pending = null;
     } else if (manual || !playing || crossfade == Duration.zero || !_active) {
       await _changeMusic(bgm, crossfade, Duration.zero);
@@ -495,6 +513,28 @@ class AudioService extends ChangeNotifier {
     }
     await _loop(LoopSlot.ambience, ambience ?? (phase == 'night' ? 'amb_night_meadow' : 'amb_sky_breeze'));
     await _mix();
+  }
+
+  /// The screen in front has its own music ([piece], one of [kScreenMusic]), or
+  /// null for the island's. A piece this build does not have keeps the island's.
+  Future<void> screenMusic(String? piece) async {
+    _routed = true;
+    _atHome = false;
+    _screen = piece != null && has(piece) ? piece : null;
+    final next = _screen ?? _island;
+    if (next == null) return;
+    _pending = null;
+    if (next != _wanted[LoopSlot.bgm]) await _changeMusic(next, screenFade, Duration.zero);
+    await _mix();
+  }
+
+  /// The home screen: the island's music of this hour (or of the chosen time).
+  Future<void> homeMusic() async {
+    final choice = prefs.islandTime;
+    final wanted = 'bgm_${choice == 'auto' ? phaseForHour(clock().hour).name : choice}';
+    _island = _layersOf(LoopSlot.bgm, wanted).isNotEmpty ? wanted : 'bgm_day';
+    await screenMusic(null);
+    _atHome = true;
   }
 
   /// What the camera is close to: sound id -> 0 (far) .. 1 (right here). The
@@ -538,12 +578,16 @@ class AudioService extends ChangeNotifier {
     _gainTo[LoopSlot.weather] = 0;
     _nearby = _rainy = 0;
     _building = false;
-    _pending = null;
-    if (_fade != null) _record('cut');
-    _musicFade = null;
+    // once the screens choose the music, leaving the island only ends its sounds
+    if (!_routed) {
+      _pending = null;
+      if (_fade != null) _record('cut');
+      _musicFade = null;
+      _island = null;
+    }
     _stepBack();
     for (final s in LoopSlot.values) {
-      await _loop(s, null);
+      if (s != LoopSlot.bgm || !_routed) await _loop(s, null);
     }
     await _mix();
   }
@@ -575,6 +619,7 @@ class AudioService extends ChangeNotifier {
     }
     if (_pausedAt != null && _musicSince != null) _musicSince = _musicSince!.add(clock().difference(_pausedAt!));
     await _safe(backend.resumeLoops);
+    if (_atHome) await homeMusic(); // the hour may have moved on meanwhile
     await _applyVolumes();
     await _mix();
   }

@@ -11,12 +11,13 @@ python3 art/pipeline/sync_assets.py --audio   # 只在打包機上，pubspec 的
 | 腳本 | 內容 |
 |---|---|
 | `compose_bgm.py` | 《雲上的音樂盒》：清晨、白天、黃昏、星空 4 首，各分 main／bed（清晨、白天另有 pulse）共 10 檔；讀 `docs/music_box_score.md`，-18 LUFS，接點自動檢查 |
+| `compose_screens.py` | 各畫面專屬曲 6 首（手札、委託所、工坊、手冊圖鑑、小遊戲、設定年鑑），樂譜在 `docs/music_box_score.md` 第 9 節；`--preview 資料夾` 產出試聽 MP3 |
 | `preview_music_box.py` | 產出 6 個試聽 MP3（`--out 資料夾`，只供試聽、不進 git） |
 | `compose_motifs.py` | 10 位夥伴的小動機（2–4 秒） |
 | `compose_ambience.py` | 風、噴泉、風鈴、夜草原、雲海、細雨、晨霧 7 段（-24 LUFS） |
 | `compose_sfx.py` | 37 個互動音效，另有 5 個通知聲（寫到 `res/raw`） |
 | `voices.py` | 10 位夥伴各 4 句（摸摸、開心、抱起、睡覺），共 40 句 |
-| `audio_manifest.json` | 109 個聲音的清單、來源與授權 |
+| `audio_manifest.json` | 115 個聲音的清單、來源與授權 |
 
 PR #3 的打包 workflow 合併前，要把「合成音樂」那一步換成上面三行。
 
@@ -42,6 +43,7 @@ python art/pipeline/import_bgm.py dawn=morning.mp3 dusk=sunset.mp3 night=stars.m
 
 ## App 裡怎麼播放（`app/lib/core/audio_service.dart`）
 
+- 換畫面時換成那個畫面的曲子，等功率淡化 1.6 秒；同一首不重播（`app/lib/widgets/screen_music.dart`）。
 - 換時段時，兩首音樂用等功率交疊 2.4 秒，中間不會變小聲，也不會中斷。
 - 鏡頭靠近噴泉、花園／溫室或雲海時，對應的環境音會變大，遠離或把畫面拉遠就變小。
 - 同一個音效 80–350 毫秒內不重複觸發，同時最多 5 個，連點不會爆音。

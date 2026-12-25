@@ -19,6 +19,7 @@ import 'screens/settings.dart';
 import 'screens/visit_link.dart';
 import 'widgets/comfort.dart';
 import 'widgets/perf_hud.dart';
+import 'widgets/screen_music.dart';
 import 'widgets/study.dart';
 import 'widgets/ui.dart';
 
@@ -46,6 +47,7 @@ class LumiApp extends StatefulWidget {
 }
 
 class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
+  final _music = ScreenMusic();
   Boot? _boot;
   late String? _tour = widget.tourCode;
 
@@ -69,6 +71,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _boot = b);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (b.store != null) _music.start(); // the first screen was up before the sounds were
       _onTap();
       if (b.store != null) HomeWidget.onOpen(_fromWidget);
       unawaited(_openTour());
@@ -179,6 +182,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
     return MaterialApp(
       title: 'LUMI 雲上的魔法學院',
       navigatorKey: navKey,
+      navigatorObservers: [_music],
       debugShowCheckedModeBanner: false,
       builder: (_, child) => Listener(onPointerDown: _firstTouch, child: PerfHud(child: Comfort(store: b?.store, child: child!))),
       theme: studyTheme(),

@@ -65,6 +65,42 @@
    "ready": true
   },
   {
+   "file": "assets/audio/bgm/bgm_notes.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_notice.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_market.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_book.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_play.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/bgm/bgm_cozy.ogg",
+   "category": "bgm",
+   "loop": true,
+   "ready": true
+  },
+  {
    "file": "assets/audio/ambience/amb_sky_breeze.ogg",
    "category": "ambience",
    "loop": true,
