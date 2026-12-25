@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../core/models.dart';
@@ -14,6 +16,7 @@ import '../widgets/mood_shelf.dart';
 import '../widgets/note_paper.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/study.dart';
+import '../widgets/swipe_row.dart';
 import '../widgets/ui.dart';
 import '../core/host.dart';
 import 'codex.dart' show RoundBack;
@@ -42,6 +45,13 @@ class _NotesScreenState extends State<NotesScreen> {
   _Shelf _shelf = _Shelf.notes;
   List<_Entry> _notes = [];
   bool _loading = true;
+
+  /// What [_notes] was asked for. The page lays itself out by these, not by
+  /// the controls, which may be a moment ahead of the answer.
+  _Shelf _shown = _Shelf.notes;
+  bool _sectioned = true;
+  Timer? _typing;
+  final _swipes = SwipeGroup();
   NoteReply? _reply;
   int _asked = 0;
 
@@ -58,30 +68,44 @@ class _NotesScreenState extends State<NotesScreen> {
   @override
   void dispose() {
     store.removeListener(_reload);
+    _typing?.cancel();
+    _swipes.dispose();
     _search.dispose();
     super.dispose();
   }
 
   Future<void> _reload() async {
     final asked = ++_asked;
-    final found = _shelf == _Shelf.trash
+    final shelf = _shelf, query = _search.text;
+    final sectioned = shelf == _Shelf.notes && query.trim().isEmpty && _tag == null && !_bookmarked;
+    final found = shelf == _Shelf.trash
         ? await book.trashed()
-        : await book.list(query: _search.text, tag: _tag, bookmarked: _bookmarked, archived: _shelf == _Shelf.archive);
+        : await book.list(query: query, tag: _tag, bookmarked: _bookmarked, archived: shelf == _Shelf.archive);
     // only the newest question may answer
     if (mounted && asked == _asked) {
       setState(() {
         _notes = found;
+        _shown = shelf;
+        _sectioned = sectioned;
         _loading = false;
       });
     }
   }
 
+  /// Waits for a pause, so that a long shelf is not read once per letter.
+  void _typed(String _) {
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 200), _reload);
+  }
+
   void _filter(void Function() change) {
+    _swipes.closeAll();
     setState(change);
     _reload();
   }
 
   Future<void> _open([Note? n]) async {
+    _swipes.closeAll();
     setState(() => _reply = null);
     final reply = await Navigator.of(context).push<Object?>(fadeRoute(NoteEditor(note: n)));
     if (!mounted) return;
@@ -109,18 +133,54 @@ class _NotesScreenState extends State<NotesScreen> {
       ),
     );
     if (what == null || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     switch (what) {
       case 'pin':
-        await store.notes.setPinned(n.id!, !n.isPinned);
+        return _pin(e);
       case 'bookmark':
         await book.setMeta(n.id!, m.copyWith(bookmark: !m.bookmark));
+        await _redraft(n.id!, (d) => d.meta.copyWith(bookmark: !m.bookmark));
       case 'archive':
         await store.notes.setArchived(n.id!, !n.isArchived);
       case 'trash':
-        await trashWithUndo(messenger, store, n.id!);
+        return _trash(e);
     }
     _reload();
+  }
+
+  Future<void> _pin(_Entry e) async {
+    await store.notes.setPinned(e.note.id!, !e.note.isPinned);
+    await _redraft(e.note.id!, (d) => d.meta, pinned: !e.note.isPinned);
+    _reload();
+  }
+
+  Future<void> _envelope(_Entry e) async {
+    final sealed = !e.meta.private;
+    await book.setMeta(e.note.id!, e.meta.copyWith(private: sealed));
+    await _redraft(e.note.id!, (d) => d.meta.copyWith(private: sealed));
+    _reload();
+  }
+
+  Future<void> _trash(_Entry e) async {
+    await trashWithUndo(ScaffoldMessenger.of(context), store, e.note.id!);
+    _reload();
+  }
+
+  /// A half-written page carries its own pin and extras. They have to follow
+  /// what was chosen here, or saving it later would open the envelope again.
+  Future<void> _redraft(int id, NoteMeta Function(NoteDraft) meta, {bool? pinned}) async {
+    final d = book.draft(id);
+    if (d == null) return;
+    await book.saveDraft(
+        id,
+        NoteDraft(
+          title: d.title,
+          content: d.content,
+          category: d.category,
+          colorTag: d.colorTag,
+          creature: d.creature,
+          pinned: pinned ?? d.pinned,
+          meta: meta(d),
+        ));
   }
 
   Future<void> _erase(_Entry e) async {
@@ -195,7 +255,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   child: TextField(
                     key: const Key('notes-search'),
                     controller: _search,
-                    onChanged: (_) => _reload(),
+                    onChanged: _typed,
                     decoration: InputDecoration(
                       hintText: '搜尋標題、內容或標籤',
                       prefixIcon: const Icon(Icons.search_rounded),
@@ -249,40 +309,7 @@ class _NotesScreenState extends State<NotesScreen> {
                       _shelf == _Shelf.archive ? '封存的手札會好好收著，隨時可以拿回來。' : '丟進來的手札會留 7 天，想拿回去隨時可以。',
                       style: const TextStyle(color: Lumi.inkSoft, fontSize: 13)),
                 ),
-              Expanded(
-                child: _loading
-                    ? const SizedBox()
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 150),
-                        children: [
-                          if (_shelf == _Shelf.notes && _search.text.isEmpty) const MoodShelf(),
-                          if (draft != null)
-                            NoteCard(
-                              key: const Key('draft-card'),
-                              tint: Wood.paperDeep,
-                              onTap: () => _open(),
-                              child: const Row(children: [
-                                Icon(Icons.edit_note_rounded, color: Wood.walnut),
-                                SizedBox(width: 8),
-                                Expanded(child: Text('有一張寫到一半的信紙，點一下接著寫。', style: TextStyle(color: Lumi.ink))),
-                              ]),
-                            ),
-                          if (_notes.isEmpty)
-                            _empty()
-                          else if (_shelf == _Shelf.trash)
-                            for (final e in _notes) _trashTile(e)
-                          else
-                            for (final e in _notes)
-                              NoteTile(
-                                key: ValueKey(e.note.id),
-                                note: e.note,
-                                meta: e.meta,
-                                onTap: () => _open(e.note),
-                                onMore: () => _actions(e),
-                              ),
-                        ],
-                      ),
-              ),
+              Expanded(child: _loading ? const SizedBox() : _list(draft)),
             ]),
             if (_reply != null)
               Positioned(
@@ -299,6 +326,89 @@ class _NotesScreenState extends State<NotesScreen> {
       ),
     );
   }
+
+  Widget _list(NoteDraft? draft) {
+    final now = book.repo.clock();
+    // the list comes pinned first, then newest first: each section is one run
+    final rows = <Object>[];
+    NoteSection? last;
+    for (final e in _notes) {
+      if (_sectioned) {
+        final section = noteSection(e.note, now);
+        if (section != last) rows.add(last = section);
+      }
+      rows.add(e);
+    }
+    return CustomScrollView(slivers: [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        sliver: SliverToBoxAdapter(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_shown == _Shelf.notes && _search.text.isEmpty) const MoodShelf(),
+            if (draft != null)
+              NoteCard(
+                key: const Key('draft-card'),
+                tint: Wood.paperDeep,
+                onTap: () => _open(),
+                child: const Row(children: [
+                  Icon(Icons.edit_note_rounded, color: Wood.walnut),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('有一張寫到一半的信紙，點一下接著寫。', style: TextStyle(color: Lumi.ink))),
+                ]),
+              ),
+            if (rows.isEmpty) _empty(),
+          ]),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 150),
+        sliver: SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (_, i) => switch (rows[i]) {
+            final NoteSection s => Padding(
+                key: Key('section-${s.name}'),
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                child: Semantics(
+                  header: true,
+                  child: Text(s.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Lumi.inkSoft)),
+                ),
+              ),
+            final _Entry e => _shown == _Shelf.trash ? _trashTile(e) : _row(e),
+            _ => const SizedBox.shrink(),
+          },
+        ),
+      ),
+    ]);
+  }
+
+  /// A note that can be pushed to the left. No full swipe: nothing is thrown
+  /// away by accident.
+  Widget _row(_Entry e) => Padding(
+        key: ValueKey(e.note.id),
+        padding: const EdgeInsets.only(bottom: Wood.gap),
+        child: SwipeRow(
+          group: _swipes,
+          leftSwipe: SwipeSide(buttons: [
+            if (!e.note.isArchived)
+              SwipeAction(
+                  label: e.note.isPinned ? '取消置頂' : '置頂',
+                  icon: Icons.push_pin_rounded,
+                  color: const Color(0xFFF8E4A8),
+                  onPressed: () => _pin(e)),
+            SwipeAction(
+                label: e.meta.private ? '取出信封' : '收進信封',
+                icon: e.meta.private ? Icons.drafts_rounded : Icons.mail_lock_rounded,
+                color: const Color(0xFFD9C9F2),
+                onPressed: () => _envelope(e)),
+            SwipeAction(label: '移至暫存', icon: Icons.delete_outline_rounded, color: const Color(0xFFF4CDBB), onPressed: () => _trash(e)),
+          ]),
+          // the card's own space below stays outside the swipe
+          child: _TrimBottom(
+            height: Wood.gap,
+            child: NoteTile(note: e.note, meta: e.meta, onTap: () => _open(e.note), onMore: () => _actions(e)),
+          ),
+        ),
+      );
 
   Widget _trashTile(_Entry e) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -347,6 +457,35 @@ class _NotesScreenState extends State<NotesScreen> {
           ]),
         ),
       );
+}
+
+/// Lays the child out in full but takes [height] less room at the bottom.
+class _TrimBottom extends SingleChildRenderObjectWidget {
+  const _TrimBottom({required this.height, required super.child});
+  final double height;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTrimBottom(height);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTrimBottom box) => box.trim = height;
+}
+
+class _RenderTrimBottom extends RenderProxyBox {
+  _RenderTrimBottom(this._trim);
+
+  double _trim;
+  set trim(double v) {
+    if (v == _trim) return;
+    _trim = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    child!.layout(constraints, parentUsesSize: true);
+    size = constraints.constrain(Size(child!.size.width, math.max(0, child!.size.height - _trim)));
+  }
 }
 
 class NoteTile extends StatelessWidget {

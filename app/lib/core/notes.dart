@@ -125,6 +125,28 @@ class Note {
       );
 }
 
+/// The headings of the notes list, in the order they appear.
+enum NoteSection {
+  pinned('置頂'),
+  today('今天'),
+  week('本週'),
+  earlier('更早');
+
+  const NoteSection(this.label);
+  final String label;
+}
+
+/// Where a note belongs by the day it was last edited. A week starts on Monday
+/// and 本週 leaves today out. A time ahead of [now] (a changed clock) is today.
+NoteSection noteSection(Note n, DateTime now) {
+  if (n.isPinned) return NoteSection.pinned;
+  final edited = DateTime.fromMillisecondsSinceEpoch(n.updatedAt);
+  // by calendar fields, so that a 23 hour day does not move the line
+  if (!edited.isBefore(DateTime(now.year, now.month, now.day))) return NoteSection.today;
+  final monday = DateTime(now.year, now.month, now.day - (now.weekday - DateTime.monday));
+  return edited.isBefore(monday) ? NoteSection.earlier : NoteSection.week;
+}
+
 /// Escapes LIKE wildcards so a search for "50%" finds "50%", not everything.
 String escapeLike(String s) => s.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
 
@@ -146,6 +168,17 @@ class NotesRepo {
       ..remove('id')
       ..remove('created_at')
       ..['updated_at'] = now;
+    // only moved between shelves (the editor's pin and archive): not an edit
+    final old = await db.query('notes', where: 'id = ?', whereArgs: [n.id], limit: 1);
+    if (old.isNotEmpty) {
+      final changed = [
+        for (final e in row.entries)
+          if (e.key != 'updated_at' && e.value != old.first[e.key]) e.key
+      ];
+      if (changed.isNotEmpty && changed.every(const {'is_pinned', 'is_archived'}.contains)) {
+        row['updated_at'] = old.first['updated_at'];
+      }
+    }
     await db.update('notes', row, where: 'id = ?', whereArgs: [n.id]);
     return n.id!;
   }
@@ -196,19 +229,17 @@ class NotesRepo {
           await db.rawQuery('SELECT COUNT(*) FROM notes WHERE is_archived = ?', [archived ? 1 : 0])) ??
       0;
 
-  Future<void> setPinned(int id, bool pinned) => db.update(
-      'notes', {'is_pinned': pinned ? 1 : 0, 'updated_at': clock().millisecondsSinceEpoch},
-      where: 'id = ?', whereArgs: [id]);
+  // Pinning, shelving and linking are not edits: none of them may move a note
+  // to 今天.
+  Future<void> setPinned(int id, bool pinned) =>
+      db.update('notes', {'is_pinned': pinned ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
 
-  Future<void> setArchived(int id, bool archived) => db.update(
-      'notes', {'is_archived': archived ? 1 : 0, 'is_pinned': 0, 'updated_at': clock().millisecondsSinceEpoch},
-      where: 'id = ?', whereArgs: [id]);
+  Future<void> setArchived(int id, bool archived) => shelve(id, archived: archived, pinned: false);
 
   /// Two-way link: the note remembers its reminder; the reminder screen finds
   /// its notes through [list] with `linkedReminderId`.
-  Future<void> link(int id, int? reminderId) => db.update(
-      'notes', {'linked_reminder_id': reminderId, 'updated_at': clock().millisecondsSinceEpoch},
-      where: 'id = ?', whereArgs: [id]);
+  Future<void> link(int id, int? reminderId) =>
+      db.update('notes', {'linked_reminder_id': reminderId}, where: 'id = ?', whereArgs: [id]);
 
   /// Moves a note between shelves without touching the time it was edited.
   Future<void> shelve(int id, {required bool archived, required bool pinned}) => db.update(
