@@ -48,63 +48,13 @@ int _bond(String id) => Services.store.bonds[id] ?? 0;
 
 class _WithBook extends StatelessWidget {
   final Widget Function(BuildContext context, StoryBook book) builder;
-  final Widget waiting;
-  const _WithBook({required this.builder, this.waiting = const SizedBox.shrink()});
+  const _WithBook({required this.builder});
 
   @override
   Widget build(BuildContext context) => FutureBuilder<StoryBook>(
         initialData: StoryBook.kept,
         future: StoryBook.load(),
-        builder: (c, s) => s.hasData ? builder(c, s.data!) : waiting,
-      );
-}
-
-/// The ten friends with their skill and how many stories are open.
-class FriendStoryList extends StatelessWidget {
-  const FriendStoryList({super.key});
-
-  @override
-  Widget build(BuildContext context) => _WithBook(
-        waiting: const Center(child: HintBubble(text: '正在把故事書搬下來，有點重…')),
-        builder: (context, book) => ListView(
-          key: const Key('friend-list'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
-            for (final f in friendSpecs.values)
-              NoteCard(
-                key: Key('friend-${f.id}'),
-                tint: friendColors[f.id]!,
-                sound: null,
-                onTap: () {
-                  cue(Cue.letter);
-                  Navigator.of(context).push(fadeRoute(FriendStoryScreen(id: f.id)));
-                },
-                child: Row(children: [
-                  FriendFace(f.id, size: 56),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(f.nameZh, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Lumi.ink)),
-                      Text(f.skill,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, height: 1.3, color: Lumi.inkSoft)),
-                      const SizedBox(height: 5),
-                      Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                        const Icon(Icons.favorite_rounded, size: 14, color: Color(0xFFC0746A)),
-                        Text(' ${_bond(f.id)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Lumi.ink)),
-                        const SizedBox(width: 12),
-                        const Icon(Icons.auto_stories_rounded, size: 14, color: Lumi.deepLavender),
-                        Text(' ${book.lore.storiesOf(f.id).where((s) => _bond(f.id) >= s.unlockAffinity).length}/5',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Lumi.ink)),
-                      ]),
-                    ]),
-                  ),
-                  const Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
-                ]),
-              ),
-          ],
-        ),
+        builder: (c, s) => s.hasData ? builder(c, s.data!) : const SizedBox.shrink(),
       );
 }
 

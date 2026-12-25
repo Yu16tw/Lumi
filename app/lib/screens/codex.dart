@@ -7,7 +7,7 @@ import '../widgets/notice_ui.dart' show PillTabs;
 import '../widgets/res_ui.dart' show friendColors;
 import '../widgets/ui.dart';
 import 'detail.dart';
-import 'friend_story.dart';
+import 'friend_wall.dart';
 import '../widgets/study.dart';
 
 class CodexScreen extends StatefulWidget {
@@ -60,7 +60,7 @@ class _CodexScreenState extends State<CodexScreen> {
               ),
               Expanded(
                 child: _tab == 1
-                    ? const FriendStoryList()
+                    ? const FriendWall()
                     : GridView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
