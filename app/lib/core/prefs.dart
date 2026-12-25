@@ -43,7 +43,25 @@ class Prefs {
     noteExtrasKey,
     noteDraftsKey,
     noteTagsKey,
+    reminderExtrasKey,
+    reminderStepsKey,
   };
+
+  /// 委託的旗標與子任務勾選, keyed by reminder uid (see `ReminderExtras`).
+  static const reminderExtrasKey = 'reminder_extras', reminderStepsKey = 'reminder_steps_done';
+
+  String? get reminderExtras => _text(reminderExtrasKey);
+  Future<void> setReminderExtras(String v) => sp.setString(reminderExtrasKey, v);
+  String? get reminderStepsDone => _text(reminderStepsKey);
+  Future<void> setReminderStepsDone(String v) => sp.setString(reminderStepsKey, v);
+
+  String? _text(String k) => switch (sp.get(k)) { final String v => v, _ => null };
+
+  /// Flags and ticks belong to the reminders they came with.
+  Future<void> clearReminderData() async {
+    await sp.remove(reminderExtrasKey);
+    await sp.remove(reminderStepsKey);
+  }
 
   /// 星光手札's extras, keyed by note id (see `NoteBook`).
   static const noteExtrasKey = 'note_extras', noteDraftsKey = 'note_drafts', noteTagsKey = 'note_tags';

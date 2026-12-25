@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' hide Category;
@@ -9,6 +10,7 @@ import 'models.dart';
 import 'notif_copy.dart';
 import 'notes.dart';
 import 'prefs.dart';
+import 'reminder_extras.dart';
 import 'scheduler.dart';
 
 class Achievement {
@@ -29,6 +31,38 @@ const achievementList = <Achievement>[
 ];
 
 const kStardustPerDone = 10;
+
+/// [AppStore.act] 改動了什麼，立即復原時照著放回去。
+class ActReceipt {
+  final int reminderId;
+  final String occurrence, status, companion;
+  final int actedAt;
+
+  /// 原本的紀錄列；沒有表示這次才新增。
+  final Map<String, Object?>? previous;
+
+  /// 這次給了星光與好感。
+  final bool rewarded;
+
+  /// 這次寫入或移除的用藥紀錄，以及藥物庫存前後的值。
+  final bool addedIntake;
+  final Map<String, Object?>? removedIntake;
+  final int? stockBefore, stockAfter;
+
+  const ActReceipt({
+    required this.reminderId,
+    required this.occurrence,
+    required this.status,
+    required this.companion,
+    required this.actedAt,
+    required this.previous,
+    required this.rewarded,
+    required this.addedIntake,
+    required this.removedIntake,
+    required this.stockBefore,
+    required this.stockAfter,
+  });
+}
 
 class DayStats {
   final DateTime day;
@@ -99,6 +133,8 @@ class AppStore extends ChangeNotifier {
     bonds = {for (final b in await db.query('creature_bonds')) b['creature'] as String: b['affinity'] as int};
     unlocked = {for (final a in await db.query('achievements')) a['key'] as String: a['unlocked_at'] as int};
     stardust = Sqflite.firstIntValue(await db.rawQuery("SELECT value FROM progress WHERE key = 'stardust'")) ?? 0;
+    // not awaited: the cache is updated at once, and screens must not wait for the disk
+    unawaited(ReminderExtras(prefs).prune(clock()));
     notifyListeners();
   }
 
@@ -126,10 +162,13 @@ class AppStore extends ChangeNotifier {
   }
 
   Future<Map<int, List<LogEntry>>> _recentLogs({int? only}) async {
-    final from = occKey(clock().subtract(const Duration(days: 2)));
+    final now = clock();
+    final from = occKey(now.subtract(const Duration(days: 2)));
+    // an old occurrence that was put off until later still has to ring
+    const recent = '(occurrence >= ? OR snooze_until > ?)';
     final rows = await db.query('reminder_logs',
-        where: only == null ? 'occurrence >= ?' : 'occurrence >= ? AND reminder_id = ?',
-        whereArgs: only == null ? [from] : [from, only]);
+        where: only == null ? recent : '$recent AND reminder_id = ?',
+        whereArgs: [from, now.millisecondsSinceEpoch, ?only]);
     final out = <int, List<LogEntry>>{};
     for (final r in rows) {
       final l = LogEntry.fromRow(r);
@@ -321,20 +360,34 @@ class AppStore extends ChangeNotifier {
 
   // ------------------------------------------------------------ actions
 
+  /// Finished items, newest first.
+  Future<List<LogEntry>> doneLogs({int limit = 50, int offset = 0}) async => (await db.query('reminder_logs',
+          where: "status = 'done'", orderBy: 'acted_at DESC, id DESC', limit: limit, offset: offset))
+      .map(LogEntry.fromRow)
+      .toList();
+
   /// Records what the user did with one occurrence. Completing earns
   /// stardust and friendship; skipping or snoozing never costs anything.
-  Future<void> act(Reminder r, DateTime occurrence, OccStatus status) async {
+  /// [until] sets when a snoozed one rings again; without it the reminder's
+  /// own minutes are used.
+  Future<ActReceipt> act(Reminder r, DateTime occurrence, OccStatus status, {DateTime? until}) async {
     assert(status == OccStatus.done || status == OccStatus.skipped || status == OccStatus.snoozed);
     final now = clock();
     final key = occKey(occurrence);
-    await db.transaction((txn) async {
+    Future<int?> stockOf(Transaction txn) async =>
+        Sqflite.firstIntValue(await txn.rawQuery('SELECT stock FROM medications WHERE reminder_id = ?', [r.id]));
+    final receipt = await db.transaction((txn) async {
+      final stockBefore = await stockOf(txn);
+      var rewarded = false, addedIntake = false;
+      Map<String, Object?>? removedIntake;
       final ex = await txn.query('reminder_logs', where: 'reminder_id = ? AND occurrence = ?', whereArgs: [r.id, key]);
       final prev = ex.isEmpty ? null : ex.first['status'] as String;
       final vals = <String, Object?>{
         'status': status.name,
         'acted_at': now.millisecondsSinceEpoch,
-        'snooze_until':
-            status == OccStatus.snoozed ? now.add(Duration(minutes: r.snoozeMinutes)).millisecondsSinceEpoch : null,
+        'snooze_until': status == OccStatus.snoozed
+            ? (until ?? now.add(Duration(minutes: r.snoozeMinutes))).millisecondsSinceEpoch
+            : null,
       };
       final int logId;
       if (ex.isEmpty) {
@@ -344,7 +397,9 @@ class AppStore extends ChangeNotifier {
         await txn.update('reminder_logs', vals, where: 'id = ?', whereArgs: [logId]);
       }
       if (status == OccStatus.done && prev != 'done') {
+        rewarded = true;
         if (r.med != null) {
+          addedIntake = true;
           await txn.insert(
               'med_intakes',
               {
@@ -370,12 +425,66 @@ class AppStore extends ChangeNotifier {
         await txn.rawUpdate('UPDATE creature_bonds SET affinity = affinity + 1, updated_at = ? WHERE creature = ?',
             [now.millisecondsSinceEpoch, r.companion]);
       } else if (status != OccStatus.done && prev == 'done') {
+        final old = await txn.query('med_intakes', where: 'log_id = ?', whereArgs: [logId]);
+        removedIntake = old.isEmpty ? null : Map.of(old.first);
         await _undoIntake(txn, r, logId);
       }
+      return ActReceipt(
+        reminderId: r.id!,
+        occurrence: key,
+        status: status.name,
+        companion: r.companion,
+        actedAt: now.millisecondsSinceEpoch,
+        previous: ex.isEmpty ? null : Map.of(ex.first),
+        rewarded: rewarded,
+        addedIntake: addedIntake,
+        removedIntake: removedIntake,
+        stockBefore: stockBefore,
+        stockAfter: await stockOf(txn),
+      );
     });
     await load();
     await _syncOne(r.id!);
     await _evaluate();
+    return receipt;
+  }
+
+  /// Takes back exactly what one [act] did, also the stardust and friendship
+  /// it gave. Does nothing and returns false if the record changed since.
+  Future<bool> undoAct(ActReceipt receipt) async {
+    final done = await db.transaction((txn) async {
+      final ex = await txn.query('reminder_logs',
+          where: 'reminder_id = ? AND occurrence = ?', whereArgs: [receipt.reminderId, receipt.occurrence]);
+      if (ex.isEmpty || ex.first['acted_at'] != receipt.actedAt || ex.first['status'] != receipt.status) return false;
+      final logId = ex.first['id'] as int;
+      if (receipt.addedIntake) await txn.delete('med_intakes', where: 'log_id = ?', whereArgs: [logId]);
+      if (receipt.removedIntake case final row?) {
+        await txn.insert('med_intakes', row, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      // by the difference, so a change made in between is not overwritten
+      if ((receipt.stockBefore, receipt.stockAfter) case (final before?, final after?) when before != after) {
+        await txn.rawUpdate(
+            'UPDATE medications SET stock = MAX(0, stock + ?) WHERE reminder_id = ? AND stock IS NOT NULL',
+            [before - after, receipt.reminderId]);
+      }
+      if (receipt.previous case final row?) {
+        await txn.update('reminder_logs', row, where: 'id = ?', whereArgs: [logId]);
+      } else {
+        await txn.delete('reminder_logs', where: 'id = ?', whereArgs: [logId]);
+      }
+      if (receipt.rewarded) {
+        await txn.rawUpdate(
+            'UPDATE progress SET value = MAX(0, value - ?) WHERE key = ?', [kStardustPerDone, 'stardust']);
+        await txn.rawUpdate('UPDATE creature_bonds SET affinity = MAX(0, affinity - 1), updated_at = ? WHERE creature = ?',
+            [clock().millisecondsSinceEpoch, receipt.companion]);
+      }
+      return true;
+    });
+    if (done) {
+      await load();
+      await _syncOne(receipt.reminderId);
+    }
+    return done;
   }
 
   /// Back to "pending" (an accidental tap). Earned stardust is kept.
