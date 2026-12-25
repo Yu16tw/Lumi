@@ -20,6 +20,7 @@ import '../core/services.dart';
 import '../core/store.dart';
 import '../core/ui_sfx.dart';
 import '../core/version.dart';
+import '../core/dev_sandbox.dart';
 import '../core/look.dart';
 import '../core/weather.dart';
 import '../data.dart';
@@ -48,6 +49,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   bool _exact = false;
   int _schema = 0;
   String _busy = '';
+
+  /// Seven taps on the version number open the tester panel.
+  int _versionTaps = 0;
 
   /// The data as it was before the last import.
   String? _undo;
@@ -339,7 +343,15 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 ]),
                 const SectionTitle('關於'),
                 _card([
-                  Text('LUMI 雲上的魔法學院  v$kAppVersion（$kBuildNumber）'),
+                  if (kDevSandboxEnabled)
+                    GestureDetector(
+                      key: const Key('version-line'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _versionTaps++),
+                      child: Text('LUMI 雲上的魔法學院  v$kAppVersion（$kBuildNumber）'),
+                    )
+                  else
+                    Text('LUMI 雲上的魔法學院  v$kAppVersion（$kBuildNumber）'),
                   Text('資料庫版本 v$_schema（此版本支援 v$kDbVersion）',
                       style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
                   Text('提醒 ${store.reminders.length} 封・分類 ${store.categories.length} 個',
@@ -354,6 +366,19 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   _legalRow('隱私權政策', Icons.shield_outlined, const LegalScreen.privacy(), const Key('open-privacy')),
                   _legalRow('音訊與開源署名', Icons.music_note_rounded, const LegalScreen.credits(), const Key('open-credits')),
                 ]),
+                // stays open while a switch is on, so it can always be turned off
+                if (kDevSandboxEnabled && (_versionTaps >= 7 || DevSandbox.cloudsOpen || DevSandbox.freeBuild)) ...[
+                  const SectionTitle('開發者測試面板'),
+                  _card([
+                    _switch('雲海全開預覽', '只是看得到全部區域，沒解鎖的地方仍不能蓋。關掉就回到真實進度。', DevSandbox.unlockAllClouds.value,
+                        (v) async => DevSandbox.unlockAllClouds.value = v,
+                        key: const Key('dev-clouds')),
+                    _switch('建築無限擺放', '不扣星光、不限數量。擺下的建築會存在島上。', DevSandbox.unlimitedBuild.value,
+                        (v) async => DevSandbox.unlimitedBuild.value = v,
+                        key: const Key('dev-build')),
+                    const Text('無限擺放儲存到島上前，建議先匯出備份', style: TextStyle(fontSize: 12.5, color: Color(0xFFD9708F))),
+                  ]),
+                ],
               ],
             ),
           ),

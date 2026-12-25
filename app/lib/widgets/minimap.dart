@@ -156,7 +156,7 @@ class MinimapLand {
   int recordings = 0;
 
   ui.Picture of(IslandGame game, Size size, void Function(Canvas c, Size s) paint) {
-    final g = game.grid, now = (identityHashCode(g), g.changes, g.ground.revision, g.unlocked.length, size);
+    final g = game.grid, now = (identityHashCode(g), g.changes, g.ground.revision, game.shownZones.length, size);
     if (_of != now || _picture == null) {
       _of = now;
       _picture?.dispose();
@@ -214,7 +214,7 @@ class MinimapPainter extends CustomPainter {
     for (var zy = 0; zy < kZonesPerSide; zy++) {
       for (var zx = 0; zx < kZonesPerSide; zx++) {
         if (!isLand(zx, zy)) continue; // the sea and the bay are no squares to open
-        final open = game.grid.unlocked.contains(zoneId(zx, zy));
+        final open = game.shownZones.contains(zoneId(zx, zy));
         final t = _tile(zx * kZoneCells.toDouble(), zy * kZoneCells.toDouble(), kZoneCells.toDouble(), size);
         canvas
           ..drawPath(t, Paint()..color = open ? const Color(0xFFBFE3B4) : const Color(0xFFDCD5EC))

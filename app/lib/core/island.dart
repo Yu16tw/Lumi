@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import 'db.dart';
 import 'economy/festival_repo.dart' show kCocoaStand, learnSnowRecipes;
 import 'economy/rules.dart' show bandOf, bandOpen, PriceBand, rebalancedPrice;
+import 'dev_sandbox.dart';
 import 'ground.dart';
 import 'land.dart';
 
@@ -604,7 +605,8 @@ class IslandRepo {
   Future<Placement> place(String defId, int x, int y, {bool flipped = false}) => db.transaction((txn) async {
         final d = catalog[defId];
         if (d == null) throw IslandError('找不到這棟建築');
-        if (await _owned(txn, defId) - await _placed(txn, defId) <= 0) {
+        final spare = await _owned(txn, defId) - await _placed(txn, defId);
+        if (spare <= 0 && !DevSandbox.freeBuild) {
           throw IslandError(placeProblemText[PlaceProblem.notOwned]!);
         }
         final grid = await _grid(txn);
@@ -612,7 +614,8 @@ class IslandRepo {
         if (pb != PlaceProblem.none) throw IslandError(placeProblemText[pb]!);
         final now = _now;
         // An upgraded building that was put away comes back with its level.
-        final kept = await txn.query('stored_levels', where: 'building_def_id = ?', whereArgs: [defId], orderBy: 'level DESC', limit: 1);
+        // A free test building leaves the saved levels to the real ones.
+        final kept = spare <= 0 ? const <Map<String, Object?>>[] : await txn.query('stored_levels', where: 'building_def_id = ?', whereArgs: [defId], orderBy: 'level DESC', limit: 1);
         final level = kept.isEmpty ? 1 : kept.first['level'] as int;
         if (kept.isNotEmpty) await txn.delete('stored_levels', where: 'id = ?', whereArgs: [kept.first['id']]);
         final id = await txn.insert('island_placements', {
