@@ -140,7 +140,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
 
   Future<void> _doneFromWidget(String target) async {
     final store = _boot!.store!;
-    final (result, o) = await HomeWidget.complete(store, target);
+    final (result, o, receipt) = await HomeWidget.complete(store, target);
     if (result == WidgetDone.done) touch(Feel.medium);
     final nav = navKey.currentState;
     if (nav == null || !nav.mounted) return;
@@ -158,7 +158,7 @@ class _LumiAppState extends State<LumiApp> with WidgetsBindingObserver {
     ScaffoldMessenger.maybeOf(nav.overlay!.context)?.showSnackBar(SnackBar(
           content: Text(text),
           behavior: SnackBarBehavior.floating,
-          action: result == WidgetDone.done ? SnackBarAction(label: '復原', onPressed: () => unawaited(store.undo(o!.reminder, o.at))) : null,
+          action: receipt != null ? SnackBarAction(label: '復原', onPressed: () => unawaited(store.undoAct(receipt))) : null,
         ));
   }
 

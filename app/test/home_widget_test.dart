@@ -117,6 +117,13 @@ void main() {
     expect(first, 'done:${w.id}|2026-12-30T10:00');
     Future<int> stardust() async => ((await store.db.query('progress', where: "key = 'stardust'")).firstOrNull?['value'] as int?) ?? 0;
 
+    // 復原收回剛給的星光，再按一次不會多拿
+    final (result, _, receipt) = await HomeWidget.complete(store, first);
+    expect(result, WidgetDone.done);
+    expect(await store.undoAct(receipt!), isTrue);
+    expect(await stardust(), 0);
+    expect(await store.db.query('reminder_logs'), isEmpty);
+
     expect((await HomeWidget.complete(store, first)).$1, WidgetDone.done);
     final earned = await stardust();
     expect((await HomeWidget.complete(store, first)).$1, WidgetDone.already);

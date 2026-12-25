@@ -76,20 +76,20 @@ class HomeWidget {
   /// The widget's 完成 button. It goes the same way as a tap inside the app, so
   /// records, rewards and notifications stay in step; a second tap on a stale
   /// button does nothing. Medicine is never logged unseen: the app asks.
-  static Future<(WidgetDone, Occurrence?)> complete(AppStore s, String target) async {
+  static Future<(WidgetDone, Occurrence?, ActReceipt?)> complete(AppStore s, String target) async {
     final parts = target.startsWith(kDone) ? target.substring(kDone.length).split('|') : const <String>[];
-    if (parts.length != 2) return (WidgetDone.nothing, null);
+    if (parts.length != 2) return (WidgetDone.nothing, null, null);
     final id = int.tryParse(parts[0]);
     final now = s.clock();
     for (final o in await agendaToday(s)) {
       if (o.reminder.id != id || occKey(o.at) != parts[1]) continue;
       final st = o.status(now);
-      if (st == OccStatus.done || st == OccStatus.skipped) return (WidgetDone.already, o);
-      if (o.reminder.med != null) return (WidgetDone.ask, o);
-      await s.act(o.reminder, o.at, OccStatus.done);
-      return (WidgetDone.done, o);
+      if (st == OccStatus.done || st == OccStatus.skipped) return (WidgetDone.already, o, null);
+      if (o.reminder.med != null) return (WidgetDone.ask, o, null);
+      // 收據讓「復原」連星光一起收回
+      return (WidgetDone.done, o, await s.act(o.reminder, o.at, OccStatus.done));
     }
-    return (WidgetDone.nothing, null);
+    return (WidgetDone.nothing, null, null);
   }
 
   static Future<Map<String, Object>> payloadOf(AppStore s) async {
