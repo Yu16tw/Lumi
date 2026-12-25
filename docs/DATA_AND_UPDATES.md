@@ -34,6 +34,9 @@ LUMI 的核心承諾：**更新 App 永遠不會讓使用者的資料遺失或�
   | v8 | 1.4.0 | 地形與高度（`island_terrain`）、步道（`island_paths`）、已解鎖的步道款式（`island_styles`）、擺放的主題系列（`theme_series`）、藍圖的地面（`ground_json`）、開局小廣場（`starter_layout_applied`） |
   | v9 | 1.4.0 | 空島 48×48 → 72×72（26 大區）。舊島整塊平移 (+12,+12)；`island_placements`、`island_terrain`、`island_paths` 換成新範圍的表，舊表改名 `*_48` 保留不刪 |
   | v10 | 1.5.0 | 只新增 8 張表：好感獎勵（`bond_rewards`、`friend_keepsakes`）、節慶（`festival_log`、`festival_recipes`、`festival_souvenirs`）、訪友（`share_profile`、`visited_islands`、`visit_hearts`） |
+  | v11 | 1.6.0 | 只新增 6 張表：小店長（`shop_keepers`）、市集與釣星星擺飾（`cozy_trinkets`）、收藏解鎖（`cozy_unlocks`）、迷你小窩（`room_items`）、穿搭（`friend_outfits`）、小願望（`visitor_wishes`） |
+
+- **v11：** 只有 `CREATE TABLE`，不改舊表、不需要 backfill。裝過 v11 的手機不能降回 1.5.0（拒絕降級），下一個 APK 的 `versionCode` 至少是 7。
 
 - **v9 的平移規則：** `grid_x/y` 各 +12；`cell` 由 `y*48+x` 改成 `(y+12)*72+(x+12)`；大區 `zone_x_y` → `zone_{x+1}_{y+1}`；鏡頭 +12。藍圖一起平移。匯入 v8 以前的備份走同一組轉換。
 - 缺資料時的修補：`backfillV4` 只給 v4 遷移和小島備份用（座標凍結在舊島）；大島用 `seedIslandV9`，角色只會補在已開放的大區。
@@ -55,8 +58,8 @@ LUMI 的核心承諾：**更新 App 永遠不會讓使用者的資料遺失或�
 - **v9 用掉的名稱不可重用、舊表不可刪：** `island_placements_48`、`island_terrain_48`、`island_paths_48`、索引 `idx_placements_cell`。
 
 **新增一個版本時：**
-1. 在 `lumiMigrations` 最後加一個 `Migration(10, ...)`。
-2. 把 `kDbVersion` 改成 10。
+1. 在 `lumiMigrations` 最後加一個 `Migration(12, ...)`。
+2. 把 `kDbVersion` 改成 12。
 3. 在 `test/upgrade_to_v140_test.dart` 加上新版本的檢查，並把新的步驟號碼加進「中途失敗」的清單。
 
 ## 3. 提醒通知
