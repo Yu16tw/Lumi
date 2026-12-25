@@ -15,6 +15,7 @@ import '../data.dart';
 import '../widgets/fx.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
+import '../widgets/thanks_card.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'island_panels.dart' show GiftCard;
@@ -251,7 +252,31 @@ class _MailboxScreenState extends State<MailboxScreen> {
     if (all.isEmpty) return _empty('信件收藏暫時打不開，信都還在喔。');
     final notes = [for (final l in life.snap.letters) if (l.kind == MailKind.note && !l.isNew) l];
     final long = [for (final l in life.snap.letters) if (l.kind == MailKind.bond && !l.isNew) l];
+    final thanks = [for (final l in life.snap.letters) if (l.kind == MailKind.thanks && !l.isNew && thanksAt(l.letter) != null) l];
     return CustomScrollView(key: const Key('letter-collection'), slivers: [
+      if (thanks.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+          sliver: SliverList.list(children: [
+            Text('感謝明信片 ${thanks.length}', style: const TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
+            const SizedBox(height: 6),
+            for (final n in thanks)
+              NoteCard(
+                key: Key('thanks-${n.id}'),
+                tint: friendColors[thanksAt(n.letter)!.from] ?? Lumi.pink,
+                sound: null,
+                onTap: () {
+                  cue(Cue.letter);
+                  unawaited(showThanksCard(context, thanksAt(n.letter)!));
+                },
+                child: Row(children: [
+                  FriendFace(thanksAt(n.letter)!.from, size: 36),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(thanksAt(n.letter)!.title, style: const TextStyle(fontSize: 13.5, color: Lumi.ink))),
+                ]),
+              ),
+          ]),
+        ),
       if (long.isNotEmpty)
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
