@@ -80,12 +80,13 @@ class NotifTarget {
 ///   0..23    daily / monthly repeating alarms (time index)
 ///   0..167   weekly repeating alarms (time index x7 + weekday)
 ///   30..197  a daily reminder split into weekdays while one day is left out
-///   200..998 one-shot alarms inside the scheduling horizon
-///   999      the snoozed alert
+///   200..994 one-shot alarms inside the scheduling horizon
+///   995..999 snoozed alerts, the soonest on 999
 const kSlots = 1000;
 const kOneShotBase = 200;
 const kSplitBase = 30;
 const kSnoozeSlot = 999;
+const kMaxSnoozes = 5;
 
 /// Ids from here on belong to the island notices, not to reminders.
 const kReminderIdEnd = 2000000000;
@@ -236,16 +237,14 @@ class ReminderScheduler {
       }
     }
 
-    // Snooze: the latest snoozed occurrence still waiting.
-    LogEntry? snz;
-    for (final l in logs) {
-      if (l.status != OccStatus.snoozed || l.snoozeUntil == null) continue;
-      if (l.snoozeUntil! <= now.millisecondsSinceEpoch) continue;
-      if (snz == null || l.snoozeUntil! > snz.snoozeUntil!) snz = l;
-    }
-    if (snz != null) {
-      out.add(spec(kSnoozeSlot, DateTime.fromMillisecondsSinceEpoch(snz.snoozeUntil!), 'none',
-          {'o': occKey(snz.occurrence), 's': 1}));
+    // Snoozes: every one still waiting, the soonest [kMaxSnoozes].
+    final snoozed = [
+      for (final l in logs)
+        if (l.status == OccStatus.snoozed && l.snoozeUntil != null && l.snoozeUntil! > now.millisecondsSinceEpoch) l,
+    ]..sort((a, b) => a.snoozeUntil!.compareTo(b.snoozeUntil!));
+    for (final (k, l) in snoozed.take(kMaxSnoozes).indexed) {
+      out.add(spec(kSnoozeSlot - k, DateTime.fromMillisecondsSinceEpoch(l.snoozeUntil!), 'none',
+          {'o': occKey(l.occurrence), 's': 1}));
     }
     return out;
   }

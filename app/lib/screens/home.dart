@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/agenda.dart';
 import '../core/cues.dart';
 import '../core/models.dart';
 import '../core/services.dart';
@@ -92,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _summary() async {
     final s = Services.store;
     final now = s.clock();
-    final t = await s.today();
+    final t = await agendaToday(s);
     final open = t.where((o) => o.status(now) == OccStatus.pending || o.status(now) == OccStatus.snoozed).length;
     final name = s.prefs.nickname.isEmpty ? '' : '${s.prefs.nickname}，';
     final h = t.isEmpty

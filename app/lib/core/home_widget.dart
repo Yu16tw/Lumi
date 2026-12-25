@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../data.dart';
+import 'agenda.dart';
 import 'models.dart';
 import 'store.dart';
 
@@ -60,12 +61,12 @@ class HomeWidget {
           : done > 0
               ? '今天的委託都完成了'
               : '今天沒有委託，好好休息',
-      'line': titles && next != null ? '${hhmm(next.at)} ${next.reminder.title}' : '$name$line',
+      'line': titles && next != null ? '${hhmm(shownAt(next))} ${next.reminder.title}' : '$name$line',
       'friend': friend.id,
       'friendName': friend.zh,
       // only an id and a time: the button itself never says what it is about
       if (next != null) 'next': '$kDone${next.reminder.id}|${occKey(next.at)}',
-      if (next != null) 'button': '完成 ${hhmm(next.at)}',
+      if (next != null) 'button': '完成 ${hhmm(shownAt(next))}',
     };
   }
 
@@ -80,7 +81,7 @@ class HomeWidget {
     if (parts.length != 2) return (WidgetDone.nothing, null);
     final id = int.tryParse(parts[0]);
     final now = s.clock();
-    for (final o in await s.today()) {
+    for (final o in await agendaToday(s)) {
       if (o.reminder.id != id || occKey(o.at) != parts[1]) continue;
       final st = o.status(now);
       if (st == OccStatus.done || st == OccStatus.skipped) return (WidgetDone.already, o);
@@ -93,18 +94,18 @@ class HomeWidget {
 
   static Future<Map<String, Object>> payloadOf(AppStore s) async {
     final now = s.clock(), today = dateOnly(now);
-    final all = await s.occurrences(today, DateTime(today.year, today.month, today.day + kDays));
+    final all = await agendaDays(s, today, kDays);
     final left = List.filled(kDays, 0);
     var done = 0;
     final next = List<Occurrence?>.filled(kDays, null);
-    for (final o in all) {
-      final i = DateTime.utc(o.at.year, o.at.month, o.at.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-      if (i < 0 || i >= kDays) continue;
-      final st = o.status(now);
-      if (st == OccStatus.done && i == 0) done++;
-      if (st == OccStatus.pending || st == OccStatus.snoozed) {
-        left[i]++;
-        next[i] ??= o;
+    for (final (i, day) in all.indexed) {
+      for (final o in day) {
+        final st = o.status(now);
+        if (st == OccStatus.done && i == 0) done++;
+        if (st == OccStatus.pending || st == OccStatus.snoozed) {
+          left[i]++;
+          next[i] ??= o;
+        }
       }
     }
     return payload(now: now, left: left, doneToday: done, next: next, nickname: s.prefs.nickname, titles: s.prefs.widgetTitles);
