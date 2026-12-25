@@ -110,6 +110,53 @@ final friendRoutines = <String, Map<RoutineSlot, Habit>>{
 /// The words a handbook page uses: "花園、花田".
 String routineLabel(String id, RoutineSlot slot) => friendRoutines[id]![slot]!.places.map((p) => p.label).join('、');
 
+/// The doing of a walk back to the shop.
+const kKeeping = 'keeper';
+
+/// How long a shopkeeper stays at its building, and how many ordinary strolls
+/// it takes in between: about seven tenths of its time is spent there.
+const kShiftSeconds = (45.0, 75.0), kStrollsOffShift = 2;
+
+/// The free cells right around a building.
+List<math.Point<int>> _around(Placement p, BuildingDef d, bool Function(int x, int y) free) => <math.Point<int>>[
+      for (var i = 0; i < d.w; i++) ...[math.Point(p.x + i, p.y + d.h), math.Point(p.x + i, p.y - 1)],
+      for (var i = 0; i < d.h; i++) ...[math.Point(p.x + d.w, p.y + i), math.Point(p.x - 1, p.y + i)],
+    ].where((c) => free(c.x, c.y)).toList();
+
+/// Whether [cell] touches the footprint of [p].
+bool besideBuilding(math.Point<int> cell, Placement p, BuildingDef d) {
+  final dx = cell.x < p.x ? p.x - cell.x : math.max(0, cell.x - (p.x + d.w - 1));
+  final dy = cell.y < p.y ? p.y - cell.y : math.max(0, cell.y - (p.y + d.h - 1));
+  return dx + dy == 1;
+}
+
+/// The walk of a shopkeeper to its building, the front first. Null when the
+/// building is gone or nobody can get there.
+Stroll? nextShift({
+  required String id,
+  required math.Point<int> from,
+  required int placement,
+  required IslandGrid grid,
+  required math.Random rng,
+  Set<int> reserved = const {},
+}) {
+  final p = grid.placements[placement], d = p == null ? null : grid.catalog[p.defId];
+  if (p == null || d == null) return null;
+  final floats = friendHabits[id]?.floats ?? false;
+  final spots = _around(p, d, (x, y) => grid.standable(x, y, floating: floats) && !reserved.contains(IslandGrid.cellIndex(x, y)));
+  bool front(math.Point<int> c) => c.x >= p.x + d.w || c.y >= p.y + d.h;
+  int far(math.Point<int> c) => (c.x - from.x).abs() + (c.y - from.y).abs();
+  // where it already stands, if that is in front; otherwise the nearest front cell
+  spots.sort((a, b) => front(a) != front(b) ? (front(a) ? -1 : 1) : far(a).compareTo(far(b)));
+  final seconds = kShiftSeconds.$1 + rng.nextDouble() * (kShiftSeconds.$2 - kShiftSeconds.$1);
+  for (final cell in spots.take(4)) {
+    final way = cell == from ? [from] : grid.path(from, cell, floating: floats);
+    if (way.isEmpty || (cell != from && way.length < 2) || way.length > 60) continue;
+    return Stroll(way, Stop.rest, seconds, placement, doing: kKeeping);
+  }
+  return null;
+}
+
 /// A walk to the friend's place for this slot, or null when the island has no
 /// such place (the caller then takes an ordinary stroll).
 ///
@@ -139,10 +186,7 @@ Stroll? nextRoutine({
       for (final p in grid.placements.values) {
         final d = grid.catalog[p.defId];
         if (d == null || !place.isAt(d) || at.where((o) => o == p.id).length >= kGatherCap) continue;
-        final around = <math.Point<int>>[
-          for (var i = 0; i < d.w; i++) ...[math.Point(p.x + i, p.y + d.h), math.Point(p.x + i, p.y - 1)],
-          for (var i = 0; i < d.h; i++) ...[math.Point(p.x + d.w, p.y + i), math.Point(p.x - 1, p.y + i)],
-        ].where((c) => free(c.x, c.y)).toList();
+        final around = _around(p, d, free);
         if (around.isNotEmpty) spots.add((around[rng.nextInt(around.length)], p.id));
       }
     } else {

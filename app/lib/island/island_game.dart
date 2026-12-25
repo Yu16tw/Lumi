@@ -24,6 +24,7 @@ import '../core/weather.dart';
 import '../core/decor.dart';
 import 'decor_layer.dart';
 import 'friend_brain.dart';
+import 'keeper_acts.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
 import 'day_phase.dart';
 import '../core/ground_history.dart';
@@ -290,9 +291,16 @@ class _Pop {
   final Offset at;
   final String text;
   final Res res;
+
+  /// Where the bubble that was just taken floated; it melts away there.
+  final Offset? bubble;
   double age = 0;
-  _Pop(this.at, this.text, this.res);
+  _Pop(this.at, this.text, this.res, {this.bubble});
 }
+
+/// Half of the 48 dp a bubble takes a finger, and the wood line around it.
+const kBubbleReach = 24.0;
+const _bubbleWood = Color(0xFFB98D66);
 
 /// The browser gets 96 MB of pictures in all; the scenery around the island keeps
 /// about 13 MB of them outside this cache.
@@ -747,6 +755,35 @@ class IslandGame extends FlameGame {
     }
   }
 
+  // ---- shopkeepers (小店長)
+
+  /// Friend id to the placement it minds. A placement that is not on the island
+  /// is simply ignored: that friend strolls like the others.
+  Map<String, int> get keepers => _keepers;
+  Map<String, int> _keepers = const {};
+  set keepers(Map<String, int> v) {
+    for (final a in actors) {
+      final now = v[a.id];
+      if (now == _keepers[a.id]) continue;
+      // off to the new shop soon, or free again
+      if (a.stroll?.doing == kKeeping) a.stroll = null;
+      a
+        ..stop = null
+        ..visiting = null
+        ..strollsFirst = 0
+        ..nextWander = math.min(a.nextWander, 0.5);
+    }
+    _keepers = Map.of(v);
+  }
+
+  /// Whether [a] stands at its shop right now, minding it.
+  bool atShop(CreatureActor a) {
+    final id = _keepers[a.id];
+    if (id == null || a.visiting != id || a.mode != CreatureMode.idle || a.stop == null || a.stop == Stop.shelter) return false;
+    final p = grid.placements[id], d = p == null ? null : catalog[p.defId];
+    return d != null && besideBuilding(a.cell, p!, d);
+  }
+
   /// The whole layout has changed (blueprint): new buildings, and friends that
   /// would stand inside one hop to the nearest free spot.
   void rebuild(List<Placement> all, {IslandGround? ground, bool quietly = false}) {
@@ -927,6 +964,8 @@ class IslandGame extends FlameGame {
       return;
     }
     if (a.mode != CreatureMode.idle) return;
+    // rain comes first: the shop waits
+    if (_raining && a.stop != Stop.shelter && atShop(a)) a.stopT = 0;
     if (a.stop == Stop.shelter && !_raining) {
       a
         ..stop = null
@@ -957,7 +996,7 @@ class IslandGame extends FlameGame {
     if (actors.where((o) => o.mode == CreatureMode.walk).length >= kMostWalking) return;
     if (_raining && sheltersFromRain(a) && _seekShelter(a)) return;
     if (_canMove(a)) {
-      final s = _routine(a) ?? nextStroll(id: a.id, from: a.cell, phase: phase, grid: grid, rng: _rng, reserved: _reserved(a));
+      final s = _shift(a) ?? _routine(a) ?? nextStroll(id: a.id, from: a.cell, phase: phase, grid: grid, rng: _rng, reserved: _reserved(a));
       if (s != null) {
         a
           ..stroll = s
@@ -970,6 +1009,15 @@ class IslandGame extends FlameGame {
       }
     }
     _chat(a);
+  }
+
+  /// A shopkeeper goes back to its building after a couple of strolls.
+  Stroll? _shift(CreatureActor a) {
+    final id = _keepers[a.id];
+    if (id == null || _raining || a.strollsFirst > 0) return null;
+    final walk = nextShift(id: a.id, from: a.cell, placement: id, grid: grid, rng: _rng, reserved: _reserved(a));
+    if (walk != null) a.strollsFirst = kStrollsOffShift;
+    return walk;
   }
 
   /// A friend goes to the place of its day, stays a while, and takes a couple of
@@ -1023,7 +1071,7 @@ class IslandGame extends FlameGame {
     if (s.stop == Stop.gaze && _rng.nextDouble() < 0.4) a.show(_rng.nextBool() ? Sign.note : Sign.spark);
     if (s.stop == Stop.nap) a.dir = 'fl';
     if (_rng.nextDouble() >= 0.6) return;
-    final daily = s.doing == null || photoMode ? const <String>[] : ownLines?.call(a.id, 'routine', s.doing) ?? const <String>[];
+    final daily = s.doing == null || s.doing == kKeeping || photoMode ? const <String>[] : ownLines?.call(a.id, 'routine', s.doing) ?? const <String>[];
     final line = daily.isEmpty ? null : bubbles.offer(a.id, daily);
     if (line != null) {
       _bubble(a, line, bubbles.left);
@@ -1040,10 +1088,14 @@ class IslandGame extends FlameGame {
   /// Somebody says something that fits what it is doing, if it is quiet right now.
   void _chat(CreatureActor a, {bool walking = false}) {
     if (photoMode) return;
-    final line = bubbles.offer(a.id, linesFor(
-      id: a.id, phase: phase, grid: grid, at: a.cell, stop: a.stop, walking: walking, placement: a.visiting, own: ownLines,
-      letters: [...contextLines, if (snowy) ?noelSolo[a.id]], snowy: snowy,
-    ));
+    final shop = !walking && atShop(a) ? keeperActs[a.id]?.lines : null;
+    final line = bubbles.offer(
+        a.id,
+        shop ??
+            linesFor(
+              id: a.id, phase: phase, grid: grid, at: a.cell, stop: a.stop, walking: walking, placement: a.visiting, own: ownLines,
+              letters: [...contextLines, if (snowy) ?noelSolo[a.id]], snowy: snowy,
+            ));
     if (line != null) _bubble(a, line, bubbles.left);
   }
 
@@ -1499,7 +1551,74 @@ class IslandGame extends FlameGame {
   /// "+3 星露" floating up from a building or a find, with a burst of light.
   void popAtPlacement(int id, String text, Res res) {
     final p = grid.placements[id];
-    if (p != null) _popAt(_aboveBuilding(p), text, res);
+    if (p == null) return;
+    final keeper = _keeperOver(id);
+    if (keeper != null) {
+      keeper.show(Sign.note);
+      _popAt(feetOf(keeper) - const Offset(0, 70), text, res, bubble: _overKeeper(keeper));
+    } else {
+      final at = _aboveBuilding(p);
+      _popAt(at, text, res, bubble: at);
+    }
+  }
+
+  // ---- bubbles over buildings
+
+  /// The shopkeeper that holds the bubble of this building: only while it is at
+  /// the shop, and never while it has a little light of its own.
+  CreatureActor? _keeperOver(int placement) =>
+      actors.where((a) => _keepers[a.id] == placement && keptBy(a.id) == 0 && atShop(a)).firstOrNull;
+
+  /// World point of a bubble above a friend's head.
+  Offset _overKeeper(CreatureActor a) => feetOf(a) - Offset(0, (a.floats ? 101 : 92));
+
+  double get _bubbleRadius => math.max(11, 17 * math.min(1.0, zoom / 0.6));
+
+  /// A bubble over every building that has something to pick up, in screen
+  /// space. None while a postcard is taken, while building or on somebody
+  /// else's island.
+  List<({int id, Res res, Offset at})> get readyBubbles {
+    if (photoMode || buildMode || sightseeing) return const [];
+    final seen = (Offset.zero & Size(size.x, size.y)).inflate(kBubbleReach);
+    final out = <({int id, Res res, Offset at})>[];
+    for (final e in harvests.entries) {
+      final p = grid.placements[e.key];
+      if (p == null || e.value.isEmpty || p.id == movingPlacement) continue;
+      final keeper = _keeperOver(p.id);
+      final at = worldToScreen(keeper == null ? _aboveBuilding(p) : _overKeeper(keeper));
+      if (!seen.contains(at)) continue;
+      out.add((id: p.id, res: Res.values.lastWhere((r) => e.value[r] > 0), at: at));
+    }
+    return out;
+  }
+
+  /// The building whose bubble is under the finger; the nearest one wins. Ask
+  /// after [keeperAt] and before friends, ornaments and buildings.
+  int? readyAt(Offset screen) {
+    int? best;
+    var bestD = kBubbleReach;
+    for (final b in readyBubbles) {
+      final d = (b.at - screen).distance;
+      if (d <= bestD) {
+        bestD = d;
+        best = b.id;
+      }
+    }
+    return best;
+  }
+
+  /// Cream, round, with a thin wood line: the same for friends and buildings.
+  void _bubbleFace(Canvas canvas, Offset c, double r, Res res) {
+    canvas
+      ..drawCircle(c, r, Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.92))
+      ..drawCircle(
+          c,
+          r,
+          Paint()
+            ..color = _bubbleWood
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = r * 0.11);
+    paintRes(canvas, res, c, r * 1.25);
   }
 
   /// What each friend is keeping for the player. Nothing lies on the ground:
@@ -1541,7 +1660,7 @@ class IslandGame extends FlameGame {
   /// The friend whose little light is under the finger.
   CreatureActor? keeperAt(Offset screen) {
     CreatureActor? best;
-    var bestD = 24.0;
+    var bestD = kBubbleReach;
     for (final b in keepBubbles) {
       final d = (b.at - screen).distance;
       if (d < bestD) {
@@ -1564,10 +1683,8 @@ class IslandGame extends FlameGame {
       final c = b.at + Offset(0, 2 * breath), r = 11.0 * pop;
       if (r <= 0) continue;
       final glow = r * (1.75 + 0.1 * breath);
-      canvas
-        ..drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.45), col.withValues(alpha: 0)]))
-        ..drawCircle(c, r, Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.86));
-      paintRes(canvas, res, c, r * 1.25);
+      canvas.drawCircle(c, glow, Paint()..shader = ui.Gradient.radial(c, glow, [col.withValues(alpha: 0.45), col.withValues(alpha: 0)]));
+      _bubbleFace(canvas, c, r, res);
       if (b.count < 2) continue;
       final tp = _words.of(('×', b.count, textScale), () => TextPainter(
             text: TextSpan(text: '×${b.count}', style: const TextStyle(color: Lumi.ink, fontSize: 10, fontWeight: FontWeight.w800)),
@@ -1580,8 +1697,8 @@ class IslandGame extends FlameGame {
     }
   }
 
-  void _popAt(Offset world, String text, Res res) {
-    _pops.add(_Pop(world, text, res));
+  void _popAt(Offset world, String text, Res res, {Offset? bubble}) {
+    _pops.add(_Pop(world, text, res, bubble: bubble));
     _burst(world, resColors[res]!, 10);
   }
 
@@ -1794,7 +1911,7 @@ class IslandGame extends FlameGame {
       scenery.before(canvas, view, air, time, rich: rich, calm: calm);
       _drawSnowfall(canvas);
     }
-    if (!buildMode && !photoMode) _drawReady(canvas, vis);
+    _drawReady(canvas);
     _drawZoneLabels(canvas, view);
     if (!snowy) scenery.before(canvas, view, air, time, rich: rich, calm: calm);
     if (buildMode) _drawBuildOverlay(canvas, vis);
@@ -1900,28 +2017,26 @@ class IslandGame extends FlameGame {
     canvas.drawPath(star, Paint()..color = color);
   }
 
-  /// Bubble over every building that has something to pick up.
-  void _drawReady(Canvas canvas, ({int x0, int x1, int y0, int y1}) v) {
-    for (final e in harvests.entries) {
-      final p = grid.placements[e.key];
-      if (p == null || p.x > v.x1 + 1 || p.x + 3 < v.x0 || p.y > v.y1 + 1 || p.y + 3 < v.y0) continue;
-      final res = Res.values.lastWhere((r) => e.value[r] > 0);
-      final c = _aboveBuilding(p) - Offset(0, 3 * math.sin(_t * 2 + p.id));
-      final s = 1 / math.max(zoom, 0.6);
-      canvas.drawCircle(c, 17 * s, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.92));
-      canvas.drawCircle(
-          c,
-          17 * s,
-          Paint()
-            ..color = resColors[res]!
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2 * s);
-      paintRes(canvas, res, c, 21 * s);
+  /// Draws [readyBubbles] from inside the world's transform.
+  void _drawReady(Canvas canvas) {
+    final r = _bubbleRadius / zoom;
+    for (final b in readyBubbles) {
+      final bob = calm ? 0.0 : 3 * math.sin(_t * 2 + b.id);
+      _bubbleFace(canvas, screenToWorld(b.at) - Offset(0, bob), r, b.res);
     }
   }
 
   void _drawPops(Canvas canvas) {
     for (final p in _pops) {
+      // the bubble melts: a ring that grows a little and fades
+      final from = p.bubble;
+      if (from != null && p.age < 0.4) {
+        final k = p.age / 0.4;
+        canvas.drawCircle(
+            worldToScreen(from),
+            _bubbleRadius * (calm ? 1 : 1 + 0.6 * k),
+            Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.8 * (1 - k)));
+      }
       final t = p.age / _Pop.life;
       final at = worldToScreen(p.at) - Offset(0, 46 * t);
       final fade = t > 0.65 ? (1 - t) / 0.35 : 1.0;
@@ -2651,6 +2766,11 @@ class IslandGame extends FlameGame {
         ..color = Color.fromRGBO(0, 0, 0, (l.glow * 0.8).clamp(0, 1)));
     }
     canvas.restore();
+    if (!lowDetail && atShop(a)) {
+      // on the side it looks to
+      final right = a.dir == 'fr' || a.dir == 'br';
+      paintKeeperProp(canvas, a.id, feet + Offset(right ? 24 : -24, 4), _t);
+    }
     if (weatherShown && weather.rain > 0.15 && a.stop != Stop.shelter && a.mode != CreatureMode.held && _leaves < weatherBudget.leaves) {
       _leaves++;
       WeatherPainter.leaf(canvas, feet - Offset(-4, 58 + hopY), ((weather.rain - 0.15) / 0.3).clamp(0.0, 1.0), step?.tilt ?? 0, light);
