@@ -4,16 +4,10 @@
 /// handled by [AudioService]; this file only says which sound belongs to which
 /// kind of tap, and keeps quick taps from piling up.
 ///
-/// Wiring into the shared widgets (not done yet, `widgets/ui.dart` belongs to
-/// another track):
-///
-/// ```dart
-/// import '../core/ui_sfx.dart';
-/// // Pressable: a new field with a default, so no caller has to change
-/// this.sound = UiSound.tap;            // in the constructor
-/// final UiSound? sound;                // null stays silent
-/// onTap: uiTap(widget.onTap, widget.sound),   // instead of onTap: widget.onTap
-/// ```
+/// The shared widgets already sound by themselves: `Pressable` and
+/// `PuffyButton` (tap), `NoteCard` (tap), `PillTabs` (tab), `SoftChoice`
+/// (toggle), `RoundBack` (back) and the quick time chips (toggle). A Material
+/// button is wired by hand: `onPressed: uiTap(...)`.
 ///
 /// Where a tap already calls `cue(...)` with a sound of its own, give that
 /// button `sound: null`, or both are heard.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/ui_sfx.dart';
 import '../data.dart';
 import 'study.dart';
 
@@ -43,8 +44,11 @@ class PressSink extends StatelessWidget {
 
 /// A card that can be tapped: it answers the finger before the page turns.
 class Pressable extends StatefulWidget {
-  const Pressable({super.key, required this.onTap, required this.child});
+  const Pressable({super.key, required this.onTap, required this.child, this.sound = UiSound.tap});
   final VoidCallback onTap;
+
+  /// Null where the tap already has a sound of its own.
+  final UiSound? sound;
   final Widget child;
 
   @override
@@ -59,7 +63,7 @@ class _PressableState extends State<Pressable> {
         onTapDown: (_) => setState(() => _down = true),
         onTapCancel: () => setState(() => _down = false),
         onTapUp: (_) => setState(() => _down = false),
-        onTap: widget.onTap,
+        onTap: uiTap(widget.onTap, widget.sound),
         child: PressSink(down: _down, child: widget.child),
       );
 }
@@ -137,6 +141,9 @@ class PuffyButton extends StatefulWidget {
   final VoidCallback onTap;
   final bool selected;
   final double height;
+
+  /// Null where the tap already has a sound of its own.
+  final UiSound? sound;
   const PuffyButton({
     super.key,
     required this.label,
@@ -145,6 +152,7 @@ class PuffyButton extends StatefulWidget {
     this.color = Lumi.deepLavender,
     this.selected = true,
     this.height = 56,
+    this.sound = UiSound.tap,
   });
 
   @override
@@ -163,7 +171,7 @@ class _PuffyButtonState extends State<PuffyButton> {
       onTapCancel: () => setState(() => _down = false),
       onTapUp: (_) {
         setState(() => _down = false);
-        widget.onTap();
+        uiTap(widget.onTap, widget.sound)!();
       },
       child: PressSink(
         down: _down,

@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../core/quick_time.dart';
+import '../core/ui_sfx.dart';
 import '../data.dart';
 import 'study.dart';
 
@@ -76,12 +77,14 @@ class _Chip extends StatelessWidget {
         selected: selected,
         child: Material(
           color: selected ? Wood.walnut : Wood.paper,
-          shape: BeveledRectangleBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(Wood.chip)),
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(Wood.chip + Wood.round)),
             side: BorderSide(color: selected ? Wood.walnutDeep : Wood.line),
           ),
           child: InkWell(
-            onTap: onTap,
+            // no system click on top of ours
+            enableFeedback: false,
+            onTap: uiTap(onTap, UiSound.toggle),
             canRequestFocus: false,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),

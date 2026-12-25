@@ -74,6 +74,7 @@ class FriendStoryList extends StatelessWidget {
               NoteCard(
                 key: Key('friend-${f.id}'),
                 tint: friendColors[f.id]!,
+                sound: null,
                 onTap: () {
                   cue(Cue.letter);
                   Navigator.of(context).push(fadeRoute(FriendStoryScreen(id: f.id)));

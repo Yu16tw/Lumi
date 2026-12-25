@@ -164,10 +164,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
                 child: PillTabs(
                     labels: ['新信 ${fresh.length}', '小禮 ${life.snap.gifts.length}', '收藏 ${kept.length}/$kLetterCount'],
                     index: _tab,
-                    onChanged: (i) {
-                      cue(Cue.toggle);
-                      setState(() => _tab = i);
-                    }),
+                    onChanged: (i) => setState(() => _tab = i)),
               ),
               Expanded(
                 child: switch (_tab) {
@@ -204,6 +201,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
         return NoteCard(
           key: Key('letter-${l.id}'),
           tint: color,
+          sound: null,
           onTap: () => _open(l),
           child: Row(children: [
             if (t != null)
@@ -264,6 +262,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
               NoteCard(
                 key: Key('bond-letter-${n.id}'),
                 tint: friendColors[_text(n)?.from] ?? Lumi.pink,
+                sound: null,
                 onTap: () => _open(n),
                 child: Row(children: [
                   FriendFace(_text(n)?.from ?? 'lumia', size: 36),
@@ -283,6 +282,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
               NoteCard(
                 key: Key('note-${n.id}'),
                 tint: friendColors[noteOf(n.letter ?? 0).friend] ?? Lumi.pink,
+                sound: null,
                 onTap: () => _open(n),
                 child: Row(children: [
                   FriendFace(noteOf(n.letter ?? 0).friend, size: 36),

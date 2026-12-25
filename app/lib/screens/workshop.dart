@@ -181,10 +181,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
                 child: PillTabs(
                     labels: const ['合成工坊', '學院訂單板'],
                     index: _tab,
-                    onChanged: (i) {
-                      cue(Cue.toggle);
-                      setState(() => _tab = i);
-                    }),
+                    onChanged: (i) => setState(() => _tab = i)),
               ),
               if (_guide() case final g?)
                 Padding(

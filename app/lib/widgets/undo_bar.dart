@@ -132,7 +132,7 @@ class _UndoBarState extends State<UndoBar> {
         child: Material(
           color: Wood.walnutDeep,
           elevation: 3,
-          shape: const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Wood.button))),
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Wood.buttonRadius))),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
             // large letters push the buttons onto their own line

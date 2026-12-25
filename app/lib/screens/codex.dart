@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/cues.dart';
+import '../core/ui_sfx.dart';
 import '../data.dart';
 import '../widgets/fx.dart';
 import '../widgets/notice_ui.dart' show PillTabs;
@@ -56,10 +56,7 @@ class _CodexScreenState extends State<CodexScreen> {
                 child: PillTabs(
                     labels: const ['小居民', '朋友故事'],
                     index: _tab,
-                    onChanged: (i) {
-                      cue(Cue.toggle);
-                      setState(() => _tab = i);
-                    }),
+                    onChanged: (i) => setState(() => _tab = i)),
               ),
               Expanded(
                 child: _tab == 1
@@ -86,7 +83,8 @@ class _CodexScreenState extends State<CodexScreen> {
 
 class RoundBack extends StatelessWidget {
   final VoidCallback onTap;
-  const RoundBack({super.key, required this.onTap});
+  final UiSound? sound;
+  const RoundBack({super.key, required this.onTap, this.sound = UiSound.back});
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +94,9 @@ class RoundBack extends StatelessWidget {
       elevation: 0,
       child: InkWell(
         customBorder: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
-        onTap: onTap,
+        // no system click on top of ours
+        enableFeedback: false,
+        onTap: uiTap(onTap, sound),
         child: const Padding(
           padding: EdgeInsets.all(10),
           child: Icon(Icons.arrow_back_rounded, color: Lumi.inkSoft),

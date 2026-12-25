@@ -446,6 +446,8 @@ class _ReminderEditorState extends State<ReminderEditor> {
               child: PuffyButton(
                 label: _saving ? '寄出中…' : (_isNew ? '寄出這封委託' : '儲存修改'),
                 icon: Icons.send_rounded,
+                // a saved letter has its own sound
+                sound: null,
                 onTap: _saving ? () {} : _save,
               ),
             ),

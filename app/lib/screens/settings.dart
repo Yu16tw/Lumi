@@ -18,6 +18,7 @@ import '../core/models.dart';
 import '../core/prefs.dart';
 import '../core/services.dart';
 import '../core/store.dart';
+import '../core/ui_sfx.dart';
 import '../core/version.dart';
 import '../core/look.dart';
 import '../core/weather.dart';
@@ -127,6 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 NoteCard(
                   key: const Key('settings-handbook'),
                   tint: Lumi.lavender,
+                  sound: null,
                   onTap: () => BookButton.open(context),
                   child: const Row(children: [
                     Icon(Icons.menu_book_rounded, color: Lumi.inkSoft),
@@ -496,6 +498,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 key: Key('festival-preview-${f.name}'),
                 label: '預覽${f.nameZh}',
                 selected: false,
+                sound: UiSound.tap,
                 onTap: () => Navigator.of(context).push(fadeRoute(FestivalPreviewScreen(festival: f))),
               ),
           ]),

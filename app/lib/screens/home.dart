@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/cues.dart';
 import '../core/models.dart';
 import '../core/services.dart';
+import '../core/ui_sfx.dart';
 import '../data.dart';
 import '../widgets/book_button.dart';
 import '../widgets/fx.dart';
@@ -125,7 +126,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _go(Widget screen) {
-    cue(Cue.tap);
     Navigator.of(context).push(fadeRoute(screen));
   }
 
@@ -212,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       tooltip: '設定與收藏',
                       style: IconButton.styleFrom(backgroundColor: Wood.paper.withValues(alpha: 0.75)),
                       icon: const Icon(Icons.settings_rounded, color: Lumi.inkSoft),
-                      onPressed: () => _go(const SettingsScreen()),
+                      onPressed: uiTap(() => _go(const SettingsScreen())),
                     ),
                     const SizedBox(width: 6),
                     BookButton(onOpen: () {

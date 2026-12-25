@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import '../core/ui_sfx.dart';
 import '../data.dart';
 import 'status_mark.dart';
 import 'study.dart';
@@ -138,7 +139,7 @@ class PillTabs extends StatelessWidget {
         for (var i = 0; i < labels.length; i++)
           Expanded(
             child: GestureDetector(
-              onTap: () => onChanged(i),
+              onTap: uiTap(() => onChanged(i), UiSound.tab),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -166,13 +167,15 @@ class SoftChoice extends StatelessWidget {
   final VoidCallback onTap;
   final Widget? leading;
   final Color? color;
-  const SoftChoice({super.key, required this.label, required this.selected, required this.onTap, this.leading, this.color});
+  final UiSound? sound;
+  const SoftChoice(
+      {super.key, required this.label, required this.selected, required this.onTap, this.leading, this.color, this.sound = UiSound.toggle});
 
   @override
   Widget build(BuildContext context) {
     final c = color ?? Lumi.lavender;
     return GestureDetector(
-      onTap: onTap,
+      onTap: uiTap(onTap, sound),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: EdgeInsets.fromLTRB(leading == null ? 14 : 8, 8, 14, 8),
@@ -197,7 +200,10 @@ class NoteCard extends StatefulWidget {
   final Color tint;
   final VoidCallback? onTap;
   final bool faded;
-  const NoteCard({super.key, required this.child, required this.tint, this.onTap, this.faded = false});
+
+  /// Null where the tap already has a sound of its own.
+  final UiSound? sound;
+  const NoteCard({super.key, required this.child, required this.tint, this.onTap, this.faded = false, this.sound = UiSound.tap});
 
   @override
   State<NoteCard> createState() => _NoteCardState();
@@ -220,7 +226,9 @@ class _NoteCardState extends State<NoteCard> {
               color: Colors.transparent,
               child: InkWell(
                 customBorder: const StudyBorder(),
-                onTap: widget.onTap,
+                // no system click on top of ours
+                enableFeedback: false,
+                onTap: uiTap(widget.onTap, widget.sound),
                 onHighlightChanged: (on) => setState(() => _down = on),
                 child: Padding(padding: const EdgeInsets.all(Wood.inset), child: widget.child),
               ),

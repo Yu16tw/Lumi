@@ -8,6 +8,7 @@ import '../core/note_book.dart';
 import '../core/notes.dart';
 import '../core/services.dart';
 import '../core/store.dart';
+import '../core/ui_sfx.dart';
 import '../data.dart';
 import '../widgets/note_paper.dart';
 import '../widgets/notice_ui.dart';
@@ -156,6 +157,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     book.clearDraft(n.id);
   }
 
+  bool _unchanged(Note cur) => cur.isEmpty || (n.id != null && _snapshot() == _saved);
+
   Future<int?> _save({bool pop = true}) async {
     if (_busy) return null;
     _busy = true;
@@ -163,7 +166,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _draftTimer?.cancel();
       final cur = _current;
       final navigator = Navigator.of(context);
-      if (cur.isEmpty || (n.id != null && _snapshot() == _saved)) {
+      if (_unchanged(cur)) {
         await book.clearDraft(n.id);
         if (pop) {
           _done = true;
@@ -317,7 +320,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   Widget _header() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 4, 4),
         child: Row(children: [
-          RoundBack(onTap: () => _save()),
+          // a saved note has its own sound
+          RoundBack(sound: _unchanged(_current) ? UiSound.back : null, onTap: () => _save()),
           const SizedBox(width: 10),
           Expanded(
             child: FittedBox(

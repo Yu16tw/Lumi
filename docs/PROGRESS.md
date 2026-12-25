@@ -6,6 +6,15 @@
 
 ---
 
+- 2026-12-25：四個分支依序併進 `feat/v1.5-living-world`，git 沒有衝突：Cozy v2 X0（`g9febg` 71c4027）、Cozy v2 U1（`mboxmx` 2803b68）、iOS W2（`vjpmga` 54c89ef）、按鈕音效（`tl8l1b` 45eb25a）。
+  - X0：資料庫 v11，只新增 6 張表，不動舊表；另有市集清單與感謝明信片。遷移與備份已由 Opus 複查，沒有必修。資料表還沒有玩法使用。
+  - U1：全站奶油暖木圓角卡片與按鈕；手冊與地圖集保留書頁內框。
+  - W2：滑動列、復原條、快速時間籤條都是共用元件，還沒接到任何頁面。籤條與復原條原本是切角，已改成 U1 的圓角。
+  - ui_sfx：6 種自製合成音接到 `Pressable`、`PuffyButton`、`NoteCard`、`PillTabs`、`SoftChoice`、`RoundBack` 與快速時間籤條；已有專屬聲音的地方設 `sound: null`，不會疊兩聲。用法見 `core/ui_sfx.dart`。
+  - 還沒有點擊音：各頁直接使用的 Material 按鈕（對話框的確定／取消等，要逐一套 `uiTap`）與空島右側圓鈕（多半已有開啟面板的聲音）。
+  - Android 專案、版本號、金鑰設定沒有變動；沒有新增 `deleteDatabase`、UPSERT 或音檔。
+  - `dart analyze lib test` 0 errors 0 warnings；`flutter test` 共 685 項，全部通過（新增 `ui_sfx_wiring_test.dart` 8 項）；瀏覽器圖片測試 3 項另外跑，也通過。
+  - 未做：實機（試聽、圓角外觀、v11 升級）、打包、部署。打包前要重跑 `make_audio.py`（121 筆）與 `sync_assets.py --audio`；下一個 APK 的 `versionCode` 至少是 7。
 - 2026-12-25：三個分支依序併進 `feat/v1.5-living-world`，全部沒有衝突：各畫面專屬配樂（`rq8n9f` f1dc460）、溫馨經營與介面 v2 規劃（`yx3n4g` 3b20b86）、iOS 手感的提醒與手札規劃（`g3dgcb` 30e85f0）。
   - 配樂：手札、委託所、工坊、手冊、小遊戲、設定各有一首，首頁和空島仍用四時段的曲子；換畫面淡化 1.6 秒，同一首不重播。黃昏改 90、星空改 84 BPM。聲音清單共 115 筆，樂譜見 [music_box_score.md](music_box_score.md) 第 9 節。
   - 新畫面要用 `fadeRoute` 開啟，並登記在 `widgets/screen_music.dart`，否則沿用前一首。
