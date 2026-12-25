@@ -1,5 +1,5 @@
-// Little ornaments that stand on the island: friends' keepsakes (and festival
-// souvenirs). They take one cell, block nothing and produce nothing. One that
+// Little ornaments that stand on the island or in a friend's room: keepsakes,
+// festival souvenirs and market trinkets. They take one cell, block nothing and produce nothing. One that
 // gets covered by a building or water simply waits until the cell is free.
 
 import 'dart:math' as math;
@@ -11,7 +11,8 @@ import 'island.dart';
 /// Each feature writes only its own table.
 enum DecorSource {
   keepsake('friend_keepsakes', 'creature_id'),
-  souvenir('festival_souvenirs', 'festival');
+  souvenir('festival_souvenirs', 'festival'),
+  trinket('cozy_trinkets', 'theme');
 
   final String table, ownerColumn;
   const DecorSource(this.table, this.ownerColumn);
@@ -60,8 +61,12 @@ class DecorRepo {
 
   Future<void> place(DecorItem d, int x, int y, {bool? flipped}) async {
     if (!IslandGrid.inBounds(x, y)) throw ArgumentError('off the island: $x,$y');
-    await db.update(d.source.table, {'grid_x': x, 'grid_y': y, 'is_flipped': (flipped ?? d.flipped) ? 1 : 0},
-        where: 'item_id = ?', whereArgs: [d.id]);
+    // out of its room and onto the island, both or neither
+    await db.transaction((t) async {
+      await t.update(d.source.table, {'grid_x': x, 'grid_y': y, 'is_flipped': (flipped ?? d.flipped) ? 1 : 0},
+          where: 'item_id = ?', whereArgs: [d.id]);
+      await t.delete('room_items', where: 'item_id = ?', whereArgs: [d.id]);
+    });
   }
 
   Future<void> putAway(DecorItem d) =>

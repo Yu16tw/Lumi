@@ -20,7 +20,7 @@ void paintDecor(Canvas canvas, DecorItem d, Offset at) {
   void dot(double x, double y, double r, Paint p) => canvas.drawCircle(Offset(x, y), r, p);
   canvas.drawOval(Rect.fromCenter(center: const Offset(0, 2), width: 40, height: 16), fill(const Color(0x33000000)));
   // a souvenir with a picture of its own goes by its item id, not its festival
-  if (_paintNoel(canvas, d.id)) {
+  if (_paintNoel(canvas, d.id) || _paintTrinket(canvas, d.id)) {
     canvas.restore();
     return;
   }
@@ -202,6 +202,134 @@ bool _paintNoel(Canvas canvas, String id) {
   return true;
 }
 
+/// The twelve ornaments of the little market. False for any other id.
+bool _paintTrinket(Canvas canvas, String id) {
+  Paint fill(Color c) => Paint()..color = c;
+  final cream = fill(const Color(0xFFFFF4E8)), blue = fill(const Color(0xFFD8E7F5)), pink = fill(const Color(0xFFF4D7E5));
+  final lilac = fill(const Color(0xFFD9C9F2)), gold = fill(const Color(0xFFF8E4A8)), mint = fill(const Color(0xFFD9EBDD));
+  final peach = fill(const Color(0xFFF4CDBB)), wood = fill(const Color(0xFFB08D6A)), coal = fill(const Color(0xFF5B4A3A));
+  final leaf = fill(const Color(0xFFAFD3AE)), glow = fill(const Color(0x55FFD58A));
+  void box(double x, double y, double w, double h, Paint p, [double r = 3]) =>
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r)), p);
+  void dot(double x, double y, double r, Paint p) => canvas.drawCircle(Offset(x, y), r, p);
+  void oval(double x, double y, double w, double h, Paint p) => canvas.drawOval(Rect.fromLTWH(x, y, w, h), p);
+  void stroke(double x0, double y0, double x1, double y1, Paint p, double w) => canvas.drawLine(
+      Offset(x0, y0),
+      Offset(x1, y1),
+      Paint()
+        ..color = p.color
+        ..strokeWidth = w
+        ..strokeCap = StrokeCap.round);
+
+  switch (id) {
+    case 'trinket_airship': // a little balloon ship on a stand
+      box(-9, -4, 18, 5, wood);
+      stroke(0, -4, 0, -14, wood, 3);
+      stroke(-8, -27, -5, -19, coal, 1);
+      stroke(8, -27, 5, -19, coal, 1);
+      oval(-18, -44, 36, 21, peach);
+      oval(-7, -44, 14, 21, cream);
+      box(-8, -20, 16, 8, wood, 4);
+    case 'trinket_cloud_clock':
+      box(-14, -6, 28, 7, wood);
+      for (final (x, y, r) in const [(-10.0, -18.0, 11.0), (10.0, -18.0, 11.0), (0.0, -27.0, 14.0)]) {
+        dot(x, y, r, blue);
+      }
+      dot(0, -22, 9, cream);
+      stroke(0, -22, 0, -28, coal, 1.6);
+      stroke(0, -22, 5, -22, coal, 1.6);
+    case 'trinket_shell_lamp':
+      dot(0, -20, 18, glow);
+      canvas.drawArc(const Rect.fromLTWH(-17, -35, 34, 34), 3.14159, 3.14159, true, pink);
+      for (final x in const [-11.0, 0.0, 11.0]) {
+        stroke(0, -18, x, -30, cream, 1.6);
+      }
+      dot(0, -15, 5, gold);
+      box(-11, -12, 22, 12, lilac, 6);
+    case 'trinket_star_sand': // a corked bottle
+      box(-12, -32, 24, 33, blue, 9);
+      box(-10, -14, 20, 13, gold, 6);
+      box(-6, -39, 12, 8, wood, 2);
+      for (final (x, y) in const [(-4.0, -22.0), (5.0, -26.0), (2.0, -9.0)]) {
+        dot(x, y, 2, cream);
+      }
+    case 'trinket_teapot_pot': // a teapot with leaves coming out
+      stroke(-10, -12, -20, -22, mint, 5);
+      oval(8, -20, 13, 13, mint);
+      oval(-14, -23, 28, 24, mint);
+      box(-9, -24, 18, 5, cream);
+      for (final (x, y, r) in const [(-6.0, -29.0, 7.0), (6.0, -30.0, 7.0), (0.0, -37.0, 7.0)]) {
+        dot(x, y, r, leaf);
+      }
+      dot(0, -10, 4, pink);
+    case 'trinket_felt_whale':
+      oval(-19, -24, 34, 26, blue);
+      oval(-15, -10, 24, 11, cream);
+      canvas.drawPath(
+          Path()
+            ..moveTo(10, -14)
+            ..lineTo(22, -26)
+            ..lineTo(21, -10)
+            ..close(),
+          blue);
+      dot(-9, -15, 1.8, coal);
+      dot(-13, -9, 3, pink);
+      stroke(-4, -26, -7, -34, lilac, 2);
+      stroke(-4, -26, -1, -34, lilac, 2);
+    case 'trinket_moon_cushion':
+      box(-19, -10, 38, 11, lilac, 6);
+      final crescent = Path.combine(
+          PathOperation.difference,
+          Path()..addOval(Rect.fromCircle(center: const Offset(-1, -25), radius: 17)),
+          Path()..addOval(Rect.fromCircle(center: const Offset(8, -30), radius: 14)));
+      canvas.drawPath(crescent, gold);
+      dot(-11, -21, 1.6, coal);
+    case 'trinket_pinwheel':
+      box(-8, -5, 16, 6, wood);
+      stroke(0, -4, 0, -28, wood, 3);
+      for (final (dx, dy, p) in [(0.0, -15.0, pink), (15.0, 0.0, gold), (0.0, 15.0, blue), (-15.0, 0.0, mint)]) {
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, -30)
+              ..lineTo(dx, -30 + dy)
+              ..lineTo((dx - dy) * 0.6, -30 + (dy + dx) * 0.6)
+              ..close(),
+            p);
+      }
+      dot(0, -30, 3, coal);
+    case 'trinket_book_tower':
+      for (final (i, p) in [lilac, peach, mint, pink, blue].indexed) {
+        box(i.isEven ? -14 : -10, -8 - i * 8, 24, 7, p, 2);
+        box(i.isEven ? 5 : 9, -7 - i * 8, 3, 5, cream, 1);
+      }
+      dot(0, -44, 4, gold);
+    case 'trinket_honey_lamp':
+      dot(0, -18, 20, glow);
+      box(-13, -30, 26, 31, gold, 10);
+      box(-10, -36, 20, 8, wood, 2);
+      box(-8, -20, 16, 11, cream, 2);
+      dot(0, -14.5, 3.5, peach);
+    case 'trinket_lily_chime': // bells on a frame
+      box(-18, -40, 4, 42, wood, 2);
+      box(14, -40, 4, 42, wood, 2);
+      box(-20, -42, 40, 5, wood, 2);
+      for (final (x, h) in const [(-9.0, 14.0), (0.0, 22.0), (9.0, 17.0)]) {
+        stroke(x, -37, x, -37 + h, leaf, 1.4);
+        oval(x - 4.5, -38 + h, 9, 10, cream);
+      }
+    case 'trinket_telescope':
+      stroke(0, -18, -12, 1, wood, 3);
+      stroke(0, -18, 12, 1, wood, 3);
+      stroke(0, -18, 0, -2, wood, 3);
+      stroke(-12, -18, 10, -34, lilac, 9);
+      stroke(10, -34, 16, -38, gold, 12);
+      dot(0, -19, 4, coal);
+    default:
+      return false;
+  }
+  return true;
+}
+
 /// The same drawing for lists and cards.
 class DecorThumb extends StatelessWidget {
   final DecorItem item;
@@ -223,5 +351,5 @@ class _ThumbPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ThumbPainter old) => old.item.id != item.id;
+  bool shouldRepaint(_ThumbPainter old) => old.item.id != item.id || old.item.flipped != item.flipped;
 }
