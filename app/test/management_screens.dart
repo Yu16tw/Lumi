@@ -214,10 +214,21 @@ void managementScreens() {
     // ignore: avoid_dynamic_calls
     void open(int id) => screen.openBuilding(id);
 
+    // let the harvest toast leave; it lies over the bottom of the drawer
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
     open(w.house);
     await settle(tester);
     expect(find.byKey(const Key('building-drawer')), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('building-level'))).data, 'Lv.1');
+    Future<void> tapInDrawer(String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await settle(tester, 1);
+      await tester.tap(find.byKey(Key(key)));
+      await settle(tester);
+    }
+
+    await tapInDrawer('drawer-more');
     expect(tester.widget<Text>(find.byKey(const Key('aura-percent'))).data, '+10%', reason: 'one lamp in range');
     final cost = upgradeCost(catalog['cream_cloud_house']!, 1)!;
     expect(tester.widget<Text>(find.byKey(const Key('upgrade-cost'))).data, '${stock(Res.shard)}/$cost'); // the basket brought finds too
@@ -226,24 +237,22 @@ void managementScreens() {
     await until(tester, () => textOf(tester, 'building-level') == 'Lv.2', 'the upgrade shows');
     expect(w.sounds.played, contains(Cue.upgrade.sound));
 
-    // Nimo looks after the cloud homes; 15:00 is inside its active hours
-    expect(find.byKey(const Key('station-nimo')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('match-nimo'))).data, contains('活躍時段 +25%'));
-    await tester.ensureVisible(find.byKey(const Key('assign-nimo')));
-    await settle(tester, 1);
-    await tester.tap(find.byKey(const Key('assign-nimo')));
-    await until(tester, () => shows(find.text('去散步')), 'Nimo is at work');
+    // Nimo looks after the cloud homes, so keeping one also puts it to work
+    await tapInDrawer('keeper-invite');
+    await tapInDrawer('keeper-nimo');
+    await until(tester, () => textOf(tester, 'keeper-line')!.startsWith('妮夢在顧店'), 'Nimo is at work');
     await tester.runAsync(w.life.refresh);
     expect(w.life.crew.has('nimo'), isTrue);
 
     // every kind of building has a drawer that fits
     open(w.lamp);
     await settle(tester);
+    expect(find.byKey(const Key('keeper-invite')), findsOneWidget);
+    await tapInDrawer('drawer-more');
     expect(find.textContaining('座建築產得更多'), findsOneWidget);
-    expect(find.byKey(const Key('station-fiona')), findsOneWidget);
     open(w.garden);
     await settle(tester);
-    expect(find.byKey(const Key('station-puffy')), findsOneWidget);
+    expect(find.byKey(const Key('drawer-more')), findsOneWidget);
     await tester.tap(find.byTooltip('關閉'));
     await settle(tester);
     expect(find.byKey(const Key('open-more')), findsOneWidget);
