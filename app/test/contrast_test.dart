@@ -19,12 +19,26 @@ double contrast(Color a, Color b) {
 
 void main() {
   test('ink on every paper: at least 4.5 to 1', () {
-    const papers = {'paper': Wood.paper, 'paperDeep': Wood.paperDeep, 'cream': Lumi.cream, 'brass parchment': Lumi.lavender,
+    const papers = {'main card': Wood.main, 'paper': Wood.paper, 'paperDeep': Wood.paperDeep, 'cream': Lumi.cream, 'brass parchment': Lumi.lavender,
       'pink': Lumi.pink, 'blue': Lumi.blue, 'vanilla': Lumi.vanilla, 'mint': Lumi.mint, 'peach': Lumi.peach};
     for (final p in papers.entries) {
       expect(contrast(Lumi.ink, p.value), greaterThan(4.5), reason: 'ink on ${p.key}');
       expect(contrast(Lumi.inkSoft, p.value), greaterThan(4.0), reason: 'soft ink on ${p.key}');
     }
+  });
+
+  test('ink on a tinted note card: the tint mixed into cream', () {
+    for (final tint in [Lumi.pink, Lumi.blue, Lumi.vanilla, Lumi.mint, Lumi.peach, Lumi.lavender]) {
+      final card = Color.lerp(tint, Wood.main, 0.72)!;
+      expect(contrast(Lumi.ink, card), greaterThan(7), reason: '$tint');
+      expect(contrast(Lumi.inkSoft, card), greaterThan(4.5), reason: '$tint');
+    }
+  });
+
+  test('words that warn or say done still read on the main card', () {
+    expect(contrast(Wood.danger, Wood.main), greaterThan(4.5));
+    expect(contrast(Wood.doneInk, Wood.main), greaterThan(4.5));
+    expect(contrast(Wood.offInk, Wood.main), greaterThan(4.5));
   });
 
   test('light lettering on wooden buttons: at least 4.5 to 1', () {

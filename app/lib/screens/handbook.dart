@@ -194,7 +194,7 @@ class _Leaf extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-        child: SoftCard(padding: const EdgeInsets.all(4), child: Material(type: MaterialType.transparency, child: Builder(builder: page.build))),
+        child: SoftCard(book: true, padding: const EdgeInsets.all(4), child: Material(type: MaterialType.transparency, child: Builder(builder: page.build))),
       );
 }
 

@@ -131,6 +131,7 @@ class _AtlasScreenState extends State<AtlasScreen> {
                   itemBuilder: (context, i) => Padding(
                     padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
                     child: SoftCard(
+                      book: true,
                       padding: const EdgeInsets.all(4),
                       child: Material(
                         type: MaterialType.transparency,
