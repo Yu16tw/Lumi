@@ -171,7 +171,7 @@ void main() {
     final score = File('../docs/music_box_score.md').readAsStringSync();
     final secs = {for (final m in RegExp(r'^(\w+)\s+bpm=\d+\s+secs=([\d.]+)', multiLine: true).allMatches(score)) m[1]!: double.parse(m[2]!)};
     expect(kMotifSeconds, secs);
-    for (final (p, bpm) in const [('dawn', 100), ('day', 108), ('dusk', 84), ('night', 72)]) {
+    for (final (p, bpm) in const [('dawn', 100), ('day', 108), ('dusk', 90), ('night', 84)]) {
       expect(kLoopSeconds['bgm_$p'], closeTo(40 * 3 * 60 / bpm, 1e-9));
       expect(kPhraseSeconds['bgm_$p'], closeTo(4 * 3 * 60 / bpm, 1e-9));
     }

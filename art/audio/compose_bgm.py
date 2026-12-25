@@ -40,8 +40,8 @@ LUFS, PEAK = -18.0, -1.5
 PIECES = {
     "dawn": dict(bpm=100, chords="chords_dawn", layers=("main", "bed", "pulse"), room=(1.3, .20), seed=101),
     "day": dict(bpm=108, chords="chords_day", layers=("main", "bed", "pulse"), room=(1.1, .18), seed=103),
-    "dusk": dict(bpm=84, chords="chords_dusk", layers=("main", "bed"), room=(1.5, .24), seed=107),
-    "night": dict(bpm=72, chords="chords_night", layers=("main", "bed"), room=(1.8, .28), seed=109),
+    "dusk": dict(bpm=90, chords="chords_dusk", layers=("main", "bed"), room=(1.5, .24), seed=107),
+    "night": dict(bpm=84, chords="chords_night", layers=("main", "bed"), room=(1.8, .28), seed=109),
 }
 # how loud each layer is, compared with the whole piece
 BALANCE = {"main": -3.0, "bed": -7.0, "pulse": -11.0}
@@ -354,10 +354,14 @@ def samples_of(name):
 
 def seam_checks(x, original, name):
     """S1 and S3-S6 of the score, on the decoded file."""
-    r = dict(samples=len(x), s1=len(x) == samples_of(name))
+    return loop_checks(x, original, samples_of(name), int(round(6 * 60 / PIECES[name]["bpm"] * SR)))
+
+
+def loop_checks(x, original, samples, two_bars):
+    """The same checks for any loop of [samples] whose gates are [two_bars] long."""
+    r = dict(samples=len(x), s1=len(x) == samples)
     if not r["s1"]:
         return r
-    two_bars = int(round(6 * 60 / PIECES[name]["bpm"] * SR))
     w = int(.05 * SR)
     ring = lambda a: np.concatenate([a[-w:], a[:w]])
     one = lambda a: (a[-SR:], a[:SR])

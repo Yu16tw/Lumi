@@ -1,8 +1,8 @@
 {
  "app": "LUMI",
  "version": "1.5.0",
- "total": 109,
- "ready": 109,
+ "total": 115,
+ "ready": 115,
  "partial": 0,
  "missing": 0,
  "files": [
@@ -94,6 +94,60 @@
    "plugin": "art/audio/compose_bgm.py",
    "status": "ready",
    "source": "art/audio/compose_bgm.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_notes.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_screens.py",
+   "status": "ready",
+   "source": "art/audio/compose_screens.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_notice.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_screens.py",
+   "status": "ready",
+   "source": "art/audio/compose_screens.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_market.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_screens.py",
+   "status": "ready",
+   "source": "art/audio/compose_screens.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_book.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_screens.py",
+   "status": "ready",
+   "source": "art/audio/compose_screens.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_play.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_screens.py",
+   "status": "ready",
+   "source": "art/audio/compose_screens.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/bgm/bgm_cozy.ogg",
+   "category": "bgm",
+   "loop": true,
+   "plugin": "art/audio/compose_screens.py",
+   "status": "ready",
+   "source": "art/audio/compose_screens.py（LUMI 原創合成）",
    "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {

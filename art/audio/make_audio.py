@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(ROOT, "art", "pipeline"))
 import import_bgm as BGM  # noqa: E402
 sys.path.insert(0, HERE)
 import compose_bgm  # noqa: E402
+import compose_screens  # noqa: E402
 
 APP = os.path.join(ROOT, "app")
 AUDIO = os.path.join(APP, "assets", "audio")
@@ -37,6 +38,7 @@ def make():
         subprocess.run([sys.executable, os.path.join(HERE, script), *args], check=True)
 
     run("compose_bgm.py")        # fails by itself if a loop point is not clean
+    run("compose_screens.py")
     run("compose_motifs.py")
     run("compose_ambience.py")
     run("compose_sfx.py")
@@ -54,6 +56,13 @@ def check():
         if ok:
             all_ = report["all"]
             print(f"bgm_{piece:23} {all_['samples'] / BGM.SR:7.2f}s {all_['lufs']:6.1f} LUFS  peak {all_['true_peak']:5.1f}  loop OK")
+        else:
+            bad.append(f"bgm_{piece}: {report}")
+    for piece in compose_screens.PIECES:
+        stems.add(compose_screens.file_of(piece))
+        report, ok = compose_screens.check_piece(piece, os.path.join(AUDIO, "bgm"))
+        if ok:
+            print(f"bgm_{piece:23} {report['samples'] / BGM.SR:7.2f}s {report['lufs']:6.1f} LUFS  peak {report['true_peak']:5.1f}  loop OK")
         else:
             bad.append(f"bgm_{piece}: {report}")
     for f in files:

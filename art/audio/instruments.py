@@ -192,3 +192,8 @@ def xylophone(f, d, take=0):
 
 def bell(f, d, take=0):
     return modes(f, 1.6, [(1, 1, 1), (2.76, .08, 3.5), (5.40, .012, 9)], .005, .5, .2, 2.0, take)
+
+
+def piccolo(f, d, take=0):
+    """A small wooden whistle for short, cheeky notes: quick to speak, soft above."""
+    return pipe(f, d, ((1, 1), (2, .05), (3, .02)), .012, .035, .09, 6, take)

@@ -120,6 +120,6 @@ adb shell dumpsys meminfo com.lumi.academy.lumi | grep -E "TOTAL PSS|Graphics"
 
 ## 聲音（打包 APK 前）
 
-- [ ] `python3 art/audio/make_audio.py`（109/109 通過），再跑 `python3 art/pipeline/sync_assets.py --audio`
+- [ ] `python3 art/audio/make_audio.py`（115/115 通過），再跑 `python3 art/pipeline/sync_assets.py --audio`
 - [ ] 打包後把 `app/pubspec.yaml` 還原；音檔與 `res/raw/notif_*.ogg` 不 commit
 - [ ] 實機試聽：四時段音樂、按鈕、手冊翻頁、空島操作、10 位夥伴的聲音
