@@ -95,7 +95,7 @@ const statusColors = <OccStatus, Color>{
   OccStatus.done: Color(0xFFD5EBD9),
   OccStatus.snoozed: Color(0xFFF8E7B4),
   OccStatus.skipped: Color(0xFFE8E4EC),
-  OccStatus.unconfirmed: Color(0xFFF6DCE4),
+  OccStatus.unconfirmed: Color(0xFFD9C9F2),
 };
 
 class StatusChip extends StatelessWidget {
