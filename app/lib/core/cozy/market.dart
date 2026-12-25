@@ -80,6 +80,12 @@ Future<Set<String>> _owned(DatabaseExecutor t) async => {
         for (final r in await t.query(table, columns: ['item_id'])) r['item_id'] as String,
     };
 
+/// The music sheets already at home, in shelf order.
+Future<List<CozyItem>> ownedSheets(Database db) async {
+  final owned = await _owned(db);
+  return [for (final i in cozyItems) if (i.kind == CozyKind.sheet && owned.contains(i.id)) i];
+}
+
 Future<MarketState> loadMarket(Database db) =>
     db.transaction((t) async => MarketState(await IslandRepo.starlightOf(t), await _owned(t), await _spare(t)));
 

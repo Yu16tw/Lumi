@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../widgets/study.dart';
 import '../core/bonds.dart';
+import '../core/cozy/items.dart';
+import '../core/cozy/wishes.dart' show kWishAffinity;
+import '../core/star_fishing.dart' show kBasketSize;
 import '../island/friend_brain.dart';
 import '../core/cues.dart';
 import '../core/economy/drops.dart';
@@ -20,8 +23,10 @@ import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
 import 'atlas.dart';
 import 'codex.dart' show RoundBack;
+import 'friend_room.dart';
 import 'friend_story.dart';
 import 'island_panels.dart' show BuildingThumb;
+import 'market.dart';
 
 /// 《學院手冊》: a story book that explains the whole game. Every number in it is
 /// read from the rules and the catalog the game itself plays with, so a change
@@ -327,6 +332,17 @@ List<HandbookPage> _chapter2(StoryBook book) => [
                 _p('往後翻，一頁住著一位。'),
                 for (final f in friendSpecs.values) _row(f.nameZh, postNames[f.post]!, leading: FriendFace(f.id, size: 40)),
               ])),
+      HandbookPage(
+          2,
+          '小窩與小願望',
+          (_) => _sheet('小窩與小願望', kicker: '第二章｜十位夥伴圖鑑', [
+                _h('迷你小窩'),
+                _p('每位夥伴都有一間自己的小窩，從牠的故事頁走進去。點一下空位，就能擺上小擺飾；同一件擺飾只會在一個地方，擺進小窩就會從島上收起來。'),
+                _p('從市集帶回來的樂譜，也可以在小窩裡點播。'),
+                _h('溫柔小願望'),
+                _p('有時候，朋友會帶著一個小願望來坐坐，頭旁邊會有一顆小愛心。點愛心，或到空島「更多」裡的「來坐坐的朋友」，就能聽聽牠想做什麼。'),
+                _p('牠會一直等你，想先放著或換一個都可以。陪牠完成以後，好感 +$kWishAffinity，還會收到一張感謝明信片，收在漂浮信箱。'),
+              ])),
       for (final f in friendSpecs.values) HandbookPage(2, f.nameZh, (context) => _friend(context, book, f)),
     ];
 
@@ -364,6 +380,16 @@ Widget _friend(BuildContext context, StoryBook book, FriendSpec f) {
         icon: const Icon(Icons.auto_stories_rounded, size: 18),
         label: Text('讀${f.nameZh}的故事'),
         onPressed: () => Navigator.of(context).push(fadeRoute(FriendStoryScreen(id: f.id))),
+      ),
+    ),
+    const SizedBox(height: 6),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: OutlinedButton.icon(
+        key: Key('handbook-room-${f.id}'),
+        icon: const Icon(Icons.bed_rounded, size: 18),
+        label: Text('去${f.nameZh}的小窩坐坐'),
+        onPressed: () => Navigator.of(context).push(fadeRoute(FriendRoomScreen(id: f.id))),
       ),
     ),
   ]);
@@ -404,6 +430,27 @@ List<HandbookPage> _chapter3(BuildingCatalog catalog) => [
                   _row(minigameNames[g]!, '每天前 $kBigRewards 回比較豐盛，之後想玩幾回都可以。'),
                 _row('月之花瓣', '溫室小遊戲有機會帶回；$kPetalTrade 片可在工坊換 $petalTrade。'),
               ])),
+      HandbookPage(3, '小市集與釣星星', (context) {
+        final prices = [for (final i in cozyItems) if (i.kind == CozyKind.trinket) i.starlight]..sort();
+        return _sheet('小市集與釣星星', kicker: '第三章｜材料與魔法工坊', [
+          _h('雲海小市集'),
+          _p('飛船停在岸邊，架上的東西一直都在，價格也不變。櫥窗每週換一批介紹，沒擺進櫥窗的照樣換得到。'),
+          _p('可以用星光換，也可以用工坊的成品換；訂單要的會先幫你留著。擺飾每件 ${prices.first}–${prices.last} 星光。'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const Key('handbook-market'),
+              icon: const Icon(Icons.storefront_rounded, size: 18),
+              label: const Text('去市集看看'),
+              onPressed: () => Navigator.of(context).push(fadeRoute(const MarketScreen())),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _h(minigameNames[Minigame.starfishing]!),
+          _p('把釣線垂進雲海，等星星亮起來。它會一直等你，什麼時候點都釣得到。一籃 $kBasketSize 顆，隨時可以帶著籃子裡的星星回家。'),
+          _p('釣滿一籃，會漂來一只瓶子，裡面有一張小紙條；星星慢慢累積，雲海還會送來小擺飾。入口在空島的「更多」。'),
+        ]);
+      }),
       HandbookPage(
           3,
           '合成物',

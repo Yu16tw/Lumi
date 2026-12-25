@@ -13,15 +13,13 @@ import '../economy/rules.dart';
 import '../island.dart' show IslandRepo;
 import '../star_fishing.dart';
 import 'items.dart';
+import 'market.dart' show kMarketTheme;
 
 /// `economy_state` key: stars ever caught.
 const kStarsCaughtKey = 'stars_caught';
 
 /// `cozy_unlocks.kind` of a bottle that was found.
 const kBottleKind = 'bottle';
-
-/// `cozy_trinkets.theme` of an ornament from the little market.
-const kMarketTheme = 'market';
 
 class Bottle {
   final String id, text;

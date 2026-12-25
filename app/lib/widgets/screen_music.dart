@@ -9,17 +9,20 @@ import '../screens/blueprints.dart';
 import '../screens/codex.dart';
 import '../screens/detail.dart';
 import '../screens/editor.dart';
+import '../screens/friend_room.dart';
 import '../screens/friend_story.dart';
 import '../screens/handbook.dart';
 import '../screens/home.dart';
 import '../screens/island.dart';
 import '../screens/mailbox.dart';
+import '../screens/market.dart';
 import '../screens/minigame_greenhouse.dart';
 import '../screens/minigame_stargaze.dart';
 import '../screens/note_keepsake.dart';
 import '../screens/notes.dart';
 import '../screens/notice.dart';
 import '../screens/settings.dart';
+import '../screens/star_fishing.dart';
 import '../screens/workshop.dart';
 import '../screens/yearbook.dart';
 
@@ -30,10 +33,10 @@ String? musicOfScreen(Widget page) => switch (page) {
   IslandScreen() => 'island',
   NotesScreen() || NoteEditor() || NoteKeepsake() => 'bgm_notes',
   StarryNoticeScreen() || ReminderEditor() => 'bgm_notice',
-  WorkshopScreen() || BlueprintScreen() || MailboxScreen() => 'bgm_market',
+  WorkshopScreen() || BlueprintScreen() || MailboxScreen() || MarketScreen() => 'bgm_market',
   HandbookScreen() || AtlasScreen() || CodexScreen() || DetailScreen() || FriendStoryScreen() => 'bgm_book',
-  StargazeScreen() || GreenhouseScreen() => 'bgm_play',
-  SettingsScreen() || YearbookScreen() || AchievementScreen() => 'bgm_cozy',
+  StargazeScreen() || GreenhouseScreen() || StarFishingScreen() => 'bgm_play',
+  SettingsScreen() || YearbookScreen() || AchievementScreen() || FriendRoomScreen() => 'bgm_cozy',
   _ => null,
 };
 

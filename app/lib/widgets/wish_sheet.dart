@@ -21,7 +21,7 @@ typedef WishChoice = ({Visit visit, String? recipeId});
 Future<void> showWishSheet(
   BuildContext context, {
   required WishRepo repo,
-  Future<void> Function(int placementId)? onWalk,
+  Future<void> Function(int placementId, String friend)? onWalk,
   Future<void> Function(String friend)? onSit,
   Future<bool> Function()? onPlay,
   Future<bool> Function()? onPhoto,
@@ -39,7 +39,7 @@ Future<void> showWishSheet(
     final v = choice.visit;
     switch (v.wish.kind) {
       case WishKind.walk:
-        if (v.placementId != null) await onWalk?.call(v.placementId!);
+        if (v.placementId != null) await onWalk?.call(v.placementId!, v.wish.friend);
       case WishKind.sit:
         await onSit?.call(v.wish.friend);
       case WishKind.play:

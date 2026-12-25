@@ -30,12 +30,16 @@ class IslandCamera extends StatefulWidget {
   final DateTime Function() clock;
   final VoidCallback onClose;
   final Future<bool> Function(Uint8List png, String name)? save, share;
+
+  /// Called after every picture that turned out.
+  final VoidCallback? onShot;
+
   /// The collected frames, asked for when the camera opens.
   final Future<List<Frame>> Function()? frames;
 
   /// Written under a picture that has no collected frame.
   final String caption;
-  const IslandCamera({super.key, required this.game, required this.view, required this.clock, required this.onClose, this.save, this.share, this.frames, this.caption = '雲海空島'});
+  const IslandCamera({super.key, required this.game, required this.view, required this.clock, required this.onClose, this.save, this.share, this.onShot, this.frames, this.caption = '雲海空島'});
 
   @override
   State<IslandCamera> createState() => IslandCameraState();
@@ -163,6 +167,7 @@ class IslandCameraState extends State<IslandCamera> {
       _flash = false;
     });
     if (png == null) return _say('這張沒有拍好，再試一次吧');
+    widget.onShot?.call();
     await showDialog<void>(
       context: context,
       builder: (_) => _PhotoDialog(png: png!, name: Postcard.fileName(widget.clock()), save: widget.save ?? PhotoFiles.save, share: widget.share ?? PhotoFiles.share),

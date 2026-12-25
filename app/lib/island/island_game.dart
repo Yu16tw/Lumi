@@ -1609,6 +1609,11 @@ class IslandGame extends FlameGame {
 
   /// Cream, round, with a thin wood line: the same for friends and buildings.
   void _bubbleFace(Canvas canvas, Offset c, double r, Res res) {
+    _bubblePlate(canvas, c, r);
+    paintRes(canvas, res, c, r * 1.25);
+  }
+
+  void _bubblePlate(Canvas canvas, Offset c, double r) {
     canvas
       ..drawCircle(c, r, Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.92))
       ..drawCircle(
@@ -1618,7 +1623,6 @@ class IslandGame extends FlameGame {
             ..color = _bubbleWood
             ..style = PaintingStyle.stroke
             ..strokeWidth = r * 0.11);
-    paintRes(canvas, res, c, r * 1.25);
   }
 
   /// What each friend is keeping for the player. Nothing lies on the ground:
@@ -1669,6 +1673,58 @@ class IslandGame extends FlameGame {
       }
     }
     return best;
+  }
+
+  /// Friends who dropped by with a small wish.
+  Set<String> wishers = const {};
+
+  /// A heart on the other side of the head than the little light, so that both
+  /// and a shopkeeper's bubble can be told apart.
+  List<({CreatureActor actor, Offset at})> get wishBubbles {
+    if (photoMode || buildMode || sightseeing) return const [];
+    return [
+      for (final a in actors)
+        if (wishers.contains(a.id) && a.mode != CreatureMode.held)
+          (actor: a, at: worldToScreen(feetOf(a)) + Offset(-26 * zoom - 8, -54 * zoom - 8)),
+    ];
+  }
+
+  /// The friend whose heart is under the finger, unless a building's bubble is
+  /// closer to it. Ask after [keeperAt] and before [readyAt].
+  CreatureActor? wisherAt(Offset screen) {
+    CreatureActor? best;
+    var bestD = kBubbleReach;
+    for (final b in readyBubbles) {
+      bestD = math.min(bestD, (b.at - screen).distance);
+    }
+    for (final b in wishBubbles) {
+      final d = (b.at - screen).distance;
+      if (d < bestD) {
+        bestD = d;
+        best = b.actor;
+      }
+    }
+    return best;
+  }
+
+  /// Walks a friend to a free cell beside a building.
+  void walkToBuilding(CreatureActor a, int placement) {
+    final p = grid.placements[placement];
+    if (p == null) return;
+    final d = catalog[p.defId]!;
+    final spot = grid.nearestFree(p.x, p.y + d.h, reserved: _reserved(a));
+    if (spot != null) walkTo(a, spot.x, spot.y);
+  }
+
+  void _drawWishBubbles(Canvas canvas) {
+    for (final b in wishBubbles) {
+      _bubblePlate(canvas, b.at, 11);
+      canvas
+        ..save()
+        ..translate(b.at.dx, b.at.dy);
+      _heart(canvas, 6.5, Paint()..color = const Color(0xFFE58FA6));
+      canvas.restore();
+    }
   }
 
   /// "+3 星露" rising from the friend who handed it over.
@@ -1929,6 +1985,7 @@ class IslandGame extends FlameGame {
     if (cinema && !saver && !buildMode) paintCinema(canvas, Size(size.x, size.y), l.mood);
     if (!photoMode) _drawBubbles(canvas);
     _drawKeepBubbles(canvas);
+    _drawWishBubbles(canvas);
     if (!photoMode) _drawPops(canvas);
     if (!photoMode) _drawLoupe(canvas);
     super.render(canvas);

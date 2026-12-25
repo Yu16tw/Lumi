@@ -605,9 +605,10 @@ class MoreEntry {
 /// Everything on the island that is not needed every minute. Pops with the
 /// action of the chosen entry.
 class MoreSheet extends StatelessWidget {
-  final List<MoreEntry> entries;
+  /// Heading -> what is found under it.
+  final Map<String, List<MoreEntry>> sections;
   final Widget? header;
-  const MoreSheet({super.key, required this.entries, this.header});
+  const MoreSheet({super.key, required this.sections, this.header});
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -619,8 +620,16 @@ class MoreSheet extends StatelessWidget {
               Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFD9C49C), borderRadius: BorderRadius.circular(3))),
               const SizedBox(height: 14),
               if (header != null) ...[header!, const SizedBox(height: 10)],
-              for (final e in entries)
-                Padding(
+              for (final MapEntry(key: title, value: entries) in sections.entries) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+                    child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Lumi.inkSoft)),
+                  ),
+                ),
+                for (final e in entries)
+                  Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
                     color: Wood.paperDeep,
@@ -647,6 +656,7 @@ class MoreSheet extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
             ]),
           ),
         ),

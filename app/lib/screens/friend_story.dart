@@ -16,6 +16,7 @@ import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
+import 'friend_room.dart';
 import 'island.dart' show kCatalogAsset;
 import 'island_panels.dart' show BuildingThumb;
 import '../widgets/study.dart';
@@ -111,6 +112,15 @@ class _FriendStoryScreenState extends State<FriendStoryScreen> {
                 ),
                 const SizedBox(height: 10),
                 Center(child: SpeechBubble(_line ?? '點我一下，跟你說句悄悄話')),
+                const SizedBox(height: 14),
+                Center(
+                  child: OutlinedButton.icon(
+                    key: const Key('open-room'),
+                    icon: const Icon(Icons.bed_rounded, size: 18),
+                    label: Text('去${f.nameZh}的小窩坐坐'),
+                    onPressed: () => Navigator.of(context).push(fadeRoute(FriendRoomScreen(id: f.id))),
+                  ),
+                ),
                 const SizedBox(height: 14),
                 SoftCard(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),

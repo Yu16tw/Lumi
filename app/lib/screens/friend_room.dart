@@ -7,7 +7,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../core/audio_service.dart' show MotifMoment;
 import '../core/bonds.dart';
+import '../core/cozy/items.dart';
+import '../core/cozy/market.dart' show ownedSheets, sheetSound;
 import '../core/cozy/rooms.dart';
 import '../core/cues.dart';
 import '../core/decor.dart';
@@ -46,6 +49,7 @@ class _FriendRoomScreenState extends State<FriendRoomScreen> {
 
   List<DecorItem>? _owned;
   Map<String, RoomPlace> _places = const {};
+  List<CozyItem> _sheets = const [];
   BondBook? _book;
   bool _busy = false;
 
@@ -63,11 +67,12 @@ class _FriendRoomScreenState extends State<FriendRoomScreen> {
       debugPrint('room names: $e'); // ornaments then go by a plain name
     }
     try {
-      final owned = await DecorRepo(db).load(), places = await RoomRepo(db).places();
+      final owned = await DecorRepo(db).load(), places = await RoomRepo(db).places(), sheets = await ownedSheets(db);
       if (!mounted) return;
       setState(() {
         _owned = owned;
         _places = places;
+        _sheets = [for (final s in sheets) if (Services.audio?.has(sheetSound(s.id)) ?? false) s];
       });
     } catch (e) {
       debugPrint('room: $e');
@@ -93,6 +98,17 @@ class _FriendRoomScreenState extends State<FriendRoomScreen> {
       setState(() => _line = l);
     } catch (e) {
       debugPrint('room words: $e');
+    }
+  }
+
+  /// A friend's tune is heard once over the music; a piece of the day takes its
+  /// place until the page is left.
+  void _playSheet(CozyItem s) {
+    final sound = sheetSound(s.id);
+    if (sound.startsWith('motif_')) {
+      motifCue(sound.substring('motif_'.length), MotifMoment.commission);
+    } else {
+      unawaited(Services.audio?.screenMusic(sound));
     }
   }
 
@@ -248,6 +264,20 @@ class _FriendRoomScreenState extends State<FriendRoomScreen> {
             ),
             const SizedBox(height: 10),
             const HintBubble(text: '點一下位置，就能換擺飾'),
+            if (_sheets.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Text('點播樂譜', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
+              const SizedBox(height: 6),
+              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
+                for (final s in _sheets)
+                  ActionChip(
+                    key: Key('room-play-${s.id}'),
+                    avatar: const Icon(Icons.music_note_rounded, size: 18, color: Wood.walnut),
+                    label: Text(s.nameZh, style: const TextStyle(fontWeight: FontWeight.w700, color: Lumi.ink)),
+                    onPressed: () => _playSheet(s),
+                  ),
+              ]),
+            ],
           ]),
         ),
       ),

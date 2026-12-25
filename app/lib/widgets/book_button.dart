@@ -9,17 +9,20 @@ import 'study.dart';
 
 /// The book at the top right: opens 《學院手冊》.
 class BookButton extends StatelessWidget {
-  const BookButton({super.key, this.onOpen});
+  const BookButton({super.key, this.onOpen, this.onClosed});
 
   /// Called before the book opens.
   final VoidCallback? onOpen;
 
-  static void open(BuildContext context) {
+  /// Called when the book, and every page opened from it, is closed again.
+  final VoidCallback? onClosed;
+
+  static Future<void> open(BuildContext context) async {
     // two quick taps must not lay a second book on the first
     if (ModalRoute.of(context)?.isCurrent == false) return;
     cue(Cue.bookOpen);
     Services.store.prefs.setBookTourSeen();
-    Navigator.of(context).push(fadeRoute(const HandbookScreen()));
+    await Navigator.of(context).push(fadeRoute(const HandbookScreen()));
   }
 
   @override
@@ -28,9 +31,10 @@ class BookButton extends StatelessWidget {
         tooltip: '學院手冊',
         style: IconButton.styleFrom(backgroundColor: Wood.paper.withValues(alpha: 0.85)),
         icon: const Icon(Icons.menu_book_rounded, color: Lumi.inkSoft),
-        onPressed: () {
+        onPressed: () async {
           onOpen?.call();
-          open(context);
+          await open(context);
+          onClosed?.call();
         },
       );
 }

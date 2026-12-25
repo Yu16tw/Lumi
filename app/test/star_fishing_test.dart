@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumi/core/cozy/fishing_repo.dart';
 import 'package:lumi/core/cozy/items.dart';
+import 'package:lumi/core/cozy/market.dart' show kMarketTheme;
 import 'package:lumi/core/db.dart';
 import 'package:lumi/core/economy/live.dart';
 import 'package:lumi/core/economy/repo.dart';

@@ -21,6 +21,9 @@ import '../core/island.dart';
 import '../core/look.dart';
 import '../core/noel.dart';
 import '../core/bonds.dart';
+import '../core/cozy/covers.dart';
+import '../core/cozy/rooms.dart' show decorName;
+import '../core/cozy/wishes.dart';
 import '../core/decor.dart';
 import '../core/lore.dart';
 import '../core/material_index.dart';
@@ -48,21 +51,27 @@ import 'atlas.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
 import '../widgets/book_button.dart';
+import '../widgets/cover_card.dart';
+import '../widgets/wish_sheet.dart';
 import '../widgets/tour_card.dart';
 import '../widgets/ui.dart';
 import 'achievements.dart';
 import 'blueprints.dart';
 import 'codex.dart' show CodexScreen, RoundBack;
+import 'friend_room.dart';
 import 'ground_shelf.dart';
+import 'handbook.dart';
 import '../core/blueprints.dart';
 import '../core/demo_layouts.dart';
 import 'island_camera.dart';
 import 'island_panels.dart';
 import 'mailbox.dart';
+import 'market.dart';
 import 'minigame_greenhouse.dart';
 import 'minigame_stargaze.dart';
 import 'notes.dart';
 import 'notice.dart';
+import 'star_fishing.dart';
 import '../widgets/shop_shelf.dart';
 import 'workshop.dart';
 import '../widgets/study.dart';
@@ -220,6 +229,7 @@ class _IslandScreenState extends State<IslandScreen> {
         debugPrint('bond book: $e');
       }
       await _arrive(greet: true);
+      await _welcomeWish();
       final welcome = await _life!.repo.welcomeWaiting;
       if (!mounted) return;
       setState(() => _welcome = welcome);
@@ -268,9 +278,7 @@ class _IslandScreenState extends State<IslandScreen> {
     _revealing = false;
   }
 
-  String _decorName(DecorItem d) => d.source == DecorSource.keepsake
-      ? _bondBook?.keepsakeName(d.owner) ?? '小擺飾'
-      : Festival.values.asNameMap()[d.owner]?.souvenirZh ?? '節慶紀念';
+  String _decorName(DecorItem d) => decorName(d, _bondBook);
 
   /// Everything collected, to set out near the middle of the view or to put away.
   Future<void> _openShelf() async {
@@ -645,11 +653,150 @@ class _IslandScreenState extends State<IslandScreen> {
     await Navigator.of(context).push(fadeRoute(const NotesScreen()));
   }
 
+  // ------------------------------------------------------------ small wishes
+  WishRepo? _wishes;
+
+  /// The page of a wish is open, or its friend is being kept company.
+  bool _wishing = false;
+
+  /// For a wish of a picture: whether one was taken once the camera is put away.
+  Completer<bool>? _picture;
+  bool _shot = false;
+
+  /// Once each time the island opens a friend may drop by; not during the guide.
+  Future<void> _welcomeWish() async {
+    try {
+      final repo = _wishes = WishRepo(_life!.repo, await WishBook.load());
+      _showWishers(_touring ? await repo.waiting() : await repo.arrive());
+    } catch (e) {
+      debugPrint('wishes: $e');
+    }
+  }
+
+  void _showWishers(List<Visit> visits) {
+    if (mounted) _game?.wishers = {for (final v in visits) v.wish.friend};
+  }
+
+  Future<void> _openWishes() async {
+    final repo = _wishes;
+    if (repo == null || _wishing) return;
+    _wishing = true;
+    cue(Cue.openSheet);
+    final g = _game!;
+    try {
+      await showWishSheet(
+        context,
+        repo: repo,
+        onWalk: (id, friend) async {
+          final a = g.actor(friend);
+          if (a != null) g.walkToBuilding(a, id);
+          g.showBuilding(id);
+          await Future<void>.delayed(_together);
+        },
+        onSit: (friend) async {
+          final a = g.actor(friend);
+          if (a != null) {
+            g.flyTo(a.x, a.y);
+            a.show(Sign.heart, 2);
+          }
+          await Future<void>.delayed(_together);
+        },
+        onPlay: _playForWish,
+        onPhoto: () {
+          _picture = Completer<bool>();
+          _shot = false;
+          _openCamera();
+          return _picture!.future;
+        },
+        onChanged: () => _wishesChanged(repo),
+      );
+    } catch (e) {
+      debugPrint('wish: $e');
+    } finally {
+      _wishing = false;
+    }
+  }
+
+  /// A moment side by side before the postcard comes.
+  static const _together = Duration(milliseconds: 2200);
+
+  Future<void> _wishesChanged(WishRepo repo) async {
+    if (!mounted) return;
+    store.bonds = {for (final b in await store.db.query('creature_bonds')) b['creature'] as String: b['affinity'] as int};
+    store.touch();
+    _showWishers(await repo.waiting());
+    if (!mounted) return;
+    await _life?.refresh();
+    await _syncBonds();
+  }
+
+  /// Any of the little games will do; true once a round was played.
+  Future<bool> _playForWish() async {
+    if (!mounted) return false;
+    final pick = await showModalBottomSheet<Minigame>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Lumi.cream,
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('玩哪一個好呢？', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Lumi.ink)),
+            const SizedBox(height: 10),
+            for (final m in Minigame.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton(
+                  key: Key('wish-play-${m.name}'),
+                  style: OutlinedButton.styleFrom(foregroundColor: Lumi.ink, minimumSize: const Size(0, 48)),
+                  onPressed: () => Navigator.pop(c, m),
+                  child: Text(minigameNames[m]!),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return false;
+    final before = await _rounds(pick);
+    await _play(pick);
+    return await _rounds(pick) > before;
+  }
+
+  /// Rounds ever played of [g].
+  Future<int> _rounds(Minigame g) async {
+    final rows = await store.db.query('minigame_records', columns: ['plays'], where: 'game = ?', whereArgs: [g.name]);
+    return rows.isEmpty ? 0 : rows.first['plays'] as int;
+  }
+
   // ------------------------------------------------------------ more to do
   Future<void> _play(Minigame g) async {
     cue(Cue.openSheet);
-    await Navigator.of(context).push(fadeRoute(g == Minigame.stargaze ? StargazeScreen(life: _life!) : GreenhouseScreen(life: _life!)));
+    await Navigator.of(context).push(fadeRoute(switch (g) {
+      Minigame.stargaze => StargazeScreen(life: _life!),
+      Minigame.greenhouse => GreenhouseScreen(life: _life!),
+      Minigame.starfishing => StarFishingScreen(life: _life!),
+    }));
     if (mounted) _syncGame();
+  }
+
+  Future<void> _openMarket() async {
+    cue(Cue.openSheet);
+    await Navigator.of(context).push(fadeRoute(const MarketScreen()));
+    await _backHome();
+  }
+
+  Future<void> _openRoom(String friend) async {
+    cue(Cue.openSheet);
+    await Navigator.of(context).push(fadeRoute(FriendRoomScreen(id: friend)));
+    await _backHome();
+  }
+
+  /// After pages that may have spent starlight or moved an ornament.
+  Future<void> _backHome() async {
+    if (!mounted) return;
+    await _life?.refresh();
+    await _syncBonds();
   }
 
   Future<void> _openBlueprints() async {
@@ -700,6 +847,8 @@ class _IslandScreenState extends State<IslandScreen> {
       ..weatherShown = store.prefs.weatherShown
       ..forcedPhase = _phaseOf(_time);
     setState(() => _photo = false);
+    _picture?.complete(_shot);
+    _picture = null;
   }
 
   /// Things waiting for the star basket.
@@ -729,52 +878,78 @@ class _IslandScreenState extends State<IslandScreen> {
     cue(Cue.openSheet);
     final l = _life!;
     final circle = l.level >= kHarvestCircleLevel;
+    final now = store.clock(), festivals = store.prefs.festivalOn;
+    // the card opens the room of the friend that stands on it
+    final host = coversFor(now, festivals: festivals).firstWhere((v) => v.kind == CoverKind.room).friend;
     final pick = await showModalBottomSheet<VoidCallback>(
       context: context,
       backgroundColor: Lumi.cream,
       isScrollControlled: true,
       shape: const StudyBorder(cut: 14),
       builder: (c) => MoreSheet(
-          header: LevelCard(
+        header: Column(children: [
+          CoverCards(
+            now: now,
+            festivals: festivals,
+            onSeason: () => Navigator.pop<VoidCallback>(c, () => unawaited(Navigator.of(context).push(fadeRoute(const HandbookScreen(chapter: 6))))),
+            onMarket: () => Navigator.pop<VoidCallback>(c, () => unawaited(_openMarket())),
+            onRoom: () => Navigator.pop<VoidCallback>(c, () => unawaited(_openRoom(host))),
+          ),
+          const SizedBox(height: 10),
+          LevelCard(
               life: l,
               zones: _game!.grid.unlocked.length,
               onTap: () {
                 Navigator.pop(c);
                 _levelHint();
               }),
-          entries: [
-        MoreEntry('harvest-all', circle ? '收成魔法陣' : '星光籃', circle ? '建築、發現和夥伴保管的一次收好' : '收下發現和夥伴保管的；Lv.$kHarvestCircleLevel 起連建築一起收',
-            Icons.auto_fix_high_rounded, const Color(0xFF6F8F6A), () => unawaited(_collectBasket()), badge: _pending),
-        MoreEntry('open-workshop', '工坊', '合成小禮物', Icons.science_rounded, const Color(0xFFB27650), () => unawaited(_openWorkshop()), badge: l.finishedJobs),
-        MoreEntry('open-orders', '訂單板', '把做好的交出去', Icons.assignment_rounded, const Color(0xFF6F869C), () => unawaited(_openWorkshop(tab: 1)), badge: l.deliverable),
-        MoreEntry('open-mailbox', '漂浮信箱', '信件與小禮', Icons.markunread_mailbox_rounded, const Color(0xFFB0705F), () => unawaited(_openMailbox()),
-            badge: l.snap.newLetters + l.snap.gifts.length),
-        MoreEntry('open-friends', '夥伴', '看看大家正在做什麼', Icons.pets_rounded, const Color(0xFF8A84C9), () => unawaited(_openFriends())),
-        MoreEntry('toggle-minimap', '小地圖', store.prefs.minimapOpen ? '顯示中・點一下收起' : '已收起・點一下打開', Icons.map_rounded, const Color(0xFF6F869C), _toggleMinimap),
-        MoreEntry('island-time', '時段', '${_phaseChoices[_time]}・點一下換下一個', Icons.wb_sunny_rounded, const Color(0xFFE0A33E), _nextTime),
-        MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF8A6242), () => unawaited(_play(Minigame.stargaze))),
-        MoreEntry('play-greenhouse', '晨露澆水', '約一分鐘・星露與花瓣', Icons.local_florist_rounded, const Color(0xFF6CB394), () => unawaited(_play(Minigame.greenhouse))),
-        MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF6F869C), () => unawaited(_openBlueprints())),
-        MoreEntry('toggle-look', kSnowyName, store.prefs.islandLook == IslandLook.snowyChristmas ? '下雪中・點一下收起' : '披上雪景・隨時可以收起',
-            Icons.ac_unit_rounded, const Color(0xFF8A84C9), () => unawaited(_toggleLook())),
-        MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFB0705F), _openCamera),
-        MoreEntry('toggle-ambience', '環境音', store.prefs.ambienceOn ? '風聲雨聲・點一下關掉' : '已關掉・點一下打開',
-            store.prefs.ambienceOn ? Icons.graphic_eq_rounded : Icons.volume_off_rounded, const Color(0xFF6F869C), _toggleAmbience),
-        MoreEntry('decor-shelf', '小擺飾櫃', '夥伴與節慶的紀念', Icons.inventory_2_outlined, const Color(0xFF8A6242), () => unawaited(_openShelf())),
-        MoreEntry('share-island', '分享我的空島', '產生觀光分享碼', Icons.ios_share_rounded, const Color(0xFF6F869C), () => unawaited(_shareIsland())),
-        MoreEntry('visit-island', '拜訪朋友的島', '貼上分享碼去逛逛', Icons.travel_explore_rounded, const Color(0xFF6CB394), () => unawaited(_visitIsland())),
-        MoreEntry('visit-book', '來訪紀念簿', '收下朋友的回饋碼', Icons.favorite_rounded, const Color(0xFFC9788F), () => unawaited(_visitBook())),
-        MoreEntry('open-achievements', '成就牆', '一起走過的里程碑', Icons.emoji_events_rounded, const Color(0xFFE0A33E),
-            () => unawaited(Navigator.of(context).push(fadeRoute(const AchievementScreen())))),
-      ]),
+        ]),
+        sections: {
+          '照顧小島': [
+            MoreEntry('harvest-all', circle ? '收成魔法陣' : '星光籃', circle ? '建築、發現和夥伴保管的一次收好' : '收下發現和夥伴保管的；Lv.$kHarvestCircleLevel 起連建築一起收',
+                Icons.auto_fix_high_rounded, const Color(0xFF6F8F6A), () => unawaited(_collectBasket()), badge: _pending),
+            MoreEntry('open-workshop', '工坊', '合成小禮物', Icons.science_rounded, const Color(0xFFB27650), () => unawaited(_openWorkshop()), badge: l.finishedJobs),
+            MoreEntry('open-orders', '訂單板', '把做好的交出去', Icons.assignment_rounded, const Color(0xFF6F869C), () => unawaited(_openWorkshop(tab: 1)), badge: l.deliverable),
+            MoreEntry('open-mailbox', '漂浮信箱', '信件與小禮', Icons.markunread_mailbox_rounded, const Color(0xFFB0705F), () => unawaited(_openMailbox()),
+                badge: l.snap.newLetters + l.snap.gifts.length),
+            MoreEntry('open-friends', '夥伴', '看看大家正在做什麼', Icons.pets_rounded, const Color(0xFF8A84C9), () => unawaited(_openFriends())),
+            MoreEntry('open-wishes', '來坐坐的朋友', _game!.wishers.isEmpty ? '椅子空著，曬著太陽' : '有朋友來坐坐，聽聽牠想做什麼',
+                Icons.chair_rounded, const Color(0xFFC9788F), () => unawaited(_openWishes())),
+            MoreEntry('open-blueprints', '空島藍圖', '三組擺設，一鍵切換', Icons.dashboard_customize_rounded, const Color(0xFF6F869C), () => unawaited(_openBlueprints())),
+          ],
+          '玩一下': [
+            MoreEntry('play-starfishing', minigameNames[Minigame.starfishing]!, '慢慢釣・星光與漂流瓶', Icons.phishing_rounded, const Color(0xFF6D7FB8), () => unawaited(_play(Minigame.starfishing))),
+            MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF8A6242), () => unawaited(_play(Minigame.stargaze))),
+            MoreEntry('play-greenhouse', '晨露澆水', '約一分鐘・星露與花瓣', Icons.local_florist_rounded, const Color(0xFF6CB394), () => unawaited(_play(Minigame.greenhouse))),
+            MoreEntry('open-camera', '明信片相機', '拍一張拍立得', Icons.photo_camera_rounded, const Color(0xFFB0705F), _openCamera),
+            MoreEntry('share-island', '分享我的空島', '產生觀光分享碼', Icons.ios_share_rounded, const Color(0xFF6F869C), () => unawaited(_shareIsland())),
+            MoreEntry('visit-island', '拜訪朋友的島', '貼上分享碼去逛逛', Icons.travel_explore_rounded, const Color(0xFF6CB394), () => unawaited(_visitIsland())),
+          ],
+          '收藏': [
+            MoreEntry('open-market', '雲海小市集', '擺飾和樂譜，一直都在架上', Icons.storefront_rounded, const Color(0xFFB27650), () => unawaited(_openMarket())),
+            MoreEntry('decor-shelf', '小擺飾櫃', '紀念品與市集帶回來的擺飾', Icons.inventory_2_outlined, const Color(0xFF8A6242), () => unawaited(_openShelf())),
+            MoreEntry('visit-book', '來訪紀念簿', '收下朋友的回饋碼', Icons.favorite_rounded, const Color(0xFFC9788F), () => unawaited(_visitBook())),
+            MoreEntry('open-achievements', '成就牆', '一起走過的里程碑', Icons.emoji_events_rounded, const Color(0xFFE0A33E),
+                () => unawaited(Navigator.of(context).push(fadeRoute(const AchievementScreen())))),
+          ],
+          '設定': [
+            MoreEntry('toggle-minimap', '小地圖', store.prefs.minimapOpen ? '顯示中・點一下收起' : '已收起・點一下打開', Icons.map_rounded, const Color(0xFF6F869C), _toggleMinimap),
+            MoreEntry('island-time', '時段', '${_phaseChoices[_time]}・點一下換下一個', Icons.wb_sunny_rounded, const Color(0xFFE0A33E), _nextTime),
+            MoreEntry('toggle-look', kSnowyName, store.prefs.islandLook == IslandLook.snowyChristmas ? '下雪中・點一下收起' : '披上雪景・隨時可以收起',
+                Icons.ac_unit_rounded, const Color(0xFF8A84C9), () => unawaited(_toggleLook())),
+            MoreEntry('toggle-ambience', '環境音', store.prefs.ambienceOn ? '風聲雨聲・點一下關掉' : '已關掉・點一下打開',
+                store.prefs.ambienceOn ? Icons.graphic_eq_rounded : Icons.volume_off_rounded, const Color(0xFF6F869C), _toggleAmbience),
+          ],
+        },
+      ),
     );
     if (mounted) pick?.call();
   }
 
   Future<void> _openFriends() async {
     await Navigator.of(context).push(fadeRoute(const CodexScreen(tab: 1)));
-    // hearts and posts may have changed meanwhile
-    if (mounted) await _life?.refresh();
+    // hearts, posts and ornaments may have changed meanwhile
+    await _backHome();
   }
 
   /// 0..1: the cream mist that hides the island while it changes clothes.
@@ -886,6 +1061,7 @@ class _IslandScreenState extends State<IslandScreen> {
   @override
   void dispose() {
     unawaited(Services.audio?.stopScene());
+    _picture?.complete(false);
     Perf.extra = null;
     _tick?.cancel();
     _ears?.cancel();
@@ -1345,6 +1521,10 @@ class _IslandScreenState extends State<IslandScreen> {
     }
     // the little lights first, then the friends, then what stands on the ground
     final light = g.keeperAt(p);
+    if (light == null && g.wisherAt(p) != null) {
+      unawaited(_openWishes());
+      return;
+    }
     final ready = light == null ? g.readyAt(p) : null;
     if (ready != null) {
       unawaited(_harvest(ready));
@@ -1474,7 +1654,7 @@ class _IslandScreenState extends State<IslandScreen> {
                 ),
               ),
               if (_photo)
-                IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera, frames: _myFrames)
+                IslandCamera(game: game, view: _view, clock: store.clock, onClose: _closeCamera, onShot: () => _shot = true, frames: _myFrames)
               else if (!game.inOpening)
                 SafeArea(
                   child: Column(children: [
@@ -1624,7 +1804,7 @@ class _IslandScreenState extends State<IslandScreen> {
             ),
           ],
           const SizedBox(width: 4),
-          if (!_quiet) const BookButton(),
+          if (!_quiet) BookButton(onClosed: () => unawaited(_backHome())),
         ]),
         const SizedBox(height: 6),
         // nothing is shown before it is known: a zero would look like a loss
