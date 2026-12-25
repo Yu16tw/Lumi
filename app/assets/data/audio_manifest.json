@@ -623,6 +623,42 @@
    "ready": true
   },
   {
+   "file": "assets/audio/ui/sfx_btn_tap.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_confirm.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_back.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_tab.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_reward.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_toggle.ogg",
+   "category": "ui",
+   "loop": false,
+   "ready": true
+  },
+  {
    "file": "assets/audio/island/sfx_build_move.ogg",
    "category": "island",
    "loop": false,

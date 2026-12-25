@@ -16,8 +16,9 @@ python3 art/pipeline/sync_assets.py --audio   # 只在打包機上，pubspec 的
 | `compose_motifs.py` | 10 位夥伴的小動機（2–4 秒） |
 | `compose_ambience.py` | 風、噴泉、風鈴、夜草原、雲海、細雨、晨霧 7 段（-24 LUFS） |
 | `compose_sfx.py` | 37 個互動音效，另有 5 個通知聲（寫到 `res/raw`） |
+| `compose_ui_buttons.py` | 6 種按鈕點擊音（木質啵、叮嚕、咚、翻頁風鈴、叮鈴、啪嗒），自帶檢查；`--preview 資料夾` 產出試聽 MP3 |
 | `voices.py` | 10 位夥伴各 4 句（摸摸、開心、抱起、睡覺），共 40 句 |
-| `audio_manifest.json` | 115 個聲音的清單、來源與授權 |
+| `audio_manifest.json` | 121 個聲音的清單、來源與授權 |
 
 PR #3 的打包 workflow 合併前，要把「合成音樂」那一步換成上面三行。
 

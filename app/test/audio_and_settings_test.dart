@@ -97,10 +97,10 @@ void main() {
       await audio.init(bundle: FileBundle(), bundled: ready);
     });
 
-    test('the manifest matches art/audio: 115 sounds, all made by the project itself', () {
+    test('the manifest matches art/audio: 121 sounds, all made by the project itself', () {
       final src = jsonDecode(File('../art/audio/audio_manifest.json').readAsStringSync()) as Map<String, dynamic>;
       expect({for (final f in src['files'] as List) (f as Map)['file']}, {for (final f in audio.files.values) f.asset});
-      expect(audio.files, hasLength(115));
+      expect(audio.files, hasLength(121));
       expect(audio.files.values.where((f) => !f.ready), isEmpty);
       for (final f in src['files'] as List) {
         expect((f as Map)['license'], startsWith('保留所有權利'), reason: '${f['file']}');
