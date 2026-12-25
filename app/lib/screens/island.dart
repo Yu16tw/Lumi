@@ -2157,7 +2157,8 @@ class _IslandScreenState extends State<IslandScreen> {
   Widget _shelfCard(IslandGame game, BuildingDef d) {
     final free = DevSandbox.freeBuild; // the shop sets down as well, for nothing
     final owned = free || _shelf == _Shelf.owned;
-    final avail = _available(d.id);
+    // test buildings can outnumber the owned ones; never show a negative count
+    final avail = math.max(0, _available(d.id));
     final band = bandOf(d.id, d.w);
     final closed = !owned && !bandOpen(band, game.grid.unlocked);
     return GestureDetector(
