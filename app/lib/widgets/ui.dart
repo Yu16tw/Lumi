@@ -102,7 +102,7 @@ class LumiTitle extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         decoration: BoxDecoration(
           color: Lumi.cream.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(Wood.chip + Wood.round),
           boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3))],
         ),
         child: const Text('雲上的魔法學院',
@@ -121,7 +121,7 @@ class HintBubble extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 30),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-      decoration: studyPaper(color: Wood.paper.withValues(alpha: 0.94)),
+      decoration: studyPaper(color: Wood.main.withValues(alpha: 0.94)),
       child: Text(text,
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 13.5, color: Lumi.inkSoft, fontWeight: FontWeight.w600, height: 1.35)),
@@ -173,9 +173,9 @@ class _PuffyButtonState extends State<PuffyButton> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           // the colour of the button, stained like wood: parchment text stays easy to read
           decoration: studyPaper(
-              color: on ? Color.lerp(c, Wood.walnutDeep, 0.34)! : Wood.paper,
+              color: on ? Color.lerp(c, Wood.walnutDeep, 0.34)! : Wood.main,
               edge: on ? Wood.walnutDeep : Wood.line,
-              cut: Wood.button + 2,
+              cut: Wood.button,
               lift: _down ? 0.3 : 1),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
             if (widget.icon != null) ...[
@@ -206,10 +206,14 @@ class SoftCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
   final Color? color;
-  const SoftCard({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.color});
+
+  /// A leaf of a book: the inner fine line and brass corners.
+  final bool book;
+  const SoftCard({super.key, required this.child, this.padding = const EdgeInsets.all(Wood.inset), this.color, this.book = false});
 
   @override
-  Widget build(BuildContext context) => Container(padding: padding, decoration: studyPaper(color: color ?? Wood.paper.withValues(alpha: 0.96)), child: child);
+  Widget build(BuildContext context) =>
+      Container(padding: padding, decoration: studyPaper(color: color ?? Wood.main.withValues(alpha: 0.96), inner: book), child: child);
 }
 
 class Chip2 extends StatelessWidget {
@@ -223,7 +227,7 @@ class Chip2 extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(Wood.chip),
+        borderRadius: BorderRadius.circular(Wood.chip + Wood.round),
         border: Border.all(color: color.withValues(alpha: 0.5), width: 1.4),
       ),
       child: Text(text,
@@ -276,8 +280,8 @@ class BookmarkTabs extends StatelessWidget {
                 child: Material(
                   key: keyOf?.call(i),
                   color: i == selected ? Lumi.lavender : Wood.paper,
-                  shape: const BeveledRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(7)), side: BorderSide(color: Wood.walnut, width: 0.8)),
+                  shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(Wood.buttonRadius)), side: BorderSide(color: Wood.line, width: 1.2)),
                   child: InkWell(
                     onTap: () => onTap(i),
                     child: Padding(

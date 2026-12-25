@@ -1,6 +1,6 @@
-/// 暖木書齋: the look of every page. Walnut and light wood frames, parchment
-/// paper, small cut corners, a double fine line and a little brass at the
-/// corners, like the plates of a well-bound book about old academy buildings.
+/// 暖木繪本: the look of every page. Cream cards with round corners in a thin
+/// light-wood line, like a picture book. The handbook and the cloud atlas keep
+/// the old book's inner fine line and brass corners.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,8 +19,19 @@ class Wood {
   static const rose = Color(0xFFB0705F);
   static const line = Color(0xFFCBB083);
 
-  /// The corner cut of cards, of buttons and of small plates.
-  static const card = 9.0, button = 6.0, chip = 5.0;
+  /// Sizes of cards, of buttons and of small plates, as [StudyBorder.cut]
+  /// counts them; the corner drawn is [round] larger.
+  static const card = 9.0, button = 7.0, chip = 5.0;
+  static const round = 7.0;
+
+  /// The corner of every button, and of fields and tabs.
+  static const buttonRadius = button + round;
+
+  /// The room inside a card, between two cards and at the sides of a page.
+  static const inset = 16.0, gap = 12.0, margin = 16.0;
+
+  /// The paper of a main card; [paper] is for what lies on it or behind it.
+  static const main = Lumi.cream;
 
   /// Words that warn, dark enough to read on parchment.
   static const danger = Color(0xFF9A4F3F);
@@ -45,37 +56,32 @@ List<BoxShadow> studyShadows([double lift = 1]) => [
       ],
     ];
 
-/// A frame with cut corners, a second fine line inside and brass corner ticks.
+/// A frame with round corners. With [inner], the book's second fine line and a
+/// little brass in each corner.
 class StudyBorder extends OutlinedBorder {
-  const StudyBorder({this.cut = Wood.card, super.side = const BorderSide(color: Wood.walnut, width: 1.2), this.inner = true});
+  const StudyBorder({this.cut = Wood.card, super.side = const BorderSide(color: Wood.line, width: 1.2), this.inner = false});
 
+  /// The corner radius is this plus [Wood.round], never more than half a side.
   final double cut;
 
-  /// The inner line and the ticks; small things do without.
+  /// The inner line and the brass: only for the pages of a book.
   final bool inner;
 
-  static Path _shape(Rect r, double cut) {
-    final c = cut.clamp(0.0, r.shortestSide / 3);
-    return Path()
-      ..moveTo(r.left + c, r.top)
-      ..lineTo(r.right - c, r.top)
-      ..lineTo(r.right, r.top + c)
-      ..lineTo(r.right, r.bottom - c)
-      ..lineTo(r.right - c, r.bottom)
-      ..lineTo(r.left + c, r.bottom)
-      ..lineTo(r.left, r.bottom - c)
-      ..lineTo(r.left, r.top + c)
-      ..close();
+  double radiusIn(Rect r) => (cut + Wood.round).clamp(0.0, r.shortestSide / 2);
+
+  RRect _shape(Rect rect, [double inset = 0]) {
+    final radius = radiusIn(rect) - inset;
+    return RRect.fromRectAndRadius(rect.deflate(inset), Radius.circular(radius < 0 ? 0 : radius));
   }
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.width);
 
   @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _shape(rect.deflate(side.width), cut);
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_shape(rect, side.width));
 
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _shape(rect, cut);
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_shape(rect));
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
@@ -84,18 +90,30 @@ class StudyBorder extends OutlinedBorder {
       ..style = PaintingStyle.stroke
       ..strokeWidth = side.width
       ..color = side.color;
-    canvas.drawPath(_shape(rect.deflate(side.width / 2), cut), line);
+    canvas.drawRRect(_shape(rect, side.width / 2), line);
     if (!inner || rect.shortestSide < 34) return;
-    canvas.drawPath(
-        _shape(rect.deflate(side.width + 2.5), cut - 2),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
-          ..color = Wood.brass.withValues(alpha: 0.75));
-    final tick = Paint()..color = Wood.brass;
-    for (final (at, dx, dy) in [(rect.topLeft, 1.0, 1.0), (rect.topRight, -1.0, 1.0), (rect.bottomLeft, 1.0, -1.0), (rect.bottomRight, -1.0, -1.0)]) {
-      final o = at + Offset(dx * (side.width + 3), dy * (side.width + 3));
-      canvas.drawPath(Path()..addPolygon([o, o + Offset(dx * 7, 0), o + Offset(0, dy * 7)], true), tick);
+    final within = _shape(rect, side.width + 2.5);
+    final fine = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..color = Wood.brass.withValues(alpha: 0.75);
+    canvas.drawRRect(within, fine);
+    // the brass follows the curve of each corner of the inner line
+    final brass = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..color = Wood.brass;
+    final r = within.tlRadiusX;
+    final box = within.outerRect;
+    const quarter = 1.5707963267948966;
+    for (final (at, from) in [
+      (box.topLeft + Offset(r, r), 2 * quarter),
+      (box.topRight + Offset(-r, r), 3 * quarter),
+      (box.bottomRight + Offset(-r, -r), 0.0),
+      (box.bottomLeft + Offset(r, -r), quarter),
+    ]) {
+      canvas.drawArc(Rect.fromCircle(center: at, radius: r), from, quarter, false, brass);
     }
   }
 
@@ -111,8 +129,8 @@ class StudyBorder extends OutlinedBorder {
   int get hashCode => Object.hash(cut, side, inner);
 }
 
-/// A sheet of parchment in its frame.
-ShapeDecoration studyPaper({Color color = Wood.paper, Color edge = Wood.walnut, double cut = Wood.card, bool inner = true, double lift = 1}) => ShapeDecoration(
+/// A cream card in its frame.
+ShapeDecoration studyPaper({Color color = Wood.main, Color edge = Wood.line, double cut = Wood.card, bool inner = false, double lift = 1}) => ShapeDecoration(
       color: color,
       shape: StudyBorder(cut: cut, inner: inner, side: BorderSide(color: edge, width: 1.2)),
       shadows: studyShadows(lift),
@@ -120,11 +138,12 @@ ShapeDecoration studyPaper({Color color = Wood.paper, Color edge = Wood.walnut, 
 
 /// A small plate inside a card or on a page: thin edge, hardly any shadow.
 ShapeDecoration studyTile(Color color, {Color edge = Wood.line, double lift = 0.35}) =>
-    studyPaper(color: color, edge: edge, cut: Wood.chip, inner: false, lift: lift);
+    studyPaper(color: color, edge: edge, cut: Wood.chip, lift: lift);
 
 /// Everything Material draws by itself: buttons, dialogs, sheets, fields, chips.
 ThemeData studyTheme() {
-  const button = BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Wood.button)));
+  const button = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Wood.buttonRadius)));
+  const plate = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Wood.chip + Wood.round)));
   const thin = BorderSide(color: Wood.walnut, width: 1);
   // from the theme's own lettering, so buttons and dialogs keep its typeface
   final type = ThemeData.light().textTheme;
@@ -151,7 +170,7 @@ ThemeData studyTheme() {
     surfaceContainerHighest: Wood.paperDeep,
   );
   OutlineInputBorder field(Color c, [double w = 1]) =>
-      OutlineInputBorder(borderRadius: BorderRadius.circular(Wood.button), borderSide: BorderSide(color: c, width: w));
+      OutlineInputBorder(borderRadius: BorderRadius.circular(Wood.buttonRadius), borderSide: BorderSide(color: c, width: w));
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -172,14 +191,14 @@ ThemeData studyTheme() {
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(shape: button)),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: Wood.walnut, foregroundColor: Wood.paper, shape: button),
     chipTheme: const ChipThemeData(
-        backgroundColor: Wood.paper, selectedColor: Wood.paperDeep, shape: button, side: BorderSide(color: Wood.line), checkmarkColor: Wood.walnut),
+        backgroundColor: Wood.paper, selectedColor: Wood.paperDeep, shape: plate, side: BorderSide(color: Wood.line), checkmarkColor: Wood.walnut),
     dialogTheme: DialogThemeData(
-        backgroundColor: Wood.paper,
+        backgroundColor: Wood.main,
         shape: StudyBorder(cut: 12),
         titleTextStyle: type.titleLarge!.copyWith(fontSize: 20, fontWeight: FontWeight.w900, color: Lumi.ink, height: 1.35),
         contentTextStyle: type.bodyMedium!.copyWith(fontSize: 14, color: Lumi.inkSoft, height: 1.55)),
-    bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Wood.paper, modalBackgroundColor: Wood.paper, shape: StudyBorder(cut: 14)),
-    popupMenuTheme: const PopupMenuThemeData(color: Wood.paper, shape: StudyBorder(cut: 6, inner: false)),
+    bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Wood.main, modalBackgroundColor: Wood.main, shape: StudyBorder(cut: 14)),
+    popupMenuTheme: const PopupMenuThemeData(color: Wood.main, shape: StudyBorder(cut: 6)),
     snackBarTheme: const SnackBarThemeData(backgroundColor: Wood.walnutDeep, contentTextStyle: TextStyle(color: Wood.paper), shape: button),
     inputDecorationTheme: InputDecorationTheme(
         filled: true, fillColor: Wood.paper, border: field(Wood.line), enabledBorder: field(Wood.line), focusedBorder: field(Wood.walnut, 1.6)),

@@ -108,7 +108,7 @@ class StatusChip extends StatelessWidget {
     final bold = boldMarks;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: ShapeDecoration(color: c, shape: StudyBorder(cut: 4, inner: false, side: BorderSide(color: deepen(c, bold ? 0.7 : 0.3), width: bold ? 1.6 : 0.8))),
+      decoration: ShapeDecoration(color: c, shape: StudyBorder(cut: 4, side: BorderSide(color: deepen(c, bold ? 0.7 : 0.3), width: bold ? 1.6 : 0.8))),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         StatusMark(status, color: deepen(c, bold ? 0.85 : 0.6)),
         const SizedBox(width: 4),
@@ -145,8 +145,8 @@ class PillTabs extends StatelessWidget {
                 padding: EdgeInsets.symmetric(vertical: i == index ? 11 : 8),
                 decoration: ShapeDecoration(
                   color: i == index ? Wood.walnut : Wood.paperDeep,
-                  shape: const BeveledRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(7)), side: BorderSide(color: Wood.walnut)),
+                  shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(Wood.buttonRadius)), side: BorderSide(color: Wood.walnut)),
                 ),
                 alignment: Alignment.center,
                 child: Text(labels[i],
@@ -177,7 +177,7 @@ class SoftChoice extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: EdgeInsets.fromLTRB(leading == null ? 14 : 8, 8, 14, 8),
         decoration: studyPaper(
-            color: selected ? c : Wood.paper, edge: selected ? deepen(c, 0.4) : Wood.line, cut: 5, inner: false, lift: selected ? 0.5 : 0),
+            color: selected ? c : Wood.main, edge: selected ? deepen(c, 0.4) : Wood.line, cut: Wood.chip, lift: selected ? 0.5 : 0),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (leading != null) ...[leading!, const SizedBox(width: 6)],
           Flexible(
@@ -209,20 +209,20 @@ class _NoteCardState extends State<NoteCard> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: Wood.gap),
       child: PressSink(
         down: _down && widget.onTap != null,
         child: Opacity(
           opacity: widget.faded ? 0.72 : 1,
           child: Container(
-            decoration: studyPaper(color: Color.lerp(widget.tint, Wood.paper, 0.72)!, lift: _down ? 0.4 : 1),
+            decoration: studyPaper(color: Color.lerp(widget.tint, Wood.main, 0.72)!, lift: _down ? 0.4 : 1),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
                 customBorder: const StudyBorder(),
                 onTap: widget.onTap,
                 onHighlightChanged: (on) => setState(() => _down = on),
-                child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 12, 12), child: widget.child),
+                child: Padding(padding: const EdgeInsets.all(Wood.inset), child: widget.child),
               ),
             ),
           ),
@@ -259,7 +259,7 @@ class SpeechBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: studyPaper(color: Wood.paper.withValues(alpha: 0.94), edge: Wood.line, inner: false, lift: 0.6),
+        decoration: studyPaper(color: Wood.main.withValues(alpha: 0.94), lift: 0.6),
         child: Text(text, style: const TextStyle(fontSize: 14.5, height: 1.4, color: Lumi.ink)),
       );
 }
