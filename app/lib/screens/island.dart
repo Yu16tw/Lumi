@@ -13,6 +13,7 @@ import '../core/cues.dart';
 import '../core/db.dart' show kStarterDone;
 import '../core/economy/first_loop.dart';
 import '../core/economy/live.dart';
+import '../core/dev_sandbox.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
 import '../core/festival.dart';
@@ -1467,7 +1468,12 @@ class _IslandScreenState extends State<IslandScreen> {
                               ),
                             ),
                           ),
-                        if (!_build && !_drawerOpen(game)) Align(alignment: Alignment.topRight, child: _hints()),
+                        if (!_build && !_drawerOpen(game))
+                          Align(
+                            alignment: Alignment.topRight,
+                            child: DevSandbox.freeBuild ? Padding(padding: const EdgeInsets.only(top: 30), child: _hints()) : _hints(),
+                          ),
+                        if (DevSandbox.freeBuild) const Align(alignment: Alignment.topRight, child: _TestModeBadge()),
                       ]),
                     ),
                     _bottom(game),
@@ -1844,7 +1850,7 @@ class _IslandScreenState extends State<IslandScreen> {
     final cat = _catalog!;
     final ground = _shelf == _Shelf.terrain || _shelf == _Shelf.paths;
     final all = _shelf == _Shelf.owned
-        ? cat.defs.where((d) => (_inv[d.id] ?? 0) > 0).toList()
+        ? cat.defs.where((d) => DevSandbox.freeBuild || (_inv[d.id] ?? 0) > 0).toList()
         : cat.defs.where((d) => !d.isZoneReward && (_shopCategory == null || d.category == _shopCategory)).toList();
     final counts = <ThemeSeries, int>{};
     for (final d in all) {
@@ -1940,7 +1946,8 @@ class _IslandScreenState extends State<IslandScreen> {
   }
 
   Widget _shelfCard(IslandGame game, BuildingDef d) {
-    final owned = _shelf == _Shelf.owned;
+    final free = DevSandbox.freeBuild; // the shop sets down as well, for nothing
+    final owned = free || _shelf == _Shelf.owned;
     final avail = _available(d.id);
     final band = bandOf(d.id, d.w);
     final closed = !owned && !bandOpen(band, game.grid.unlocked);
@@ -1948,7 +1955,7 @@ class _IslandScreenState extends State<IslandScreen> {
       key: Key('shelf-${d.id}'),
       onTap: () {
         if (owned) {
-          if (avail <= 0) {
+          if (avail <= 0 && !free) {
             _toast('${d.nameZh} 都擺在島上了', warn: true);
             return;
           }
@@ -1984,7 +1991,9 @@ class _IslandScreenState extends State<IslandScreen> {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-                owned
+                free
+                    ? '無限・${d.w}×${d.h}'
+                    : owned
                     ? '可擺 $avail・${d.w}×${d.h}'
                     : closed
                         ? (band == PriceBand.legend ? '開拓秘境後出現' : '開拓雲海後出現')
@@ -1999,6 +2008,22 @@ class _IslandScreenState extends State<IslandScreen> {
       ),
     );
   }
+}
+
+/// Quiet reminder that the tester's free building is on.
+class _TestModeBadge extends StatelessWidget {
+  const _TestModeBadge();
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: Container(
+          key: const Key('test-mode-badge'),
+          margin: const EdgeInsets.fromLTRB(0, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(color: Lumi.cream.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(10)),
+          child: const Text('測試模式', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Lumi.inkSoft)),
+        ),
+      );
 }
 
 /// A long press that only takes part when the finger is on a friend.

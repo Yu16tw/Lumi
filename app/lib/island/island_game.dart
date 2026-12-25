@@ -22,6 +22,7 @@ import '../core/themes.dart';
 import '../core/theatre.dart';
 import '../core/weather.dart';
 import '../core/decor.dart';
+import '../core/dev_sandbox.dart';
 import 'decor_layer.dart';
 import 'friend_brain.dart';
 import '../widgets/res_ui.dart' show paintRes, resColors;
@@ -1602,10 +1603,11 @@ class IslandGame extends FlameGame {
         garden = math.max(garden, v);
       }
     }
+    final shown = shownZones;
     for (var zy = -1; zy <= kZonesPerSide; zy++) {
       for (var zx = -1; zx <= kZonesPerSide; zx++) {
         final inside = zx >= 0 && zy >= 0 && zx < kZonesPerSide && zy < kZonesPerSide;
-        if (inside && grid.unlocked.contains(zoneOfCell(zx * kZoneCells, zy * kZoneCells))) continue;
+        if (inside && shown.contains(zoneOfCell(zx * kZoneCells, zy * kZoneCells))) continue;
         double out(double v, int z) => math.max(0, math.max(z * kZoneCells - v, v - (z + 1) * kZoneCells));
         final dx = out(c.$1, zx), dy = out(c.$2, zy);
         cloud = math.max(cloud, near(math.sqrt(dx * dx + dy * dy), 6));
@@ -1615,12 +1617,16 @@ class IslandGame extends FlameGame {
     return {'amb_water_fountain': water * close, 'amb_garden_windchime': garden * close, 'amb_cloud_mist': 0.8 * cloud * close};
   }
 
+  /// The squares shown without clouds: the opened ones, or all of them in the
+  /// tester's preview.
+  Set<String> get shownZones => DevSandbox.cloudsOpen ? {...allZones()} : grid.unlocked;
+
   String? lockedZoneAt(Offset screen) {
     final g = screenToGrid(screen);
     final x = g.$1.floor(), y = g.$2.floor();
     if (!IslandGrid.inBounds(x, y)) return null;
     final z = zoneOfCell(x, y);
-    return grid.unlocked.contains(z) || !zoneNames.containsKey(z) ? null : z;
+    return shownZones.contains(z) || !zoneNames.containsKey(z) ? null : z;
   }
 
   // ------------------------------------------------------------ build mode
@@ -1949,10 +1955,11 @@ class IslandGame extends FlameGame {
   void _drawGround(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
     final rich = !saver && !lowDetail, still = calm || saver || lowDetail;
     final zonesInView = <(int, int)>[];
+    final shown = shownZones;
     for (var d = 0; d <= 2 * (kZonesPerSide - 1); d++) {
       for (var zx = math.max(0, d - kZonesPerSide + 1); zx <= math.min(d, kZonesPerSide - 1); zx++) {
         final zy = d - zx, id = zoneId(zx, zy);
-        if (!grid.unlocked.contains(id) && !_dissolving.containsKey(id)) continue;
+        if (!shown.contains(id) && !_dissolving.containsKey(id)) continue;
         // cull whole zones outside the view
         if ((zx + 1) * kZoneCells < v.x0 || zx * kZoneCells > v.x1) continue;
         if ((zy + 1) * kZoneCells < v.y0 || zy * kZoneCells > v.y1) continue;
@@ -2105,17 +2112,17 @@ class IslandGame extends FlameGame {
   /// Squares that have not been opened lie under one blanket of clouds; its border
   /// is made of puffs, so that no straight line is seen. The coast stays free.
   void _drawLockedZones(Canvas canvas, Rect view, Lighting l) {
-    final open = grid.unlocked.length;
+    final shown = shownZones, open = shown.length;
     if (_blanketOf != open) {
       _blanketOf = open;
       Path? all;
       final tufts = <(Offset, double, bool)>[];
       for (final id in allZones()) {
-        if (grid.unlocked.contains(id)) continue;
+        if (shown.contains(id)) continue;
         final z = zoneXY(id), p = _zonePath(z.zx, z.zy, grow: 0.02);
         all = all == null ? p : Path.combine(PathOperation.union, all, p);
         for (final (dx, dy) in const [(1, 0), (0, 1), (-1, 0), (0, -1)]) {
-          if (isLand(z.zx + dx, z.zy + dy) && !grid.unlocked.contains(zoneId(z.zx + dx, z.zy + dy))) continue;
+          if (isLand(z.zx + dx, z.zy + dy) && !shown.contains(zoneId(z.zx + dx, z.zy + dy))) continue;
           for (var k = 0; k < 7; k++) {
             final along = (k + 0.5) / 7 * kZoneCells, h = (z.zx * 71 + z.zy * 131 + dx * 17 + dy * 29 + k * 53) % 97 / 97;
             final x = z.zx * kZoneCells + (dx == 0 ? along : (dx > 0 ? kZoneCells - 0.5 : 0.5)), y = z.zy * kZoneCells + (dy == 0 ? along : (dy > 0 ? kZoneCells - 0.5 : 0.5));
@@ -2166,8 +2173,9 @@ class IslandGame extends FlameGame {
 
   void _drawZoneLabels(Canvas canvas, Rect view) {
     if (photoMode || sightseeing) return;
+    final shown = shownZones;
     for (final id in allZones()) {
-      if (grid.unlocked.contains(id)) continue;
+      if (shown.contains(id)) continue;
       final z = zoneXY(id);
       final c = gridToWorld(z.zx * kZoneCells + 6.0, z.zy * kZoneCells + 6.0);
       if (!view.inflate(160).contains(c)) continue;
