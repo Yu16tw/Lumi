@@ -63,11 +63,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: StarryNoticeScreen()));
     await settle();
     expect(find.text('星光委託所'), findsOneWidget);
-    expect(find.text('喝一杯溫開水'), findsWidgets);
+    expect(find.textContaining('喝一杯溫開水', findRichText: true), findsWidgets);
 
-    await tester.tap(find.text('全部委託'));
+    await tester.tap(find.byKey(const Key('list-all')));
     await settle();
-    expect(find.text('吃維他命'), findsOneWidget);
+    expect(find.textContaining('吃維他命', findRichText: true), findsOneWidget);
 
     await tester.tap(find.text('紀錄'));
     await settle();
