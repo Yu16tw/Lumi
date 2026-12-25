@@ -511,11 +511,11 @@ bool bandOpen(PriceBand band, Set<String> unlockedZones) => switch (band) {
 
 // ---------------------------------------------------------------- mini-games
 
-/// Two quiet one-minute games. There is no energy, no losing and no limit; the
+/// Quiet little games: two last about a minute, star fishing has no clock. There is no energy, no losing and no limit; the
 /// first few rounds of a day simply bring a bigger thank-you.
-enum Minigame { stargaze, greenhouse }
+enum Minigame { stargaze, greenhouse, starfishing }
 
-const minigameNames = <Minigame, String>{Minigame.stargaze: '接流星・連星座', Minigame.greenhouse: '晨露澆水趣'};
+const minigameNames = <Minigame, String>{Minigame.stargaze: '接流星・連星座', Minigame.greenhouse: '晨露澆水趣', Minigame.starfishing: '雲海釣星星'};
 const kBigRewards = 3;
 
 /// Moon petals are kept with the workshop goods.
@@ -532,7 +532,7 @@ class RoundReward {
   const RoundReward(this.bundle, this.petals, this.big);
 }
 
-/// [score]: caught shooting stars, or harvested flowers. [special]: finished
+/// [score]: caught shooting stars, harvested flowers, or stars in the basket. [special]: finished
 /// constellations, or moonflowers. [before]: rounds already played today.
 RoundReward rewardFor(Minigame g, int score, int special, int before) {
   final big = before < kBigRewards;
@@ -548,6 +548,7 @@ RoundReward rewardFor(Minigame g, int score, int special, int before) {
       big,
     ),
     Minigame.greenhouse => RoundReward(Bundle({Res.dew: big ? 2 + math.min(10, score ~/ 3) : 1 + math.min(3, score ~/ 10)}), big ? math.min(2, special) : 0, big),
+    Minigame.starfishing => RoundReward(Bundle({Res.starlight: big ? 8 + score : 3 + score ~/ 4}), 0, big),
   };
 }
 
