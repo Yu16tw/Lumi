@@ -6,6 +6,13 @@
 
 ---
 
+- 2026-12-25：三個分支依序併進 `feat/v1.5-living-world`，全部沒有衝突：降溫省電（`w6eohs` 106b592）、星光手札完全體（`5k0t5c` 499a89f）、1,000 句通知語錄與輪播（`cxrk2d` 8a6574e）。
+  - 降溫：離開空島畫面或 App 進背景就停止迴圈；靜置 3 秒後降為 30 幀；略過被陸地蓋住的天空，減少每幀重建。
+  - 手札：標籤、待辦方框、模板、草稿與暫存區（7 天後清除）、貼紙印章、信紙、書籤、匯出。新資料存在 SharedPreferences（`note_extras`、`note_drafts`、`note_tags`），隨備份帶走。
+  - 通知：同一情境的句子輪完才會重複；使用者自己寫的說明不會被換掉。限制：系統重複鬧鐘在下次打開 App 前會維持同一句。
+  - `db.dart`、資料庫版本與版本號沒有變動；沒有新增 `deleteDatabase`、UPSERT、金鑰或音檔。Android 專案只有 `MainActivity.kt` 一行（匯出可指定檔案類型）。
+  - `dart analyze lib test` 0 errors 0 warnings；`flutter test` 共 618 項，全部通過（含 1.2.0 資料庫 v3 升到最新版）；瀏覽器圖片測試 3 項另外跑，也通過。
+  - 未做：實機（發熱與耗電、通知輪播、手札匯出）、打包、部署。
 - 2026-12-23：三件小收口（`feat/v1.5-living-world`）。
   - 併入花草小路的擺放演算法（`oz4ggs` 9e8b8e4，還沒接上畫面，接線步驟見 [path_garden_wiring.md](path_garden_wiring.md)）與夢幻畫風的品檢門檻（`oefo6h` 6095c62，基準見 [qc_look_baseline.md](qc_look_baseline.md)），沒有衝突。
   - 併入新版美術聖經 [ART_BIBLE.md](ART_BIBLE.md)（`2zejhf` a0f8dd9，只有文件）。
