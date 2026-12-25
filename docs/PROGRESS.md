@@ -6,6 +6,13 @@
 
 ---
 
+- 2026-12-25：三個分支依序併進 `feat/v1.5-living-world`，全部沒有衝突：各畫面專屬配樂（`rq8n9f` f1dc460）、溫馨經營與介面 v2 規劃（`yx3n4g` 3b20b86）、iOS 手感的提醒與手札規劃（`g3dgcb` 30e85f0）。
+  - 配樂：手札、委託所、工坊、手冊、小遊戲、設定各有一首，首頁和空島仍用四時段的曲子；換畫面淡化 1.6 秒，同一首不重播。黃昏改 90、星空改 84 BPM。聲音清單共 115 筆，樂譜見 [music_box_score.md](music_box_score.md) 第 9 節。
+  - 新畫面要用 `fadeRoute` 開啟，並登記在 `widgets/screen_music.dart`，否則沿用前一首。
+  - 兩份規劃只有文件，尚未施工，等使用者看過：[plan_cozy_loop_and_ui_v2.md](plan_cozy_loop_and_ui_v2.md)（資料庫 v11 保留給它）、[plan_ios_style_notes_reminders.md](plan_ios_style_notes_reminders.md)（不動資料庫）。預設選項都在各自的第 9 節。
+  - `db.dart`、Android 專案與版本號沒有變動；沒有新增 `deleteDatabase`、UPSERT、金鑰或音檔。
+  - `dart analyze lib test` 0 errors 0 warnings；`flutter test` 共 625 項，全部通過（新增 `screen_music_test.dart` 7 項）；瀏覽器圖片測試 3 項另外跑，也通過。
+  - 未做：實機試聽、打包、部署。打包前要重跑 `make_audio.py`（115/115）與 `sync_assets.py --audio`。
 - 2026-12-25：三個分支依序併進 `feat/v1.5-living-world`，全部沒有衝突：降溫省電（`w6eohs` 106b592）、星光手札完全體（`5k0t5c` 499a89f）、1,000 句通知語錄與輪播（`cxrk2d` 8a6574e）。
   - 降溫：離開空島畫面或 App 進背景就停止迴圈；靜置 3 秒後降為 30 幀；略過被陸地蓋住的天空，減少每幀重建。
   - 手札：標籤、待辦方框、模板、草稿與暫存區（7 天後清除）、貼紙印章、信紙、書籤、匯出。新資料存在 SharedPreferences（`note_extras`、`note_drafts`、`note_tags`），隨備份帶走。
