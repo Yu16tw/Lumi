@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../data.dart';
 import 'db.dart';
 import 'models.dart';
+import 'notif_copy.dart';
 import 'notes.dart';
 import 'prefs.dart';
 import 'scheduler.dart';
@@ -103,6 +104,9 @@ class AppStore extends ChangeNotifier {
 
   // ------------------------------------------------------------ notifications
 
+  /// Rotating notification lines; without them the fixed sentences below are used.
+  NotifCopy? notifCopy;
+
   NotifText notifText(Reminder r) {
     final c = creatures.firstWhere((c) => c.id == r.companion, orElse: () => creatures.first);
     final body = r.description.trim().isNotEmpty
@@ -111,6 +115,14 @@ class AppStore extends ChangeNotifier {
             ? '${r.med!.summary}\n${c.zh}陪你一起，慢慢來就好。'
             : '${c.zh}帶著星光信來囉，有空的時候再處理就好。';
     return (title: r.title, body: body);
+  }
+
+  /// One alert's own text. What the user wrote themselves is never replaced.
+  String? _notifBody(Reminder r, DateTime at) {
+    if (r.description.trim().isNotEmpty) return null;
+    final line = notifCopy?.lineFor(uid: r.uid, category: categoryOf(r.categoryId).key, companion: r.companion, at: at);
+    if (line == null) return null;
+    return r.med != null ? '${r.med!.summary}\n$line' : line;
   }
 
   Future<Map<int, List<LogEntry>>> _recentLogs({int? only}) async {
@@ -129,14 +141,17 @@ class AppStore extends ChangeNotifier {
   /// Full re-sync: at app start, after an update, a restore, a time-zone
   /// change or a permission change.
   Future<int> syncNotifications() async {
-    scheduledCount = await scheduler.sync(reminders, await _recentLogs(), clock(), notifText);
+    scheduledCount = await scheduler.sync(reminders, await _recentLogs(), clock(), notifText, body: _notifBody);
+    await notifCopy?.save(clock());
     return scheduledCount;
   }
 
   Future<void> _syncOne(int id) async {
     await scheduler.sync(allReminders.where((r) => r.id == id).toList(), await _recentLogs(only: id), clock(),
         notifText,
-        only: id);
+        only: id,
+        body: _notifBody);
+    await notifCopy?.save(clock());
   }
 
   // ------------------------------------------------------------ reminders
