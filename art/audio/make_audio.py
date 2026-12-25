@@ -42,6 +42,7 @@ def make():
     run("compose_motifs.py")
     run("compose_ambience.py")
     run("compose_sfx.py")
+    run("compose_ui_buttons.py")  # fails by itself if a click is harsh or uneven
     run("voices.py", os.path.join(AUDIO, "creatures"))
 
 

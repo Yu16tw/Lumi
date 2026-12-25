@@ -1,8 +1,8 @@
 {
  "app": "LUMI",
  "version": "1.5.0",
- "total": 115,
- "ready": 115,
+ "total": 121,
+ "ready": 121,
  "partial": 0,
  "missing": 0,
  "files": [
@@ -971,6 +971,60 @@
    "plugin": "art/audio/compose_sfx.py",
    "status": "ready",
    "source": "art/audio/compose_sfx.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_tap.ogg",
+   "category": "ui",
+   "loop": false,
+   "plugin": "art/audio/compose_ui_buttons.py",
+   "status": "ready",
+   "source": "art/audio/compose_ui_buttons.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_confirm.ogg",
+   "category": "ui",
+   "loop": false,
+   "plugin": "art/audio/compose_ui_buttons.py",
+   "status": "ready",
+   "source": "art/audio/compose_ui_buttons.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_back.ogg",
+   "category": "ui",
+   "loop": false,
+   "plugin": "art/audio/compose_ui_buttons.py",
+   "status": "ready",
+   "source": "art/audio/compose_ui_buttons.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_tab.ogg",
+   "category": "ui",
+   "loop": false,
+   "plugin": "art/audio/compose_ui_buttons.py",
+   "status": "ready",
+   "source": "art/audio/compose_ui_buttons.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_reward.ogg",
+   "category": "ui",
+   "loop": false,
+   "plugin": "art/audio/compose_ui_buttons.py",
+   "status": "ready",
+   "source": "art/audio/compose_ui_buttons.py（LUMI 原創合成）",
+   "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
+  },
+  {
+   "file": "assets/audio/ui/sfx_btn_toggle.ogg",
+   "category": "ui",
+   "loop": false,
+   "plugin": "art/audio/compose_ui_buttons.py",
+   "status": "ready",
+   "source": "art/audio/compose_ui_buttons.py（LUMI 原創合成）",
    "license": "保留所有權利（All Rights Reserved，僅供 LUMI 使用）；本專案自行合成，不含任何外部取樣"
   },
   {
