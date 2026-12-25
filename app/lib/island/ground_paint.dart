@@ -608,6 +608,9 @@ class GroundPainter {
   Object? _waterGrid;
   List<TerraceRun> _falls = const [];
 
+  /// Cells of the paths that twinkle at night.
+  List<(int, int, int)> _glowing = const [];
+
   @visibleForTesting
   List<TerraceRun> get terraceFalls => _falls;
 
@@ -615,6 +618,10 @@ class GroundPainter {
     final g = grid.ground;
     if (_waterOf == g.revision && identical(_waterGrid, grid)) return;
     _falls = TerraceRun.of(g);
+    _glowing = [
+      for (final e in g.cells.entries)
+        if (e.value.path?.glows ?? false) (e.key % kGrid, e.key ~/ kGrid, e.value.elevation),
+    ];
     _waterOf = g.revision;
     _waterGrid = grid;
   }
@@ -646,7 +653,7 @@ class GroundPainter {
 
   /// Waterfalls down the terraces and stars on the shining paths.
   void falls(Canvas c, IslandGrid grid, ({int x0, int x1, int y0, int y1}) v, double time, Lighting l, {bool calm = false, bool rich = true, bool far = false}) {
-    final g = grid.ground, night = l.night;
+    final night = l.night;
     _findFalls(grid);
     for (final r in _falls) {
       final a = r.cell(0), b = r.cell(r.length - 1);
@@ -654,15 +661,12 @@ class GroundPainter {
       water.draw(c, r, l, time, rich: rich, far: far, calm: calm);
     }
     if (night > 0 && rich) {
-      for (final e in g.cells.entries) {
-        final p = e.value.path;
-        if (p == null || !p.glows) continue;
-        final x = e.key % kGrid, y = e.key ~/ kGrid;
+      for (final (x, y, elevation) in _glowing) {
         if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
         final h = _hash(x, y);
         final k = calm ? 0.6 : math.sin(time * 0.9 + (h % 628) / 100);
         if (k <= 0) continue;
-        final at = gridToWorld(x + 0.25 + (h % 50) / 100, y + 0.25 + (h ~/ 64 % 50) / 100) - Offset(0, e.value.elevation * kRise + 2 + 7 * k);
+        final at = gridToWorld(x + 0.25 + (h % 50) / 100, y + 0.25 + (h ~/ 64 % 50) / 100) - Offset(0, elevation * kRise + 2 + 7 * k);
         c.drawCircle(at, 1.0 + 1.1 * k, Paint()..color = Color.fromRGBO(255, 246, 214, 0.75 * k * night));
       }
     }

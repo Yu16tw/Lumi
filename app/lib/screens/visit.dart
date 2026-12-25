@@ -11,6 +11,7 @@ import '../core/visits.dart';
 import '../core/weather.dart';
 import '../data.dart';
 import '../island/island_game.dart';
+import '../island/resting_game.dart';
 import '../widgets/minimap.dart';
 import '../widgets/study.dart';
 import '../widgets/visit_dialogs.dart';
@@ -185,7 +186,7 @@ class VisitScreenState extends State<VisitScreen> {
         },
         child: Scaffold(
           backgroundColor: const Color(0xFFCFE6F5),
-          body: Stack(fit: StackFit.expand, children: [
+          body: RestingGame(game: game, child: Stack(fit: StackFit.expand, children: [
             RepaintBoundary(key: _view, child: GameWidget(game: game)),
             GestureDetector(
               key: const Key('visit-surface'),
@@ -206,7 +207,7 @@ class VisitScreenState extends State<VisitScreen> {
               IslandCamera(game: game, view: _view, clock: DateTime.now, onClose: _closeCamera, caption: widget.island.name)
             else
               SafeArea(child: _controls()),
-          ]),
+          ])),
         ),
       );
 

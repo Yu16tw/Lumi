@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -140,39 +141,57 @@ class _AmbientMotesState extends State<AmbientMotes> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    // the painter listens to the clock itself: nothing is rebuilt, and only the
+    // layer of the motes is painted again
     return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) => CustomPaint(painter: _MotePainter(_m, _c.value, widget.color), size: Size.infinite),
-      ),
+      child: RepaintBoundary(child: CustomPaint(painter: _MotePainter(_m, _c, widget.color), size: Size.infinite)),
     );
   }
 }
 
 class _MotePainter extends CustomPainter {
   final List<List<double>> motes;
-  final double t;
+  final Animation<double> clock;
   final Color color;
-  _MotePainter(this.motes, this.t, this.color);
+  _MotePainter(this.motes, this.clock, this.color) : super(repaint: clock);
+
+  /// The soft halo, blurred once and only stamped afterwards. Its blur was 0.9 of
+  /// the radius for every size, so one picture serves them all.
+  static const _r = 16.0, _half = _r * 3.8;
+  static ui.Image? _soft;
+
+  static ui.Image _bake() {
+    final r = ui.PictureRecorder(), side = (_half * 2).ceil();
+    Canvas(r).drawCircle(
+        const Offset(_half, _half),
+        _r,
+        Paint()
+          ..color = const Color(0xFFFFFFFF)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, _r * 0.9));
+    final picture = r.endRecording(), image = picture.toImageSync(side, side);
+    picture.dispose();
+    return image;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
+    final t = clock.value, soft = _soft ??= _bake();
+    final src = Rect.fromLTWH(0, 0, soft.width.toDouble(), soft.height.toDouble());
+    final halo = Paint()..filterQuality = FilterQuality.low, core = Paint();
     for (final m in motes) {
       final ph = (t * m[4] + m[3]) % 1.0;
       final x = (m[0] + 0.04 * math.sin((t + m[3]) * math.pi * 4)) * size.width;
       final y = ((m[1] - ph * 0.25) % 1.0) * size.height;
       final tw = 0.5 + 0.5 * math.sin((t * 10 + m[3] * 6) * math.pi);
       final r = m[2];
-      final p = Paint()
-        ..color = color.withValues(alpha: 0.25 + 0.55 * tw)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.9);
-      canvas.drawCircle(Offset(x, y), r, p);
-      canvas.drawCircle(Offset(x, y), r * 0.45, Paint()..color = color.withValues(alpha: 0.9 * tw));
+      canvas.drawImageRect(soft, src, Rect.fromCircle(center: Offset(x, y), radius: _half * r / _r),
+          halo..colorFilter = ColorFilter.mode(color.withValues(alpha: 0.25 + 0.55 * tw), BlendMode.srcIn));
+      canvas.drawCircle(Offset(x, y), r * 0.45, core..color = color.withValues(alpha: 0.9 * tw));
     }
   }
 
   @override
-  bool shouldRepaint(covariant _MotePainter old) => old.t != t;
+  bool shouldRepaint(covariant _MotePainter old) => old.color != color || old.motes != motes;
 }
 
 /// A number that hops and rolls to its new value. With "fewer moving things"

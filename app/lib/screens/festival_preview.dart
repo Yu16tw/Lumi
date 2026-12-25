@@ -10,6 +10,7 @@ import '../core/services.dart';
 import '../data.dart';
 import '../island/day_phase.dart';
 import '../island/island_game.dart';
+import '../island/resting_game.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'island.dart' show kCatalogAsset;
@@ -89,7 +90,7 @@ class _FestivalPreviewScreenState extends State<FestivalPreviewScreen> {
       backgroundColor: const Color(0xFFCFE6F5),
       body: Stack(fit: StackFit.expand, children: [
         if (game != null) ...[
-          GameWidget(game: game),
+          RestingGame(game: game, child: GameWidget(game: game)),
           GestureDetector(
             key: const Key('preview-surface'),
             behavior: HitTestBehavior.opaque,

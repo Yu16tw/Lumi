@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -40,6 +41,7 @@ class Minimap extends StatefulWidget {
 
 class _MinimapState extends State<Minimap> {
   final _beat = ValueNotifier<int>(0);
+  final _land = MinimapLand();
   Timer? _timer;
 
   @override
@@ -47,7 +49,7 @@ class _MinimapState extends State<Minimap> {
     super.initState();
     // four times a second is plenty for walking friends and costs almost nothing
     _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
-      if (widget.open) _beat.value++;
+      if (widget.open && !widget.game.resting) _beat.value++;
     });
   }
 
@@ -55,6 +57,7 @@ class _MinimapState extends State<Minimap> {
   void dispose() {
     _timer?.cancel();
     _beat.dispose();
+    _land.dispose();
     super.dispose();
   }
 
@@ -103,7 +106,7 @@ class _MinimapState extends State<Minimap> {
               onTapDown: (d) => _touch(d.localPosition),
               onPanUpdate: (d) => _touch(d.localPosition),
               child: RepaintBoundary(
-                child: CustomPaint(size: Minimap.size, painter: MinimapPainter(widget.game, _beat, calm: MediaQuery.disableAnimationsOf(context))),
+                child: CustomPaint(size: Minimap.size, painter: MinimapPainter(widget.game, _beat, calm: MediaQuery.disableAnimationsOf(context), land: _land)),
               ),
             ),
           ),
@@ -145,11 +148,38 @@ void paintGroundMap(Canvas canvas, IslandGround ground, Size size) {
   by.forEach((col, path) => canvas.drawPath(path, Paint()..color = col));
 }
 
+/// Coast, squares, ground and buildings of the map, recorded once per change of
+/// the island instead of four times a second.
+class MinimapLand {
+  Object? _of;
+  ui.Picture? _picture;
+  int recordings = 0;
+
+  ui.Picture of(IslandGame game, Size size, void Function(Canvas c, Size s) paint) {
+    final g = game.grid, now = (identityHashCode(g), g.changes, g.ground.revision, g.unlocked.length, size);
+    if (_of != now || _picture == null) {
+      _of = now;
+      _picture?.dispose();
+      final r = ui.PictureRecorder();
+      paint(Canvas(r), size);
+      _picture = r.endRecording();
+      recordings++;
+    }
+    return _picture!;
+  }
+
+  void dispose() {
+    _picture?.dispose();
+    _picture = null;
+  }
+}
+
 class MinimapPainter extends CustomPainter {
   final IslandGame game;
   final ValueNotifier<int> beat;
   final bool calm;
-  MinimapPainter(this.game, this.beat, {this.calm = false}) : super(repaint: beat);
+  final MinimapLand? land;
+  MinimapPainter(this.game, this.beat, {this.calm = false, this.land}) : super(repaint: beat);
 
   static const _block = 4;
 
@@ -174,8 +204,7 @@ class MinimapPainter extends CustomPainter {
   Path _tile(double x, double y, double n, Size s) => Path()
     ..addPolygon([Minimap.toMap(x, y, s), Minimap.toMap(x + n, y, s), Minimap.toMap(x + n, y + n, s), Minimap.toMap(x, y + n, s)], true);
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  void _paintLand(Canvas canvas, Size size) {
     final edge = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.stroke
@@ -202,6 +231,16 @@ class MinimapPainter extends CustomPainter {
       final d = game.catalog[p.defId];
       if (d == null) continue;
       canvas.drawCircle(Minimap.toMap(p.x + d.w / 2, p.y + d.h / 2, size), 1.3 + 0.35 * d.w, Paint()..color = const Color(0xFF7A5FB8));
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cache = land;
+    if (cache == null) {
+      _paintLand(canvas, size);
+    } else {
+      canvas.drawPicture(cache.of(game, size, _paintLand));
     }
 
     // what the camera sees

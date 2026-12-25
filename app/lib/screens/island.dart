@@ -37,6 +37,7 @@ import '../core/themes.dart';
 import '../core/weather.dart';
 import '../data.dart';
 import '../island/island_game.dart';
+import '../island/resting_game.dart';
 import '../widgets/fx.dart';
 import '../island/roaming.dart' show everyLine;
 import '../widgets/material_filter.dart';
@@ -1403,7 +1404,7 @@ class _IslandScreenState extends State<IslandScreen> {
       backgroundColor: const Color(0xFFCFE6F5),
       body: game == null
           ? _loadingOrError()
-          : Stack(fit: StackFit.expand, children: [
+          : RestingGame(game: game, child: Stack(fit: StackFit.expand, children: [
               RepaintBoundary(key: _view, child: GameWidget(game: game)),
               // holding is only about picking up a friend: a finger that rests
               // anywhere else must still be able to move and zoom the island
@@ -1472,7 +1473,7 @@ class _IslandScreenState extends State<IslandScreen> {
                     _bottom(game),
                   ]),
                 ),
-            ]),
+            ])),
     );
   }
 
