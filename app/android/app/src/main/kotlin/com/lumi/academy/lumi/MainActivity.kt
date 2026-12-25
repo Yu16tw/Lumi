@@ -30,7 +30,7 @@ class MainActivity : FlutterActivity() {
                     pendingContent = call.argument<String>("content") ?: ""
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/json"
+                        type = call.argument<String>("mime") ?: "application/json"
                         putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "lumi-backup.json")
                     }
                     startActivityForResult(intent, REQ_EXPORT)

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../core/note_book.dart';
+import '../core/notes.dart';
+import 'note_editor.dart' show noteBook;
+import 'notes.dart';
 import '../core/island.dart';
 import '../core/land.dart';
 import '../core/services.dart';
@@ -60,7 +64,10 @@ class _YearbookScreenState extends State<YearbookScreen> {
                   final p = s.data;
                   if (s.hasError) return const HintBubble(text: '年鑑還在整理，等一下再翻翻看。');
                   if (p == null) return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
-                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _leaf(p));
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ..._leaf(p),
+                    _Bookmarked(key: ValueKey(p.month), month: p.month),
+                  ]);
                 },
               ),
             ]),
@@ -121,5 +128,53 @@ class _YearbookScreenState extends State<YearbookScreen> {
             Text(value, style: const TextStyle(fontWeight: FontWeight.w900, color: Lumi.ink)),
           ]),
         ),
+      );
+}
+
+/// The notes of the month that carry a 星光書籤.
+class _Bookmarked extends StatefulWidget {
+  const _Bookmarked({super.key, required this.month});
+  final DateTime month;
+
+  @override
+  State<_Bookmarked> createState() => _BookmarkedState();
+}
+
+class _BookmarkedState extends State<_Bookmarked> {
+  late Future<List<({Note note, NoteMeta meta})>> _notes = _read();
+
+  Future<List<({Note note, NoteMeta meta})>> _read() async {
+    final book = noteBook(Services.store);
+    bool here(Note n) {
+      final d = DateTime.fromMillisecondsSinceEpoch(n.createdAt);
+      return d.year == widget.month.year && d.month == widget.month.month;
+    }
+
+    return [
+      for (final archived in [false, true])
+        for (final e in await book.list(bookmarked: true, archived: archived))
+          if (here(e.note)) e,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: _notes,
+        builder: (context, s) {
+          final notes = s.data ?? const [];
+          if (notes.isEmpty) return const SizedBox.shrink();
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SectionTitle('夾著星光書籤的手札'),
+            for (final e in notes)
+              NoteTile(
+                note: e.note,
+                meta: e.meta,
+                onTap: () async {
+                  await Navigator.of(context).push(fadeRoute(NoteEditor(note: e.note)));
+                  if (mounted) setState(() => _notes = _read());
+                },
+              ),
+          ]);
+        },
       );
 }

@@ -155,6 +155,8 @@ Future<void> importData(Database db, Prefs prefs, Map<String, dynamic> data) asy
     if (smallIsland) await moveToTheMiddle(txn);
     await _checkReadable(txn);
   });
+  // the notes were replaced: their extras go with them, the backup brings its own
+  await prefs.clearNoteData();
   final pr = data['prefs'];
   if (pr is Map) {
     try {
