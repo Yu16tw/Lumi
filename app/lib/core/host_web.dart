@@ -126,8 +126,8 @@ Future<bool?> _share(web.File f) async {
 
 /// Opened from the home screen: Safari's download page is missing there, so the
 /// share sheet with "save to Files" is used. In a browser tab a download is best.
-Future<bool> hostSaveText(String name, String content) async {
-  final f = web.File([content.toJS].toJS, name, web.FilePropertyBag(type: 'application/json'));
+Future<bool> hostSaveText(String name, String content, {String mime = 'application/json'}) async {
+  final f = web.File([content.toJS].toJS, name, web.FilePropertyBag(type: mime));
   final homeScreen = web.window.matchMedia('(display-mode: standalone)').matches;
   return (homeScreen ? await _share(f) : null) ?? await _download(f);
 }

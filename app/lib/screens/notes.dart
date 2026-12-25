@@ -1,20 +1,25 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../core/cues.dart';
 import '../core/models.dart';
+import '../core/moods.dart';
+import '../core/note_book.dart';
 import '../core/notes.dart';
 import '../core/services.dart';
 import '../core/store.dart';
 import '../data.dart';
 import '../widgets/mood_shelf.dart';
+import '../widgets/note_paper.dart';
 import '../widgets/notice_ui.dart';
-import '../widgets/ui.dart';
-import 'codex.dart' show RoundBack;
-import 'editor.dart';
-import 'note_keepsake.dart';
 import '../widgets/study.dart';
+import '../widgets/ui.dart';
+import '../core/host.dart';
+import 'codex.dart' show RoundBack;
+import 'note_editor.dart';
+
+export 'note_editor.dart' show FriendNote, NoteEditor;
 
 Color noteColor(String tag) => Color(noteColors[tag] ?? noteColors['cream']!);
 
@@ -26,48 +31,130 @@ class NotesScreen extends StatefulWidget {
   State<NotesScreen> createState() => _NotesScreenState();
 }
 
+enum _Shelf { notes, archive, trash }
+
+typedef _Entry = ({Note note, NoteMeta meta});
+
 class _NotesScreenState extends State<NotesScreen> {
   final _search = TextEditingController();
-  String? _category;
-  bool _archived = false;
-  List<Note> _notes = [];
+  String? _tag;
+  bool _bookmarked = false;
+  _Shelf _shelf = _Shelf.notes;
+  List<_Entry> _notes = [];
   bool _loading = true;
+  NoteReply? _reply;
+  int _asked = 0;
 
   AppStore get store => Services.store;
+  late final NoteBook book = noteBook(store);
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    store.addListener(_reload);
+    book.purge().then((_) => _reload());
   }
 
   @override
   void dispose() {
+    store.removeListener(_reload);
     _search.dispose();
     super.dispose();
   }
 
   Future<void> _reload() async {
-    final n = await store.notes.list(query: _search.text, category: _category, archived: _archived);
-    if (mounted) {
+    final asked = ++_asked;
+    final found = _shelf == _Shelf.trash
+        ? await book.trashed()
+        : await book.list(query: _search.text, tag: _tag, bookmarked: _bookmarked, archived: _shelf == _Shelf.archive);
+    // only the newest question may answer
+    if (mounted && asked == _asked) {
       setState(() {
-        _notes = n;
+        _notes = found;
         _loading = false;
       });
     }
   }
 
-  Future<void> _open([Note? n]) async {
-    await Navigator.of(context).push(fadeRoute(NoteEditor(note: n)));
+  void _filter(void Function() change) {
+    setState(change);
     _reload();
   }
 
+  Future<void> _open([Note? n]) async {
+    setState(() => _reply = null);
+    final reply = await Navigator.of(context).push<Object?>(fadeRoute(NoteEditor(note: n)));
+    if (!mounted) return;
+    if (reply is NoteReply) setState(() => _reply = reply);
+    _reload();
+  }
+
+  Future<void> _actions(_Entry e) async {
+    final n = e.note, m = e.meta;
+    final what = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final (key, icon, label) in [
+              if (!n.isArchived) ('pin', Icons.push_pin_rounded, n.isPinned ? '取消置頂' : '置頂'),
+              ('bookmark', Icons.star_rounded, m.bookmark ? '取下星光書籤' : '夾上星光書籤'),
+              ('archive', Icons.inventory_2_rounded, n.isArchived ? '取消封存' : '封存'),
+              ('trash', Icons.delete_outline_rounded, '丟進暫存區'),
+            ])
+              ListTile(key: Key('act-$key'), leading: Icon(icon), title: Text(label), onTap: () => Navigator.pop(ctx, key)),
+          ]),
+        ),
+      ),
+    );
+    if (what == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    switch (what) {
+      case 'pin':
+        await store.notes.setPinned(n.id!, !n.isPinned);
+      case 'bookmark':
+        await book.setMeta(n.id!, m.copyWith(bookmark: !m.bookmark));
+      case 'archive':
+        await store.notes.setArchived(n.id!, !n.isArchived);
+      case 'trash':
+        await trashWithUndo(messenger, store, n.id!);
+    }
+    _reload();
+  }
+
+  Future<void> _erase(_Entry e) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('現在就清掉這一篇？'),
+        content: const Text('清掉之後就拿不回來了。不清也沒關係，時間到了會自己收走。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('先不要')),
+          FilledButton(key: const Key('erase-ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('清掉')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await book.erase(e.note.id!);
+    _reload();
+  }
+
+  Future<void> _export() async {
+    final counts = await book.exportCounts();
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (_) => NoteExportDialog(book: book, counts: counts));
+  }
+
+  List<String> get _tags => [...kBuiltinTags, ...book.customTags, '學習', '願望'];
+
   @override
   Widget build(BuildContext context) {
+    final draft = _shelf == _Shelf.notes ? book.draft(null) : null;
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'new-note',
-        backgroundColor: const Color(0xFFB0705F),
+        backgroundColor: Wood.rose,
         foregroundColor: Colors.white,
         onPressed: () => _open(),
         icon: const Icon(Icons.edit_rounded),
@@ -76,95 +163,169 @@ class _NotesScreenState extends State<NotesScreen> {
       body: SkyBackdrop(
         tint: Lumi.vanilla,
         child: SafeArea(
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: Row(children: [
-                RoundBack(onTap: () => Navigator.of(context).pop()),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('星光手札', style: Wood.pageTitle),
-                    Text('把靈感和心情收進小小的星光信紙', style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
-                  ]),
-                ),
-                IconButton(
-                  tooltip: _archived ? '回到手札' : '封存區',
-                  icon: Icon(_archived ? Icons.unarchive_rounded : Icons.inventory_2_rounded,
-                      color: Lumi.deepLavender),
-                  onPressed: () {
-                    setState(() => _archived = !_archived);
-                    _reload();
-                  },
-                ),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: TextField(
-                key: const Key('notes-search'),
-                controller: _search,
-                onChanged: (_) => _reload(),
-                decoration: InputDecoration(
-                  hintText: '搜尋標題或內容',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  filled: true,
-                  fillColor: Wood.paper.withValues(alpha: 0.9),
-                  isDense: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
-                ),
-              ),
-            ),
-            SizedBox(
-              height: math.max(46, textRoom(context, 14) + 28),
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                children: [
-                  SoftChoice(
-                    label: '全部',
-                    selected: _category == null,
-                    onTap: () {
-                      setState(() => _category = null);
-                      _reload();
-                    },
+          child: Stack(children: [
+            Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+                child: Row(children: [
+                  RoundBack(onTap: () => Navigator.of(context).pop()),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('星光手札', style: Wood.pageTitle),
+                      Text('把靈感和心情收進小小的星光信紙', style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+                    ]),
                   ),
-                  for (final e in noteCategories.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: SoftChoice(
-                        label: e.value,
-                        selected: _category == e.key,
-                        onTap: () {
-                          setState(() => _category = e.key);
-                          _reload();
-                        },
+                  PopupMenuButton<String>(
+                    key: const Key('notes-menu'),
+                    tooltip: '更多',
+                    onSelected: (v) => v == 'export' ? _export() : _filter(() => _shelf = _Shelf.values.byName(v)),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'notes', child: Text('手札')),
+                      PopupMenuItem(value: 'archive', child: Text('封存區')),
+                      PopupMenuItem(value: 'trash', child: Text('暫存回收區')),
+                      PopupMenuItem(value: 'export', child: Text('匯出成文字')),
+                    ],
+                  ),
+                ]),
+              ),
+              if (_shelf != _Shelf.trash) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: TextField(
+                    key: const Key('notes-search'),
+                    controller: _search,
+                    onChanged: (_) => _reload(),
+                    decoration: InputDecoration(
+                      hintText: '搜尋標題、內容或標籤',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      fillColor: Wood.paper.withValues(alpha: 0.9),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: math.max(46, textRoom(context, 14) + 28),
+                  child: ListView(
+                    key: const Key('notes-filters'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    children: [
+                      SoftChoice(
+                        label: '全部',
+                        selected: _tag == null && !_bookmarked,
+                        onTap: () => _filter(() {
+                          _tag = null;
+                          _bookmarked = false;
+                        }),
                       ),
-                    ),
-                ],
+                      const SizedBox(width: 6),
+                      SoftChoice(
+                        key: const Key('filter-bookmark'),
+                        label: '星光書籤',
+                        leading: const Icon(Icons.star_rounded, size: 18, color: Wood.brass),
+                        selected: _bookmarked,
+                        onTap: () => _filter(() => _bookmarked = !_bookmarked),
+                      ),
+                      for (final t in _tags)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: SoftChoice(
+                            key: Key('filter-$t'),
+                            label: t,
+                            color: NoteTag.colorOf(t),
+                            selected: _tag == t,
+                            onTap: () => _filter(() => _tag = _tag == t ? null : t),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              if (_shelf != _Shelf.notes)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+                  child: Text(
+                      _shelf == _Shelf.archive ? '封存的手札會好好收著，隨時可以拿回來。' : '丟進來的手札會留 7 天，想拿回去隨時可以。',
+                      style: const TextStyle(color: Lumi.inkSoft, fontSize: 13)),
+                ),
+              Expanded(
+                child: _loading
+                    ? const SizedBox()
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 150),
+                        children: [
+                          if (_shelf == _Shelf.notes && _search.text.isEmpty) const MoodShelf(),
+                          if (draft != null)
+                            NoteCard(
+                              key: const Key('draft-card'),
+                              tint: Wood.paperDeep,
+                              onTap: () => _open(),
+                              child: const Row(children: [
+                                Icon(Icons.edit_note_rounded, color: Wood.walnut),
+                                SizedBox(width: 8),
+                                Expanded(child: Text('有一張寫到一半的信紙，點一下接著寫。', style: TextStyle(color: Lumi.ink))),
+                              ]),
+                            ),
+                          if (_notes.isEmpty)
+                            _empty()
+                          else if (_shelf == _Shelf.trash)
+                            for (final e in _notes) _trashTile(e)
+                          else
+                            for (final e in _notes)
+                              NoteTile(
+                                key: ValueKey(e.note.id),
+                                note: e.note,
+                                meta: e.meta,
+                                onTap: () => _open(e.note),
+                                onMore: () => _actions(e),
+                              ),
+                        ],
+                      ),
               ),
-            ),
-            if (_archived)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 2, 20, 0),
-                child: Text('封存的手札會好好收著，隨時可以拿回來。', style: TextStyle(color: Lumi.inkSoft, fontSize: 13)),
+            ]),
+            if (_reply != null)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 82,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FriendNote(friend: _reply!.friend, line: _reply!.line, onClose: () => setState(() => _reply = null)),
+                ),
               ),
-            Expanded(
-              child: _loading
-                  ? const SizedBox()
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                      children: [
-                        if (!_archived && _search.text.isEmpty) const MoodShelf(),
-                        if (_notes.isEmpty) _empty() else for (final n in _notes) NoteTile(note: n, onTap: () => _open(n)),
-                      ],
-                    ),
-            ),
           ]),
         ),
       ),
     );
   }
+
+  Widget _trashTile(_Entry e) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: SoftCard(
+          padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(e.meta.private ? '已收進信封' : e.note.displayTitle,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink)),
+            Text('還會留 ${book.daysLeft(e.meta)} 天', style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+            Wrap(alignment: WrapAlignment.end, children: [
+              TextButton(
+                key: Key('erase-${e.note.id}'),
+                onPressed: () => _erase(e),
+                child: const Text('現在清掉'),
+              ),
+              TextButton(
+                key: Key('restore-${e.note.id}'),
+                onPressed: () async {
+                  await book.restore(e.note.id!);
+                  _reload();
+                },
+                child: const Text('放回去'),
+              ),
+            ]),
+          ]),
+        ),
+      );
 
   Widget _empty() => Center(
         child: Padding(
@@ -173,11 +334,13 @@ class _NotesScreenState extends State<NotesScreen> {
             const CompanionFace(creature: 'lumia', size: 84),
             const SizedBox(height: 12),
             Text(
-              _search.text.isNotEmpty
-                  ? '找不到「${_search.text}」的手札，換個關鍵字試試？'
-                  : _archived
-                      ? '封存區是空的'
-                      : '還沒有手札。露米婭幫你準備好信紙了，想到什麼就寫下來吧！',
+              switch (_shelf) {
+                _Shelf.trash => '暫存區是空的。丟進來的手札會在這裡等你。',
+                _ when _search.text.isNotEmpty => '找不到「${_search.text}」的手札，換個關鍵字試試？',
+                _Shelf.archive => '封存區是空的',
+                _ when _tag != null || _bookmarked => '這一格之後會收著同一類的手札。',
+                _ => '露米婭幫你準備好信紙了，想到什麼就寫下來吧！',
+              },
               textAlign: TextAlign.center,
               style: const TextStyle(color: Lumi.inkSoft, height: 1.5),
             ),
@@ -188,14 +351,19 @@ class _NotesScreenState extends State<NotesScreen> {
 
 class NoteTile extends StatelessWidget {
   final Note note;
+  final NoteMeta meta;
   final VoidCallback onTap;
-  const NoteTile({super.key, required this.note, required this.onTap});
+  final VoidCallback? onMore;
+  const NoteTile({super.key, required this.note, required this.onTap, this.meta = const NoteMeta(), this.onMore});
 
   @override
   Widget build(BuildContext context) {
     final store = Services.store;
+    final sealed = meta.private;
     final linked = note.linkedReminderId == null ? null : store.reminderById(note.linkedReminderId!);
-    final c = noteColor(note.colorTag);
+    final c = noteTint(note, meta);
+    final mood = moodById(meta.mood);
+    final body = note.content.trim();
     return NoteCard(
       tint: c,
       onTap: onTap,
@@ -209,39 +377,49 @@ class NoteTile extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              if (note.isPinned)
-                const Padding(
-                  padding: EdgeInsets.only(right: 4),
-                  child: Icon(Icons.push_pin_rounded, size: 16, color: Color(0xFFB0705F)),
-                ),
+              for (final (on, icon, color) in [
+                (note.isPinned, Icons.push_pin_rounded, Wood.rose),
+                (meta.bookmark, Icons.star_rounded, Wood.brass),
+                (sealed, Icons.mail_lock_rounded, Wood.walnut),
+              ])
+                if (on) Padding(padding: const EdgeInsets.only(right: 4), child: Icon(icon, size: 16, color: color)),
               Expanded(
-                child: Text(note.displayTitle,
+                child: Text(sealed ? '已收進信封' : note.displayTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Lumi.ink)),
               ),
             ]),
-            if (note.content.trim().isNotEmpty && note.title.trim().isNotEmpty)
+            if (!sealed && body.isNotEmpty && (note.title.trim().isNotEmpty || body.contains('\n')))
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text(note.content.trim(),
+                child: Text(body,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Lumi.inkSoft, fontSize: 13.5, height: 1.35)),
               ),
             const SizedBox(height: 6),
             Wrap(spacing: 6, runSpacing: 4, children: [
-              _tag(noteCategories[note.category] ?? '靈感', deepen(c, 0.08)),
-              if (linked != null) _tag('提醒：${linked.title}', const Color(0xFFF1E3C6), icon: Icons.mail_rounded),
-              _tag(_when(note.updatedAt), Colors.white, icon: Icons.schedule_rounded),
+              for (final t in meta.tagsFor(note)) NoteTag(t),
+              if (mood != null && !sealed) NoteTag(mood.label, color: Colors.white, icon: Icons.favorite_rounded),
+              if (meta.weather != null && !sealed)
+                NoteTag(weatherStamps[meta.weather]!, color: Colors.white, icon: weatherIcon(meta.weather!)),
+              if (linked != null && !sealed) NoteTag('提醒：${linked.title}', color: Wood.paperDeep, icon: Icons.mail_rounded),
+              NoteTag(_when(note.updatedAt), color: Colors.white, icon: Icons.schedule_rounded),
             ]),
           ]),
         ),
-        if (note.moodCreatureId != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: CompanionFace(creature: note.moodCreatureId!, size: 40),
-          ),
+        Column(children: [
+          if (onMore != null)
+            IconButton(
+              key: Key('note-more-${note.id}'),
+              tooltip: '整理這一篇',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.more_vert_rounded, color: Lumi.inkSoft),
+              onPressed: onMore,
+            ),
+          if (note.moodCreatureId != null && !sealed) CompanionFace(creature: note.moodCreatureId!, size: 40),
+        ]),
       ]),
     );
   }
@@ -250,270 +428,76 @@ class NoteTile extends StatelessWidget {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
     return '${d.month}/${d.day} ${hm(d.hour * 60 + d.minute)}';
   }
-
-  static Widget _tag(String text, Color bg, {IconData? icon}) => Container(
-        constraints: const BoxConstraints(maxWidth: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 12, color: Lumi.inkSoft), const SizedBox(width: 3)],
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: Lumi.inkSoft, fontWeight: FontWeight.w600)),
-          ),
-        ]),
-      );
 }
 
-class NoteEditor extends StatefulWidget {
-  final Note? note;
-  const NoteEditor({super.key, this.note});
+/// Every note as Markdown or plain text. Sealed notes stay out unless asked.
+class NoteExportDialog extends StatefulWidget {
+  const NoteExportDialog({super.key, required this.book, required this.counts});
+  final NoteBook book;
+  final ({int open, int private}) counts;
 
   @override
-  State<NoteEditor> createState() => _NoteEditorState();
+  State<NoteExportDialog> createState() => _NoteExportDialogState();
 }
 
-class _NoteEditorState extends State<NoteEditor> {
-  late Note n = widget.note ?? const Note(moodCreatureId: 'lumia');
-  late final _title = TextEditingController(text: n.title);
-  late final _content = TextEditingController(text: n.content);
-  AppStore get store => Services.store;
+class _NoteExportDialogState extends State<NoteExportDialog> {
+  bool _markdown = true, _private = false;
+  String? _said;
 
-  @override
-  void dispose() {
-    _title.dispose();
-    _content.dispose();
-    super.dispose();
+  Future<String> _text() => widget.book.export(markdown: _markdown, includePrivate: _private);
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: await _text()));
+    if (mounted) setState(() => _said = '複製好了，貼到想放的地方就可以。');
   }
 
-  Note get _current => n.copyWith(title: _title.text.trim(), content: _content.text);
-
-  Future<int?> _save({bool pop = true}) async {
-    final cur = _current;
-    if (cur.isEmpty) {
-      if (pop && mounted) Navigator.of(context).pop();
-      return null;
-    }
-    final id = await store.notes.save(cur);
-    n = (await store.notes.byId(id))!;
-    cue(Cue.notePin);
-    if (pop && mounted) Navigator.of(context).pop();
-    return id;
-  }
-
-  /// 一鍵轉提醒: opens the reminder editor pre-filled from this note; once the
-  /// reminder is saved the note and the reminder point at each other.
-  Future<void> _toReminder() async {
-    final cur = _current;
-    if (cur.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('先寫一點內容，再變成提醒吧')));
+  Future<void> _file() async {
+    final d = widget.book.repo.clock();
+    var ok = false;
+    try {
+      ok = await hostSaveText('LUMI-notes-${d.year}${two(d.month)}${two(d.day)}.${_markdown ? 'md' : 'txt'}', await _text(),
+          mime: _markdown ? 'text/markdown' : 'text/plain');
+    } catch (_) {
+      if (mounted) setState(() => _said = '這裡存不了檔案，可以改用「複製」。');
       return;
     }
-    final noteId = await _save(pop: false);
-    if (noteId == null || !mounted) return;
-    final draft = store.draft(categoryKey: noteToReminderCategory[cur.category] ?? 'custom').copyWith(
-      title: cur.displayTitle.length > 30 ? cur.displayTitle.substring(0, 30) : cur.displayTitle,
-      description: cur.content.trim().length > 120 ? '${cur.content.trim().substring(0, 120)}…' : cur.content.trim(),
-      companion: cur.moodCreatureId,
-    );
-    final id = await Navigator.of(context).push<int>(fadeRoute(ReminderEditor(reminder: draft)));
-    if (id == null) return;
-    await store.notes.link(noteId, id);
-    n = (await store.notes.byId(noteId))!;
-    if (!mounted) return;
-    setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已變成提醒，手札和提醒互相連結囉')));
-  }
-
-  Future<void> _delete() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('刪除這篇手札？'),
-        content: const Text('刪除後就找不回來了；如果只是暫時不想看，可以改用封存。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('先不要')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('刪除')),
-        ],
-      ),
-    );
-    if (ok == true && n.id != null) {
-      await store.notes.delete(n.id!);
-      if (mounted) Navigator.of(context).pop();
-    }
+    if (ok && mounted) setState(() => _said = '檔案存好了。');
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = noteColor(n.colorTag);
-    final linked = n.linkedReminderId == null ? null : store.reminderById(n.linkedReminderId!);
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _save();
-      },
-      child: Scaffold(
-        body: SkyBackdrop(
-          tint: c,
-          child: SafeArea(
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
-                child: Row(children: [
-                  RoundBack(onTap: () => _save()),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(n.id == null ? '寫一篇手札' : '手札',
-                        style: Wood.pageTitle),
-                  ),
-                  IconButton(
-                    tooltip: n.isPinned ? '取消置頂' : '置頂',
-                    icon: Icon(n.isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                        color: n.isPinned ? const Color(0xFFB0705F) : Lumi.inkSoft),
-                    onPressed: () => setState(() => n = n.copyWith(isPinned: !n.isPinned)),
-                  ),
-                  if (n.id != null)
-                    IconButton(
-                      tooltip: n.isArchived ? '取消封存' : '封存',
-                      icon: Icon(n.isArchived ? Icons.unarchive_rounded : Icons.archive_outlined, color: Lumi.inkSoft),
-                      onPressed: () async {
-                        setState(() => n = n.copyWith(isArchived: !n.isArchived, isPinned: false));
-                        await _save();
-                      },
-                    ),
-                  if (n.id != null)
-                    IconButton(
-                      tooltip: '刪除',
-                      icon: const Icon(Icons.delete_outline_rounded, color: Lumi.inkSoft),
-                      onPressed: _delete,
-                    ),
-                ]),
+    final n = widget.counts.open + (_private ? widget.counts.private : 0);
+    return AlertDialog(
+      title: const Text('匯出成文字'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (widget.counts.private > 0) ...[
+            Text('有 ${widget.counts.private} 篇收進信封的手札，預設不會匯出。', key: const Key('export-private-hint')),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                key: const Key('export-private'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('也帶上它們', style: TextStyle(fontSize: 14)),
+                value: _private,
+                onChanged: (v) => setState(() => _private = v),
               ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                  children: [
-                    NoteCard(
-                      tint: c,
-                      child: Column(children: [
-                        TextField(
-                          key: const Key('note-title'),
-                          controller: _title,
-                          maxLength: 40,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                          decoration: const InputDecoration(hintText: '標題（可以留白）', border: InputBorder.none, counterText: ''),
-                        ),
-                        TextField(
-                          key: const Key('note-content'),
-                          controller: _content,
-                          minLines: 6,
-                          maxLines: 16,
-                          style: const TextStyle(fontSize: 15.5, height: 1.5),
-                          decoration: const InputDecoration(hintText: '想記下什麼呢？', border: InputBorder.none),
-                        ),
-                      ]),
-                    ),
-                    const SectionTitle('分類'),
-                    Wrap(spacing: 6, runSpacing: 6, children: [
-                      for (final e in noteCategories.entries)
-                        SoftChoice(
-                          label: e.value,
-                          selected: n.category == e.key,
-                          color: c,
-                          onTap: () => setState(() => n = n.copyWith(category: e.key)),
-                        ),
-                    ]),
-                    const SectionTitle('信紙顏色'),
-                    Wrap(spacing: 10, runSpacing: 8, children: [
-                      for (final e in noteColors.entries)
-                        GestureDetector(
-                          onTap: () => setState(() => n = n.copyWith(colorTag: e.key)),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: Color(e.value),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                  color: n.colorTag == e.key ? deepen(Color(e.value), 0.45) : Colors.white, width: 3),
-                            ),
-                          ),
-                        ),
-                    ]),
-                    const SectionTitle('陪伴的毛球'),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final cr in creatures)
-                        GestureDetector(
-                          onTap: () => setState(() => n = n.moodCreatureId == cr.id
-                              ? n.copyWith(clearMood: true)
-                              : n.copyWith(moodCreatureId: cr.id)),
-                          child: Opacity(
-                            opacity: n.moodCreatureId == cr.id ? 1 : 0.5,
-                            child: CompanionFace(creature: cr.id, size: 46),
-                          ),
-                        ),
-                    ]),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      key: const Key('note-keepsake'),
-                      onPressed: () {
-                        final cur = _current;
-                        if (cur.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('寫下一點內容，就能做成小卡')));
-                          return;
-                        }
-                        FocusScope.of(context).unfocus();
-                        Navigator.of(context).push(fadeRoute(NoteKeepsake(note: cur)));
-                      },
-                      icon: const Icon(Icons.filter_vintage_rounded),
-                      label: const Text('做成暖木收藏小卡'),
-                    ),
-                    const SectionTitle('提醒'),
-                    if (linked != null)
-                      NoteCard(
-                        tint: const Color(0xFFF1E3C6),
-                        onTap: () => Navigator.of(context).push(fadeRoute(ReminderEditor(reminder: linked))),
-                        child: Row(children: [
-                          const Icon(Icons.mail_rounded, color: Lumi.deepLavender),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text('已連結：${linked.title}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w700)),
-                          ),
-                          TextButton(
-                            onPressed: () async {
-                              await store.notes.link(n.id!, null);
-                              final fresh = await store.notes.byId(n.id!);
-                              if (fresh != null) setState(() => n = fresh);
-                            },
-                            child: const Text('解除'),
-                          ),
-                        ]),
-                      )
-                    else
-                      FilledButton.icon(
-                        key: const Key('note-to-reminder'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Lumi.deepLavender,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
-                        ),
-                        onPressed: _toReminder,
-                        icon: const Icon(Icons.alarm_add_rounded),
-                        label: const Text('一鍵轉成提醒', style: TextStyle(fontWeight: FontWeight.w800)),
-                      ),
-                  ],
-                ),
-              ),
-            ]),
-          ),
-        ),
+            ),
+          ],
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            SoftChoice(label: 'Markdown', selected: _markdown, onTap: () => setState(() => _markdown = true)),
+            SoftChoice(label: '純文字', selected: !_markdown, onTap: () => setState(() => _markdown = false)),
+          ]),
+          const SizedBox(height: 10),
+          Text('這次帶走 $n 篇。'),
+          if (_said != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_said!)),
+        ]),
       ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('關閉')),
+        OutlinedButton(key: const Key('export-copy'), onPressed: _copy, child: const Text('複製')),
+        FilledButton(key: const Key('export-file'), onPressed: _file, child: const Text('存成檔案')),
+      ],
     );
   }
 }
@@ -536,8 +520,8 @@ class LinkedNotes extends StatelessWidget {
             for (final n in notes)
               ActionChip(
                 avatar: const Icon(Icons.sticky_note_2_rounded, size: 16, color: Lumi.deepLavender),
-                backgroundColor: noteColor(n.colorTag),
-                label: Text('手札：${n.displayTitle}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                backgroundColor: noteTint(n, noteBook(Services.store).meta(n.id!)),
+                label: Text(noteBook(Services.store).meta(n.id!).private ? '手札：已收進信封' : '手札：${n.displayTitle}', maxLines: 1, overflow: TextOverflow.ellipsis),
                 onPressed: () => Navigator.of(context).push(fadeRoute(NoteEditor(note: n))),
               ),
           ]),

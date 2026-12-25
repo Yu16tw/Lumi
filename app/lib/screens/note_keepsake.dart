@@ -12,7 +12,9 @@ import 'codex.dart' show RoundBack;
 /// wall around it hides the back button, so only the card is in the picture.
 class NoteKeepsake extends StatefulWidget {
   final Note note;
-  const NoteKeepsake({super.key, required this.note});
+  /// The note's own sticker; without one, the sticker of the day it was written.
+  final Mood? mood;
+  const NoteKeepsake({super.key, required this.note, this.mood});
 
   @override
   State<NoteKeepsake> createState() => _NoteKeepsakeState();
@@ -60,7 +62,7 @@ class _NoteKeepsakeState extends State<NoteKeepsake> {
                     duration: const Duration(milliseconds: 420),
                     curve: Curves.easeOutCubic,
                     builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child)),
-                    child: KeepsakeCard(note: n, written: written, mood: Services.store.prefs.moodOn(written)),
+                    child: KeepsakeCard(note: n, written: written, mood: widget.mood ?? Services.store.prefs.moodOn(written)),
                   ),
                 ),
               ),
