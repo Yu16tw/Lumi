@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumi/core/cozy/items.dart';
 import 'package:lumi/core/economy/drops.dart';
 import 'package:lumi/core/economy/rules.dart';
 import 'package:lumi/core/economy/surprises.dart';
@@ -298,6 +299,21 @@ String report(BuildingCatalog c) {
   }
   final r = main[1];
   b.writeln('\n總花費（每天 3 次）：開區 ${r.zoneSpend} 星光、建築 ${r.buildingSpend} 星光。\n');
+  b.writeln('## 新的星光去處：雲海小市集\n');
+  int cost(Iterable<CozyKind> kinds) => cozyItems.where((i) => kinds.contains(i.kind)).fold(0, (s, i) => s + i.starlight);
+  b.writeln('| 上架範圍 | 星光 | ${players.map((p) => p.name).join(' | ')} |');
+  b.writeln('| --- | --- |${' --- |' * players.length}');
+  for (final (label, kinds) in [
+    ('擺飾＋樂譜（音檔齊全時）', [CozyKind.trinket, CozyKind.sheet]),
+    ('再加信紙', [CozyKind.trinket, CozyKind.sheet, CozyKind.paper]),
+    ('全部 42 件（含頭飾）', CozyKind.values),
+  ]) {
+    final total = cost(kinds);
+    // the average day of the run that bought everything else
+    final spend = [for (final r in main) '約 ${(total * r.allBuildings! / r.income.values.fold(0, (a, b) => a + b)).ceil()} 天'];
+    b.writeln('| $label | $total | ${spend.join(' | ')} |');
+  }
+  b.writeln('\n天數是用上表模擬期間的平均每日星光收入粗估。市集讓買完建築之後仍有目標，但不能解決星光花得太快；要拉長節奏需另外調整產量。也可以用工坊成品付（約合星光價的八成），訂單要的成品會保留。\n');
   b.writeln('## 判斷與調整建議（只是建議，數值沒有改）\n');
   b.writeln('- **偏快**。認真收成的玩家一到三週就把開區和建築買完，之後星光沒有去處。以療癒經營來說，建議目標是每天 3 次約 6～10 週。');
   b.writeln('- 主因是建築收成和學院訂單，兩者合計約九成；提醒本身的星光很少。建築越多、收入越高，後期會自己加速。');
