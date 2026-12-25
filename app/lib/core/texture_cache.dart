@@ -49,6 +49,9 @@ class TextureCache<T extends Object> {
   /// Bytes of pictures held elsewhere (the ground's textures), which count
   /// against the same budget.
   int reserved = 0;
+
+  /// Bytes lent to a page that covers the island; see [lend].
+  int _lent = 0;
   int _frame = 0;
   bool _disposed = false;
 
@@ -128,6 +131,15 @@ class TextureCache<T extends Object> {
     }
   }
 
+  /// Leaves [bytes] of the budget to the page that covers the island; 0 takes
+  /// them back. Behind that page nothing counts as being on screen.
+  void lend(int bytes) {
+    if (_lent == bytes) return;
+    _lent = bytes;
+    beginFrame();
+    _trim();
+  }
+
   /// Housekeeping: idle eviction and budget trimming. Cheap; call every tick.
   void sweep() {
     final now = clock();
@@ -142,15 +154,15 @@ class TextureCache<T extends Object> {
   }
 
   void _trim() {
-    if (_bytes + reserved <= budgetBytes) return;
+    if (_bytes + reserved + _lent <= budgetBytes) return;
     // 1) least recently seen images that are not on screen this frame
     for (final k in _map.keys.toList()) {
-      if (_bytes + reserved <= budgetBytes) return;
+      if (_bytes + reserved + _lent <= budgetBytes) return;
       if (_map[k]!.frame != _frame) _evict(k);
     }
     // 2) hard cap: even on-screen images go (the game falls back to silhouettes)
     for (final k in _map.keys.toList()) {
-      if (_bytes + reserved <= maxBytes) return;
+      if (_bytes + reserved + _lent <= maxBytes) return;
       _evict(k);
     }
   }

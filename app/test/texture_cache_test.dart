@@ -54,6 +54,21 @@ class Harness {
 
 void main() {
   _shrunkTests();
+  test('a page over the island borrows from the budget, oldest pictures first', () async {
+    final h = Harness();
+    h.cache.beginFrame();
+    await h.fetch('a');
+    await h.fetch('b');
+    expect(h.cache.bytes, 80);
+    h.cache.lend(30);
+    expect(h.cache.bytes, 40);
+    expect(h.cache.contains('b'), isTrue);
+    h.cache.lend(0);
+    h.cache.beginFrame();
+    await h.fetch('a');
+    expect(h.cache.bytes, 80);
+  });
+
   test('defaults: 256 MB budget, 384 MB hard cap, 5 s idle', () {
     final c = TextureCache<Img>(load: (_) async => null, sizeOf: (i) => i.bytes, release: (_) {});
     expect(c.budgetBytes, 256 * 1024 * 1024);

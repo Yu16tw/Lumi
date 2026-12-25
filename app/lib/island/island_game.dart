@@ -306,6 +306,10 @@ const _bubbleWood = Color(0xFFB98D66);
 /// about 13 MB of them outside this cache.
 const kWebPictureBytes = 80 << 20;
 
+/// What a page over the island may use of them: a friend's room needs 4 MB for
+/// its sixteen pictures, and the faces and buildings of a list a little more.
+const kWebPageBytes = 8 << 20;
+
 const kOpeningZoom = 0.8, kOpeningSeconds = 5.0;
 
 class IslandGame extends FlameGame {
@@ -533,6 +537,11 @@ class IslandGame extends FlameGame {
       buildMode || following || _glide != null || _turn < 1 || weather.rain > 0.01 ||
       _particles.isNotEmpty || _pops.isNotEmpty || _dissolving.isNotEmpty || _placePop.isNotEmpty ||
       actors.any((a) => a.mode == CreatureMode.held || a.mode == CreatureMode.interact || a.hop > 0);
+
+  /// In the browser a page that covers the island shares its picture memory.
+  void makeWay(bool covered) {
+    if (kIsWeb) textures.lend(covered ? kWebPageBytes : 0);
+  }
 
   /// Back from a rest: pictures that were on screen have not aged meanwhile.
   void wake() => textures.wake();

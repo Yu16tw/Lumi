@@ -77,6 +77,7 @@ class RestingGameState extends State<RestingGame> with WidgetsBindingObserver {
     // coming back into view counts as a touch: full rate at once
     if (_covered && !covered) _stir();
     _covered = covered;
+    widget.game.makeWay(covered);
     _apply();
   }
 
