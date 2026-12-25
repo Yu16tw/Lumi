@@ -2,7 +2,7 @@
 /// The build number is the Android versionCode: it must go up with every
 /// release, or Android refuses to install the update over the old app.
 const kAppVersion = '1.5.0';
-const kBuildNumber = 6;
+const kBuildNumber = 7;
 
 /// Fixed forever: changing it would make Android treat LUMI as a new app.
 const kApplicationId = 'com.lumi.academy.lumi';

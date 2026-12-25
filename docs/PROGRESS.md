@@ -6,6 +6,14 @@
 
 ---
 
+- 2026-12-25：測試面板（`kytljl` e9062b4）與 iOS 工作單 W6（`u812ax` c8234ac）依序併進 `feat/v1.5-living-world`，git 沒有衝突；版號由 1.5.0+6 升到 1.5.0+7。
+  - 測試面板 dev_sandbox：設定 →「關於」的版本那一行連點 7 下，出現「雲海全開預覽」與「建築無限擺放」。只有 debug 版，或打包時勾選 `dev_sandbox`（`--dart-define=LUMI_DEV=true`）才存在；預設打包是正式版，點了沒有反應。
+  - W6：手札列表分區、左滑三顆按鈕；置頂、封存、連結不再改動編輯時間。
+  - `build-android-release.yml` 隨分支帶進來，多一個 `dev_sandbox` 勾選框（預設不勾）。打包時「Use workflow from」要選 `feat/v1.5-living-world`。
+  - `app/release/version_codes.txt` 刻意還沒加 7：workflow 會拒絕已登記的號碼，打包成功後才補。測試版和正式版各用一個號碼，先打測試版，正式版就要再升到 8。
+  - 資料庫（v11）、套件名與金鑰設定沒有變動；沒有新增 `deleteDatabase`、UPSERT 或音檔。
+  - `dart analyze lib test` 0 errors 0 warnings；`flutter test` 共 818 項，全部通過；workflow 的 YAML 與各步驟 shell 語法檢查通過。
+  - 未做：實機、打包、部署。
 - 2026-12-25：第 2 波五條分支依序併進 `feat/v1.5-living-world`，git 沒有衝突：小市集與封面卡 D（`w4bwm8` 1f108f1）、迷你小窩 E（`7k3ryo` 5937c10）、溫柔小願望 F（`vumi3s` cedb946）、雲海釣星星 G（`sdge0p` 4c7abf3）、iOS W3 委託所（`d95eo9` 67c0347，含小工具「復原」一起收回星光）。
   - Z2 接線：「更多」最上方是封面卡（季節開手冊、市集、小窩），下面分成「照顧小島／玩一下／收藏／設定」四段；新增「雲海小市集」「雲海釣星星」「來坐坐的朋友」，都沒有紅點。小窩從夥伴故事頁進入，手冊也有市集與小窩的入口和說明。
   - 小願望：每次打開空島最多來一位（引導期間不來），頭旁邊有小愛心可以點。玩耍要真的玩完一局、合照要真的拍到，否則願望留著。
