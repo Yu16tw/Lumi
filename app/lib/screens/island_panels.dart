@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/cues.dart';
 import '../core/flavor.dart';
+import '../core/economy/keepers.dart';
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
@@ -8,6 +10,7 @@ import '../core/island.dart';
 import '../data.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/fx.dart';
+import '../widgets/keeper_picker.dart';
 import '../widgets/res_ui.dart';
 import '../widgets/study.dart';
 
@@ -155,9 +158,9 @@ class IslandButton extends StatelessWidget {
       );
 }
 
-/// Management drawer of one placed building: level and yield, upgrade, the
-/// landscape resonance around it, and the friend that looks after its kind.
-class BuildingDrawer extends StatelessWidget {
+/// Drawer of one placed building. At first sight only who is on duty, what it
+/// makes, their mood and one big button; everything else is under 「看更多」.
+class BuildingDrawer extends StatefulWidget {
   final IslandLife life;
   final Placement placement;
   final BuildingDef def;
@@ -166,6 +169,9 @@ class BuildingDrawer extends StatelessWidget {
 
   /// One-minute game that belongs to this kind of building, if any.
   final VoidCallback? onPlay;
+
+  /// Build mode: moving and storing are offered without unfolding.
+  final bool building;
   const BuildingDrawer({
     super.key,
     required this.life,
@@ -178,17 +184,88 @@ class BuildingDrawer extends StatelessWidget {
     required this.onUpgrade,
     required this.onAssign,
     this.onPlay,
+    this.building = false,
   });
+
+  @override
+  State<BuildingDrawer> createState() => _BuildingDrawerState();
+}
+
+class _BuildingDrawerState extends State<BuildingDrawer> {
+  Map<String, Keeper>? _keepers;
+  bool _more = false, _hello = false, _postcard = false;
+
+  IslandLife get life => widget.life;
+  Placement get placement => widget.placement;
+  BuildingDef get def => widget.def;
 
   static String _num(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
   static const _head = TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Lumi.ink);
   static const _soft = TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.35);
 
   @override
+  void initState() {
+    super.initState();
+    life.addListener(_load);
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(BuildingDrawer old) {
+    super.didUpdateWidget(old);
+    if (old.life != life) {
+      old.life.removeListener(_load);
+      life.addListener(_load);
+    }
+    if (old.placement.id != placement.id) {
+      _more = _hello = _postcard = false;
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    life.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final k = await loadKeepers(life.repo.db);
+    if (mounted) setState(() => _keepers = k);
+  }
+
+  Keeper? get _keeper => _keepers?.values.where((k) => k.placementId == placement.id).firstOrNull;
+
+  Future<void> _choose() async {
+    final keepers = await loadKeepers(life.repo.db);
+    if (!mounted) return;
+    final id = placement.id, here = keepers.values.where((k) => k.placementId == id).firstOrNull;
+    final picked = await showKeeperPicker(context,
+        def: def, placementId: id, keepers: keepers, buildingName: (d) => life.repo.catalog[d]?.nameZh ?? '別的地方');
+    if (picked == null) return;
+    var postcard = false;
+    try {
+      if (picked != kKeeperRest) {
+        postcard = await life.act((r) => assignKeeper(r, picked, id));
+        voiceCue(picked, 'happy');
+      } else if (here != null) {
+        await life.act((r) => restKeeper(r, here.friend));
+      }
+    } on IslandError catch (e) {
+      if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+    if (!mounted) return;
+    setState(() {
+      _hello = false;
+      _postcard = postcard;
+    });
+    await _load();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = life.building(placement.id) ??
         Producer(placementId: placement.id, def: def, x: placement.x, y: placement.y, level: placement.level, since: life.now);
-    final post = postOfCategory[def.category];
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         BuildingThumb(def, 52),
@@ -211,34 +288,119 @@ class BuildingDrawer extends StatelessWidget {
             ]),
           ]),
         ),
-        IconButton(tooltip: '關閉', onPressed: onClose, icon: const Icon(Icons.close_rounded, color: Lumi.inkSoft)),
+        IconButton(tooltip: '關閉', onPressed: widget.onClose, icon: const Icon(Icons.close_rounded, color: Lumi.inkSoft)),
       ]),
       const SizedBox(height: 8),
       Flexible(
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (buildingFlavor[def.id] case final line?) ...[Text(line, key: const Key('building-flavor'), style: _soft), const SizedBox(height: 8)],
+            _duty(),
+            const SizedBox(height: 8),
             _yield(p),
             const SizedBox(height: 8),
-            if (onPlay != null) ...[_game(), const SizedBox(height: 8)],
-            _upgrade(p),
-            const SizedBox(height: 8),
-            _aura(p),
-            if (post != null) ...[
-              const SizedBox(height: 8),
-              StationTile(life: life, post: post, onChanged: onAssign),
-            ],
+            _main(p),
+            if (widget.building) ...[const SizedBox(height: 8), _place()],
+            _toggle(p),
+            if (_more) ..._details(p),
           ]),
         ),
       ),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(child: _flat('移動', Icons.open_with_rounded, onMove, const Key('move-placement'))),
-        const SizedBox(width: 8),
-        Expanded(child: _flat('收回收藏', Icons.inventory_2_rounded, onStore, const Key('store-placement'))),
-      ]),
     ]);
   }
+
+  /// Who is on duty and how they feel.
+  Widget _duty() {
+    final k = _keeper;
+    final name = k == null ? null : friendSpecs[k.friend]?.nameZh;
+    final String line;
+    if (k == null || name == null) {
+      line = '現在沒有夥伴顧店';
+    } else if (_hello) {
+      line = '$name朝你揮揮手，笑了一下。';
+    } else {
+      line = '$name在顧店・${keeperMood(k.friend, def, life.hour).zh}';
+    }
+    return Row(children: [
+      if (name != null) FriendFace(k!.friend, size: 40) else const Icon(Icons.cloud_rounded, size: 40, color: Lumi.lavender),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(line, key: const Key('keeper-line'), style: _head),
+          if (_postcard) const Text('寄來了一張明信片，收在信箱裡。', key: Key('keeper-postcard'), style: _soft),
+        ]),
+      ),
+    ]);
+  }
+
+  /// The one big button: the first of these that applies.
+  Widget _main(Producer p) {
+    final got = p.produces ? life.harvestFor(p).bundle : Bundle.empty;
+    final k = _keeper;
+    if (!got.isEmpty) {
+      final what = [
+        for (final e in got.amounts.entries)
+          if (e.value > 0) '${e.value} ${resNames[e.key]}'
+      ].join('、');
+      return _big('收下 $what', const Key('harvest-one'), widget.onHarvest, color: const Color(0xFF52754D));
+    }
+    if (k == null) return _big('請一位夥伴來顧店', const Key('keeper-invite'), _choose);
+    if (widget.onPlay != null) return _big('去玩一下', const Key('building-play'), widget.onPlay!);
+    return _big('跟${friendSpecs[k.friend]?.nameZh ?? '夥伴'}打招呼', const Key('keeper-hello'), () {
+      voiceCue(k.friend, 'happy');
+      setState(() => _hello = true);
+    });
+  }
+
+  Widget _big(String label, Key key, VoidCallback onTap, {Color color = Lumi.deepLavender}) => FilledButton(
+        key: key,
+        style: FilledButton.styleFrom(backgroundColor: color, minimumSize: const Size.fromHeight(48)),
+        onPressed: onTap,
+        child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+      );
+
+  Widget _toggle(Producer p) {
+    final cost = upgradeCost(def, p.level, crew: life.crew, hour: life.hour);
+    final canUpgrade = cost != null && life.snap.stock[Res.shard] >= cost;
+    return TextButton(
+      key: const Key('drawer-more'),
+      style: TextButton.styleFrom(foregroundColor: Lumi.inkSoft, minimumSize: const Size.fromHeight(44)),
+      onPressed: () => setState(() => _more = !_more),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(_more ? '收起' : '看更多', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20),
+        if (canUpgrade) const Icon(Icons.star_rounded, key: Key('more-star'), size: 16, color: Color(0xFFF2C14E)),
+      ]),
+    );
+  }
+
+  List<Widget> _details(Producer p) {
+    final k = _keeper;
+    final post = postOfCategory[def.category];
+    final skilled = post == null ? null : friendOfPost[post];
+    // sent to work from an earlier version, without a building of its own
+    final legacy = k == null && skilled != null && life.crew.has(skilled.id) && !(_keepers?.containsKey(skilled.id) ?? true);
+    // the game stays reachable when something else holds the big button
+    final gameHere = widget.onPlay != null && (k == null || (p.produces && !life.harvestFor(p).bundle.isEmpty));
+    return [
+      if (buildingFlavor[def.id] case final line?) ...[Text(line, key: const Key('building-flavor'), style: _soft), const SizedBox(height: 8)],
+      if (gameHere) ...[_game(), const SizedBox(height: 8)],
+      _upgrade(p),
+      const SizedBox(height: 8),
+      _aura(p),
+      if (legacy) ...[const SizedBox(height: 8), StationTile(life: life, post: post!, onChanged: widget.onAssign)],
+      if (k != null) ...[
+        const SizedBox(height: 8),
+        _flat('換一位顧店', Icons.swap_horiz_rounded, _choose, const Key('keeper-change')),
+      ],
+      if (!widget.building) ...[const SizedBox(height: 8), _place()],
+    ];
+  }
+
+  Widget _place() => Row(children: [
+        Expanded(child: _flat('移動', Icons.open_with_rounded, widget.onMove, const Key('move-placement'))),
+        const SizedBox(width: 8),
+        Expanded(child: _flat('收回收藏', Icons.inventory_2_rounded, widget.onStore, const Key('store-placement'))),
+      ]);
 
   Widget _box({required Widget child, Color color = Lumi.cream, Key? key}) => Container(
         key: key,
@@ -288,19 +450,7 @@ class BuildingDrawer extends StatelessWidget {
         Row(children: [
           Expanded(child: SoftBar(ready ? 1 : t, color: ready ? const Color(0xFF6F8F6A) : Lumi.deepLavender)),
           const SizedBox(width: 10),
-          if (ready)
-            FilledButton(
-              key: const Key('harvest-one'),
-              style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF6F8F6A),
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              onPressed: onHarvest,
-              child: const Text('收成', style: TextStyle(fontWeight: FontWeight.w800)),
-            )
-          else
-            Text('再 ${waitText(((1 - t) * r.cycleMs).round())}', style: _soft),
+          Text(ready ? '備好了' : '再 ${waitText(((1 - t) * r.cycleMs).round())}', style: _soft),
         ]),
       ]),
     );
@@ -314,7 +464,7 @@ class BuildingDrawer extends StatelessWidget {
         Icon(star ? Icons.auto_awesome_rounded : Icons.local_florist_rounded, color: star ? const Color(0xFF8A6242) : const Color(0xFF6CB394)),
         const SizedBox(width: 8),
         Expanded(child: Text(star ? '玩一分鐘「接流星・連星座」' : '玩一分鐘「晨露澆水趣」', style: _head)),
-        TextButton(key: const Key('building-play'), onPressed: onPlay, child: const Text('去玩', style: TextStyle(fontWeight: FontWeight.w900))),
+        TextButton(key: const Key('building-play'), onPressed: widget.onPlay, child: const Text('去玩', style: TextStyle(fontWeight: FontWeight.w900))),
       ]),
     );
   }
@@ -358,7 +508,7 @@ class BuildingDrawer extends StatelessWidget {
               backgroundColor: have >= cost ? Lumi.deepLavender : Wood.line,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               minimumSize: const Size(0, 40)),
-          onPressed: onUpgrade,
+          onPressed: widget.onUpgrade,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             const Text('升級', style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(width: 6),
