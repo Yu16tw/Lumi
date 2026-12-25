@@ -7,6 +7,7 @@ library;
 import 'package:sqflite/sqflite.dart';
 
 import '../cozy/thanks.dart';
+import '../friend_duty.dart';
 import '../island.dart' show BuildingDef, IslandError;
 import 'repo.dart';
 import 'rules.dart';
@@ -55,25 +56,9 @@ bool isOwnKind(String friend, BuildingDef? def) {
   return post != null && friendSpecs[friend]?.post == post;
 }
 
-/// Only words and faces: a mood never changes what a building makes.
-enum KeeperMood {
-  happy('很開心'),
-  focused('正專心'),
-  easy('很悠哉'),
-  sleepy('有點想睡'),
-  curious('好奇地看看');
-
-  final String zh;
-  const KeeperMood(this.zh);
-}
-
-KeeperMood keeperMood(String friend, BuildingDef def, int hour) {
-  final awake = friendSpecs[friend]?.bestHours.contains(hour) ?? false;
-  if (!awake && (hour >= 22 || hour < 6)) return KeeperMood.sleepy;
-  if (kKeeperHome[friend] == def.id) return KeeperMood.happy;
-  if (awake) return isOwnKind(friend, def) ? KeeperMood.focused : KeeperMood.happy;
-  return hour < 12 ? KeeperMood.curious : KeeperMood.easy;
-}
+/// How [friend] feels while it keeps [def].
+FriendMood keeperMood(String friend, BuildingDef def, int hour) =>
+    moodOf(friend, hour: hour, onDuty: true, likesBuilding: kKeeperHome[friend] == def.id, ownKind: isOwnKind(friend, def));
 
 /// Puts [friend] in charge of a placed building, in one transaction. Whoever
 /// kept it before goes strolling. Returns true when this was the friend's first

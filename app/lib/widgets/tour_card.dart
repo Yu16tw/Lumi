@@ -23,7 +23,7 @@ const tourSteps = <TourStep>[
 /// The first round of play of a new game. The first entry is the welcome gift.
 const loopSteps = <TourStep>[
   TourStep('歡迎來到雲海空島', '學院幫你留了一份見面禮。收下後，我們一起做一顆雲朵糖。', Icons.card_giftcard_rounded),
-  TourStep('奶油雲屋有東西可以收了', '點一下雲屋就能收成，或讓我帶你收。', Icons.home_work_rounded),
+  TourStep('奶油雲屋有東西可以收了', '點一下雲屋上的泡泡就能收成，或讓我帶你收。', Icons.home_work_rounded),
   TourStep('合成一顆雲朵糖', '到工坊按「合成」。第一顆只要 10 秒。', Icons.science_rounded),
   TourStep('交給露米婭', '訂單板第一張就是露米婭的訂單，把雲朵糖交給她。', Icons.assignment_rounded),
   TourStep('把雲屋擺上島', '收藏裡還有一間雲屋，挑個喜歡的地方放下。', Icons.add_location_alt_rounded),

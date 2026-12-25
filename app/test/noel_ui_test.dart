@@ -21,7 +21,9 @@ import 'roaming_test.dart' show gameWith;
 Offset touchPoint(IslandGame g, CreatureActor a, Size screen) {
   for (var y = 160.0; y < screen.height - 160; y += 6) {
     for (var x = 10.0; x < screen.width - 10; x += 6) {
-      if (g.creatureAt(Offset(x, y)) == a) return Offset(x, y);
+      final at = Offset(x, y);
+      // a bubble over a building comes before the friend under it
+      if (g.creatureAt(at) == a && g.readyAt(at) == null) return at;
     }
   }
   throw StateError('${a.id} is not in view');

@@ -19,11 +19,11 @@ enum FriendDuty {
 /// Only calm or cheerful ones: a mood never changes what a friend produces and
 /// never turns sad because nobody came by.
 enum FriendMood {
-  happy('開心'),
-  focused('專心'),
-  leisurely('悠哉'),
-  sleepy('想睡'),
-  curious('好奇');
+  happy('很開心'),
+  focused('正專心'),
+  leisurely('很悠哉'),
+  sleepy('有點想睡'),
+  curious('好奇地看看');
 
   final String nameZh;
   const FriendMood(this.nameZh);
@@ -40,11 +40,16 @@ FriendDuty dutyOf(String id, {required int hour, required bool onDuty}) => onDut
         ? FriendDuty.resting
         : FriendDuty.walking;
 
-/// [likesBuilding]: the shop it minds is one of its favourites.
-FriendMood moodOf(String id, {required int hour, required bool onDuty, bool likesBuilding = false}) {
-  if (onDuty && likesBuilding) return FriendMood.happy;
-  if (!onDuty && napsAt(id, hour)) return FriendMood.sleepy;
+/// [likesBuilding]: the shop it minds is its favourite place. [ownKind]: the
+/// shop is of the kind it has a skill for.
+FriendMood moodOf(String id, {required int hour, required bool onDuty, bool likesBuilding = false, bool ownKind = false}) {
   final lively = friendSpecs[id]?.bestHours.contains(hour) ?? false;
-  if (onDuty) return lively ? FriendMood.focused : FriendMood.leisurely;
-  return lively ? FriendMood.curious : FriendMood.leisurely;
+  if (!onDuty) {
+    if (napsAt(id, hour)) return FriendMood.sleepy;
+    return lively ? FriendMood.curious : FriendMood.leisurely;
+  }
+  if (!lively && (hour >= 22 || hour < 6)) return FriendMood.sleepy;
+  if (likesBuilding) return FriendMood.happy;
+  if (lively) return ownKind ? FriendMood.focused : FriendMood.happy;
+  return hour < 12 ? FriendMood.curious : FriendMood.leisurely;
 }

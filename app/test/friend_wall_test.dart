@@ -25,9 +25,9 @@ void main() {
       for (final id in friendSpecs.keys) {
         expect(dutyOf(id, hour: hour, onDuty: true), FriendDuty.stationed);
         expect(dutyOf(id, hour: hour, onDuty: false), napsAt(id, hour) ? FriendDuty.resting : FriendDuty.walking);
-        expect(moodOf(id, hour: hour, onDuty: true, likesBuilding: true), FriendMood.happy);
+        // at its favourite place it is happy, or just sleepy deep in the night
+        expect(moodOf(id, hour: hour, onDuty: true, likesBuilding: true), isIn([FriendMood.happy, if (hour >= 22 || hour < 6) FriendMood.sleepy]));
         expect(moodOf(id, hour: hour, onDuty: false) == FriendMood.sleepy, napsAt(id, hour));
-        expect(moodOf(id, hour: hour, onDuty: true), isIn([FriendMood.focused, FriendMood.leisurely]));
       }
     }
     expect(napsAt('nimo', 10), isTrue);

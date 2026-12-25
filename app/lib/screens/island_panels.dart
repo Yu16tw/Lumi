@@ -318,7 +318,7 @@ class _BuildingDrawerState extends State<BuildingDrawer> {
     } else if (_hello) {
       line = '$name朝你揮揮手，笑了一下。';
     } else {
-      line = '$name在顧店・${keeperMood(k.friend, def, life.hour).zh}';
+      line = '$name在顧店・${keeperMood(k.friend, def, life.hour).nameZh}';
     }
     return Row(children: [
       if (name != null) FriendFace(k!.friend, size: 40) else const Icon(Icons.cloud_rounded, size: 40, color: Lumi.lavender),

@@ -12,6 +12,7 @@ import '../core/perf.dart';
 import '../core/cues.dart';
 import '../core/db.dart' show kStarterDone;
 import '../core/economy/first_loop.dart';
+import '../core/economy/keepers.dart';
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
 import '../core/economy/rules.dart';
@@ -37,6 +38,7 @@ import '../core/themes.dart';
 import '../core/weather.dart';
 import '../data.dart';
 import '../island/island_game.dart';
+import '../island/keeper_acts.dart' show keeperActs;
 import '../island/resting_game.dart';
 import '../widgets/fx.dart';
 import '../island/roaming.dart' show everyLine;
@@ -50,7 +52,7 @@ import '../widgets/tour_card.dart';
 import '../widgets/ui.dart';
 import 'achievements.dart';
 import 'blueprints.dart';
-import 'codex.dart' show RoundBack;
+import 'codex.dart' show CodexScreen, RoundBack;
 import 'ground_shelf.dart';
 import '../core/blueprints.dart';
 import '../core/demo_layouts.dart';
@@ -338,7 +340,7 @@ class _IslandScreenState extends State<IslandScreen> {
   /// Lays out every sign the friends may use, once, so that the letters are there in time.
   void _fetchLetters() {
     final signs = {
-      for (final l in [...everyLine, ...noelEveryLine, ..._contextLines(), for (final c in creatures) ...?_lore?.linesOfAll(c.id)]) ...l.runes,
+      for (final l in [...everyLine, for (final a in keeperActs.values) ...a.lines, ...noelEveryLine, ..._contextLines(), for (final c in creatures) ...?_lore?.linesOfAll(c.id)]) ...l.runes,
     };
     TextPainter(text: TextSpan(text: String.fromCharCodes(signs), style: const TextStyle(fontSize: 12)), textDirection: TextDirection.ltr)
       ..layout(maxWidth: 1000)
@@ -357,7 +359,19 @@ class _IslandScreenState extends State<IslandScreen> {
   void _onLife() {
     if (!mounted) return;
     _syncGame();
+    unawaited(_syncKeepers());
     setState(() => _starlight = _life!.snap.stock[Res.starlight]);
+  }
+
+  /// Who minds which building. Read again after every trade: a building that
+  /// was stored or left out of a new layout lets its keeper go.
+  Future<void> _syncKeepers() async {
+    try {
+      final all = await loadKeepers(store.db);
+      if (mounted) _game?.keepers = {for (final k in all.values) k.friend: k.placementId};
+    } catch (e) {
+      debugPrint('keepers: $e');
+    }
   }
 
   void _syncGame() {
@@ -443,7 +457,7 @@ class _IslandScreenState extends State<IslandScreen> {
     if (!kept && each.isEmpty) {
       if (circle) return _toast('大家都還在努力，等等再來收成');
       cue(Cue.invalid);
-      return _toast('學院 Lv.$kHarvestCircleLevel 就會學會一鍵收成魔法陣，現在先點建築收成吧');
+      return _toast('學院 Lv.$kHarvestCircleLevel 就會學會一鍵收成魔法陣，現在先點建築上的泡泡收成吧');
     }
     final box = _basketKey.currentContext?.findRenderObject() as RenderBox?;
     final from = box?.localToGlobal(box.size.center(Offset.zero)) ?? MediaQuery.sizeOf(context).center(Offset.zero);
@@ -735,6 +749,7 @@ class _IslandScreenState extends State<IslandScreen> {
         MoreEntry('open-orders', '訂單板', '把做好的交出去', Icons.assignment_rounded, const Color(0xFF6F869C), () => unawaited(_openWorkshop(tab: 1)), badge: l.deliverable),
         MoreEntry('open-mailbox', '漂浮信箱', '信件與小禮', Icons.markunread_mailbox_rounded, const Color(0xFFB0705F), () => unawaited(_openMailbox()),
             badge: l.snap.newLetters + l.snap.gifts.length),
+        MoreEntry('open-friends', '夥伴', '看看大家正在做什麼', Icons.pets_rounded, const Color(0xFF8A84C9), () => unawaited(_openFriends())),
         MoreEntry('toggle-minimap', '小地圖', store.prefs.minimapOpen ? '顯示中・點一下收起' : '已收起・點一下打開', Icons.map_rounded, const Color(0xFF6F869C), _toggleMinimap),
         MoreEntry('island-time', '時段', '${_phaseChoices[_time]}・點一下換下一個', Icons.wb_sunny_rounded, const Color(0xFFE0A33E), _nextTime),
         MoreEntry('play-stargaze', '接流星', '約一分鐘・星光與碎片', Icons.auto_awesome_rounded, const Color(0xFF8A6242), () => unawaited(_play(Minigame.stargaze))),
@@ -754,6 +769,12 @@ class _IslandScreenState extends State<IslandScreen> {
       ]),
     );
     if (mounted) pick?.call();
+  }
+
+  Future<void> _openFriends() async {
+    await Navigator.of(context).push(fadeRoute(const CodexScreen(tab: 1)));
+    // hearts and posts may have changed meanwhile
+    if (mounted) await _life?.refresh();
   }
 
   /// 0..1: the cream mist that hides the island while it changes clothes.
@@ -1322,7 +1343,14 @@ class _IslandScreenState extends State<IslandScreen> {
       unawaited(_setDown(carrying, p));
       return;
     }
-    final keeper = g.keeperAt(p) ?? g.creatureAt(p);
+    // the little lights first, then the friends, then what stands on the ground
+    final light = g.keeperAt(p);
+    final ready = light == null ? g.readyAt(p) : null;
+    if (ready != null) {
+      unawaited(_harvest(ready));
+      return;
+    }
+    final keeper = light ?? g.creatureAt(p);
     if (keeper != null && g.keptBy(keeper.id) > 0) {
       unawaited(_takeFrom(keeper));
       return;
@@ -1815,6 +1843,7 @@ class _IslandScreenState extends State<IslandScreen> {
           life: life,
           placement: p,
           def: d,
+          building: _build,
           onClose: () {
             cue(Cue.closeSheet);
             game.selectedPlacement = null;

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumi/core/cozy/thanks.dart';
 import 'package:lumi/core/db.dart';
 import 'package:lumi/core/economy/keepers.dart';
+import 'package:lumi/core/friend_duty.dart';
 import 'package:lumi/core/economy/repo.dart';
 import 'package:lumi/core/economy/rules.dart';
 import 'package:lumi/core/economy/surprises.dart';
@@ -144,9 +145,9 @@ void main() {
 
   test('moods are calm words', () {
     final pod = catalog['nap_pod']!;
-    expect(keeperMood('puffy', pod, 2), KeeperMood.sleepy);
-    expect(keeperMood('nimo', pod, 10), KeeperMood.happy);
-    expect(keeperMood('nimo', catalog['cream_cloud_house']!, 10), KeeperMood.focused);
-    expect(keeperMood('puffy', pod, 20), KeeperMood.easy);
+    expect(keeperMood('puffy', pod, 2), FriendMood.sleepy);
+    expect(keeperMood('nimo', pod, 10), FriendMood.happy);
+    expect(keeperMood('nimo', catalog['cream_cloud_house']!, 10), FriendMood.focused);
+    expect(keeperMood('puffy', pod, 20), FriendMood.leisurely);
   });
 }

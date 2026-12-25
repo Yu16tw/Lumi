@@ -290,7 +290,7 @@ List<HandbookPage> _chapter1() => [
       HandbookPage(1, '收成', (_) {
         final levels = [for (var l = 2; l <= kAcademyMax; l++) if (unlocksAt(l).isNotEmpty) l];
         return _sheet('收成與一鍵收成', kicker: '第一章｜初登雲端學院', [
-          _p('建築會自己慢慢忙。看到它發光，就是做好了，點一下收下來。'),
+          _p('建築會自己慢慢忙。上面冒出小泡泡，就是做好了，點一下泡泡收下來；點建築本身，可以看看它的近況。'),
           _p('學院 Lv.$kHarvestCircleLevel 會學會「一鍵收成魔法陣」，一次把整座島收好。'),
           _p('離開再久也不會壞掉：最多累積 ${offlineCapMs(Crew.nobody) ~/ 3600000} 小時'
               '（妮夢駐點時 ${offlineCapMs(const Crew({'nimo'})) ~/ 3600000} 小時），滿了就停在那裡等你。'),
@@ -321,6 +321,7 @@ List<HandbookPage> _chapter2(StoryBook book) => [
           '十位夥伴',
           (_) => _sheet('十位夥伴', kicker: '第二章｜十位夥伴圖鑑', [
                 _p('每位朋友都有一個喜歡的崗位。請牠駐點，牠會幫上一點忙；不請也沒關係，牠照樣在島上過得很好。'),
+                _p('也可以點一棟建築，請一位夥伴來顧店。誰顧哪一棟都行，想換人或讓牠去散步，隨時都可以。有些夥伴特別喜歡某個地方。'),
                 _p('朋友們照著自己的一天過日子：清晨、白天、黃昏、星空，下雨和起霧時又不一樣。島上沒有牠想去的地方也沒關係，牠會自己找地方散步。'),
                 _p('好感慢慢累積，牠們會想給你看東西：${BondKind.values.map((k) => '${k.affinity} ${k.nameZh}').join('、')}。給了就是你的，不會收回。'),
                 _p('往後翻，一頁住著一位。'),
