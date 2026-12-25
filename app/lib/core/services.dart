@@ -16,6 +16,7 @@ import 'home_widget.dart';
 import 'host.dart';
 import 'economy/notices.dart';
 import 'models.dart';
+import 'notif_copy.dart';
 import 'prefs.dart';
 import 'scheduler.dart';
 import 'store.dart';
@@ -290,6 +291,11 @@ Future<Boot> bootstrap() async {
   final store = AppStore(db: res.db!, prefs: prefs, scheduler: ReminderScheduler(notif));
   Services.store = store;
   await store.load();
+  try {
+    store.notifCopy = await NotifCopy.load(prefs.sp);
+  } catch (e) {
+    debugPrint('notification lines not loaded: $e');
+  }
   try {
     await notif.init(_onNotification);
     final launch = await notif.launchResponse();
