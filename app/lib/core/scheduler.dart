@@ -20,6 +20,17 @@ class NotifSpec {
   /// Shows the 完成 / 稍後提醒 buttons (reminders only).
   final bool actions;
 
+  NotifSpec withBody(String body) => NotifSpec(
+      id: id,
+      at: at,
+      match: match,
+      title: title,
+      body: body,
+      channel: channel,
+      largeIcon: largeIcon,
+      payload: payload,
+      actions: actions);
+
   const NotifSpec({
     required this.id,
     required this.at,
@@ -242,13 +253,16 @@ class ReminderScheduler {
   /// Makes the system schedule match the database. Idempotent: ids are
   /// deterministic, scheduling an existing id replaces it, and any pending id
   /// that is no longer wanted is cancelled, so nothing is ever duplicated.
-  /// With [only] set, touches just that reminder's id block.
+  /// With [only] set, touches just that reminder's id block. [body] may give
+  /// each alert that is really scheduled its own text; null keeps the one of
+  /// [text].
   Future<int> sync(
     List<Reminder> reminders,
     Map<int, List<LogEntry>> logs,
     DateTime now,
     NotifText Function(Reminder) text, {
     int? only,
+    String? Function(Reminder, DateTime at)? body,
   }) async {
     var desired = <NotifSpec>[];
     for (final r in reminders) {
@@ -268,6 +282,18 @@ class ReminderScheduler {
       if (p.id >= kReminderIdEnd) continue;
       if (only != null && p.id ~/ kSlots != only) continue;
       if (!want.contains(p.id)) await backend.cancel(p.id);
+    }
+    if (body != null) {
+      // soonest first, so lines are handed out in the order they will be read
+      desired.sort((a, b) => a.at.compareTo(b.at));
+      final owners = {for (final r in reminders) r.id: r};
+      desired = [
+        for (final d in desired)
+          switch (body(owners[d.id ~/ kSlots]!, d.at)) {
+            final b? => d.withBody(b),
+            null => d,
+          }
+      ];
     }
     for (final d in desired) {
       await backend.schedule(d);

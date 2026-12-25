@@ -125,25 +125,28 @@ class Scenery {
 
   /// Mountains, clouds behind the island, cliffs, falls and the rim. [view] is the
   /// visible part of the world, [cam] its middle.
-  void behind(Canvas c, Rect view, Offset cam, SceneLight l, double time, {required bool rich, required bool calm, ui.FragmentProgram? water, required ShaderPool shaders}) {
-    // the further away, the more of the air's colour lies over it
-    final far = Paint()..filterQuality = FilterQuality.medium;
-    final ranges = <double, ColorFilter>{};
-    for (final p in shore.peaks) {
-      final at = p.at + (cam - shore.bounds.center) * (1 - p.near);
-      final r = Rect.fromCenter(center: at - Offset(0, p.width * 0.3), width: p.width, height: p.width);
-      if (!r.overlaps(view)) continue;
-      far.colorFilter = ranges[p.near] ??= l.hazed(p.near < 0.85 ? 0.30 : 0.40);
-      _sprite(c, p.name, at, p.width, far..color = Color.fromRGBO(0, 0, 0, p.alpha), footAt: 0.80, flip: p.flip);
-    }
-    for (final f in shore.rocks) {
-      if (f.front || !Rect.fromCircle(center: f.at, radius: f.width).overlaps(view)) continue;
-      _rockAt(c, f, l, time, calm, mist: 0.22);
-    }
-    _clouds(c, view, l, time, front: false, calm: calm, rich: rich);
-    _cliffs(c, view, l);
-    for (final (i, f) in shore.falls.indexed) {
-      if (f.box.overlaps(view)) _fall(c, f, i, l, time, calm: calm, rich: rich, water: water, shaders: shaders);
+  void behind(Canvas c, Rect view, Offset cam, SceneLight l, double time, {required bool rich, required bool calm, ui.FragmentProgram? water, required ShaderPool shaders, bool inland = false}) {
+    // [inland]: the rim below covers the whole view, and with it all of this
+    if (!inland) {
+      // the further away, the more of the air's colour lies over it
+      final far = Paint()..filterQuality = FilterQuality.medium;
+      final ranges = <double, ColorFilter>{};
+      for (final p in shore.peaks) {
+        final at = p.at + (cam - shore.bounds.center) * (1 - p.near);
+        final r = Rect.fromCenter(center: at - Offset(0, p.width * 0.3), width: p.width, height: p.width);
+        if (!r.overlaps(view)) continue;
+        far.colorFilter = ranges[p.near] ??= l.hazed(p.near < 0.85 ? 0.30 : 0.40);
+        _sprite(c, p.name, at, p.width, far..color = Color.fromRGBO(0, 0, 0, p.alpha), footAt: 0.80, flip: p.flip);
+      }
+      for (final f in shore.rocks) {
+        if (f.front || !Rect.fromCircle(center: f.at, radius: f.width).overlaps(view)) continue;
+        _rockAt(c, f, l, time, calm, mist: 0.22);
+      }
+      _clouds(c, view, l, time, front: false, calm: calm, rich: rich);
+      _cliffs(c, view, l);
+      for (final (i, f) in shore.falls.indexed) {
+        if (f.box.overlaps(view)) _fall(c, f, i, l, time, calm: calm, rich: rich, water: water, shaders: shaders);
+      }
     }
     final key = (l.key, _arrived, ground.arrived);
     if (_rimOf != key) {

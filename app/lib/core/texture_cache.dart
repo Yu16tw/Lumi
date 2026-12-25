@@ -120,6 +120,14 @@ class TextureCache<T extends Object> {
     _trim();
   }
 
+  /// After a pause of the game: time spent away does not count as idle.
+  void wake() {
+    final now = clock();
+    for (final e in _map.values) {
+      e.lastSeen = now;
+    }
+  }
+
   /// Housekeeping: idle eviction and budget trimming. Cheap; call every tick.
   void sweep() {
     final now = clock();

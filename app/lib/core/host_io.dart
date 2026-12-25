@@ -27,7 +27,8 @@ Future<HostStorage> hostStorage() async {
 }
 
 const _backup = MethodChannel('lumi/backup');
-Future<bool> hostSaveText(String name, String content) async => await _backup.invokeMethod<bool>('export', {'name': name, 'content': content}) ?? false;
+Future<bool> hostSaveText(String name, String content, {String mime = 'application/json'}) async =>
+    await _backup.invokeMethod<bool>('export', {'name': name, 'content': content, 'mime': mime}) ?? false;
 Future<String?> hostOpenText() => _backup.invokeMethod<String>('import');
 
 /// The gallery and the share sheet. No storage permission: MediaStore on

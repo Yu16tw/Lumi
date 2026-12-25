@@ -210,5 +210,10 @@ class NotesRepo {
       'notes', {'linked_reminder_id': reminderId, 'updated_at': clock().millisecondsSinceEpoch},
       where: 'id = ?', whereArgs: [id]);
 
+  /// Moves a note between shelves without touching the time it was edited.
+  Future<void> shelve(int id, {required bool archived, required bool pinned}) => db.update(
+      'notes', {'is_archived': archived ? 1 : 0, 'is_pinned': pinned ? 1 : 0},
+      where: 'id = ?', whereArgs: [id]);
+
   Future<void> delete(int id) => db.delete('notes', where: 'id = ?', whereArgs: [id]);
 }

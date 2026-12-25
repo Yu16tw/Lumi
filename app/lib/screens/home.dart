@@ -182,7 +182,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 top: oy + dy,
                 width: dw,
                 height: dh,
-                child: Image.asset('assets/world/home.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+                // its own layer: floating moves it without painting it again
+                child: RepaintBoundary(child: Image.asset('assets/world/home.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium)),
               ),
               const AmbientMotes(),
               Transform.translate(offset: Offset(0, dy), child: Stack(children: placed)),
@@ -200,7 +201,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
             ]);
           },
-          child: SafeArea(
+          child: RepaintBoundary(child: SafeArea(
             child: Column(children: [
               Align(
                 alignment: Alignment.centerRight,
@@ -288,7 +289,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ]),
               ),
             ]),
-          ),
+          )),
         );
       }),
     );

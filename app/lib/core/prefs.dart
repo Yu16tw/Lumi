@@ -40,7 +40,20 @@ class Prefs {
     'building_favorites',
     'mood_stickers',
     'island_look',
+    noteExtrasKey,
+    noteDraftsKey,
+    noteTagsKey,
   };
+
+  /// 星光手札's extras, keyed by note id (see `NoteBook`).
+  static const noteExtrasKey = 'note_extras', noteDraftsKey = 'note_drafts', noteTagsKey = 'note_tags';
+
+  /// Note ids mean something only next to the notes they came with.
+  Future<void> clearNoteData() async {
+    for (final k in const [noteExtrasKey, noteDraftsKey, noteTagsKey]) {
+      await sp.remove(k);
+    }
+  }
 
   static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step', 'text_size'};
   static const _switches = {

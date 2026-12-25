@@ -41,8 +41,9 @@ class _SpriteAnimationState extends State<SpriteAnimation> with SingleTickerProv
   bool _done = false;
   bool _cached = false, _still = false;
 
-  /// Seconds since the clip began, for a friend with one single picture.
-  double _time = 0;
+  /// Seconds since the clip began, for a friend with one single picture. A
+  /// notifier, so that each frame only moves the picture and builds nothing else.
+  final _time = ValueNotifier<double>(0);
   static const _hop = 0.85;
 
   @override
@@ -86,7 +87,7 @@ class _SpriteAnimationState extends State<SpriteAnimation> with SingleTickerProv
         _done = true;
         widget.onDone?.call();
       }
-      if (mounted) setState(() => _time = now + widget.startFrame * 0.21);
+      _time.value = now + widget.startFrame * 0.21;
       return;
     }
     // comfort setting: endless loops rest, what was asked for still plays
@@ -108,39 +109,47 @@ class _SpriteAnimationState extends State<SpriteAnimation> with SingleTickerProv
   @override
   void dispose() {
     _ticker.dispose();
+    _time.dispose();
     super.dispose();
   }
 
   Widget _portrait() {
-    final m = _still && widget.loop ? (up: 0.0, stretch: 1.0, tilt: 0.0) : portraitMotion(_time, lively: widget.lively, hop: _hop);
     return LayoutBuilder(
       builder: (context, box) {
         final h = widget.height ?? (box.maxHeight.isFinite ? box.maxHeight : 160.0);
-        return Transform(
-          alignment: const Alignment(0, 0.9),
-          transform: Matrix4.identity()
-            ..translateByDouble(0, -m.up * h, 0, 1)
-            ..rotateZ(m.tilt)
-            ..scaleByDouble(2 - m.stretch, m.stretch, 1, 1),
+        return ValueListenableBuilder<double>(
+          valueListenable: _time,
           child: Image.asset(widget.frames.first,
               width: widget.width, height: widget.height, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+          builder: (context, time, picture) {
+            final m = _still && widget.loop ? (up: 0.0, stretch: 1.0, tilt: 0.0) : portraitMotion(time, lively: widget.lively, hop: _hop);
+            return Transform(
+              alignment: const Alignment(0, 0.9),
+              transform: Matrix4.identity()
+                ..translateByDouble(0, -m.up * h, 0, 1)
+                ..rotateZ(m.tilt)
+                ..scaleByDouble(2 - m.stretch, m.stretch, 1, 1),
+              child: picture,
+            );
+          },
         );
       },
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (widget.frames.length == 1) return _portrait();
-    return Image.asset(
-      widget.frames[_frame],
-      width: widget.width,
-      height: widget.height,
-      fit: BoxFit.contain,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-    );
-  }
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: widget.frames.length == 1
+            ? _portrait()
+            : Image.asset(
+                widget.frames[_frame],
+                width: widget.width,
+                height: widget.height,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                filterQuality: FilterQuality.medium,
+              ),
+      );
 }
 
 /// How a friend with a single picture moves: height above the ground (0-1), stretch

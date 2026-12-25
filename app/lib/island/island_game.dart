@@ -37,6 +37,7 @@ import 'loops.dart';
 import 'festival_paint.dart';
 import 'garland.dart';
 import 'snow_fall.dart';
+import 'text_cache.dart';
 import 'moods.dart';
 import 'roaming.dart';
 import 'scenery.dart';
@@ -513,6 +514,20 @@ class IslandGame extends FlameGame {
     }
   }
   bool get lowDetail => zoom < kLowDetailZoom;
+
+  /// The loop is stopped: another page covers the island or the app is away
+  /// (resting_game.dart).
+  bool resting = false;
+
+  /// Something moves that needs every frame; without it, and without a finger,
+  /// the island plays at half the rate.
+  bool get busy =>
+      buildMode || following || _glide != null || _turn < 1 || weather.rain > 0.01 ||
+      _particles.isNotEmpty || _pops.isNotEmpty || _dissolving.isNotEmpty || _placePop.isNotEmpty ||
+      actors.any((a) => a.mode == CreatureMode.held || a.mode == CreatureMode.interact || a.hop > 0);
+
+  /// Back from a rest: pictures that were on screen have not aged meanwhile.
+  void wake() => textures.wake();
   bool get _slow => saver || (lowDetail && farLowFps);
 
   @override
@@ -1554,11 +1569,11 @@ class IslandGame extends FlameGame {
         ..drawCircle(c, r, Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.86));
       paintRes(canvas, res, c, r * 1.25);
       if (b.count < 2) continue;
-      final tp = TextPainter(
-        text: TextSpan(text: '×${b.count}', style: const TextStyle(color: Lumi.ink, fontSize: 10, fontWeight: FontWeight.w800)),
-        textDirection: TextDirection.ltr,
-        textScaler: TextScaler.linear(textScale),
-      )..layout();
+      final tp = _words.of(('×', b.count, textScale), () => TextPainter(
+            text: TextSpan(text: '×${b.count}', style: const TextStyle(color: Lumi.ink, fontSize: 10, fontWeight: FontWeight.w800)),
+            textDirection: TextDirection.ltr,
+            textScaler: TextScaler.linear(textScale),
+          )..layout());
       final at = c + Offset(r * 0.55, r * 0.15);
       canvas.drawRRect(RRect.fromRectAndRadius((at & tp.size).inflate(2.5), const Radius.circular(7)), Paint()..color = const Color(0xFFFFF4E8).withValues(alpha: 0.94));
       tp.paint(canvas, at);
@@ -1733,11 +1748,19 @@ class IslandGame extends FlameGame {
     textures.beginFrame();
     final l = light;
     final rect = Offset.zero & Size(size.x, size.y);
-    canvas.drawRect(
-        rect,
-        Paint()
-          ..shader = ui.Gradient.linear(rect.topCenter, rect.bottomCenter, [l.sky1, l.sky2]));
-    _drawCloudSea(canvas, rect, null, 0.9);
+    // Close up the whole screen is land: the sky, its clouds, the mountains and
+    // the cliffs would all be painted over, so they are not painted at all.
+    final inland = skipHidden && coversView(Rect.fromCenter(center: cam, width: size.x / zoom, height: size.y / zoom));
+    if (!inland) {
+      canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = ui.Gradient.linear(rect.topCenter, rect.bottomCenter, [l.sky1, l.sky2]));
+      _drawCloudSea(canvas, rect, null, 0.9);
+    } else if (shaders.cloud case final sky?) {
+      // kept for when the sky shows again: the web never frees a replaced one
+      _shaders.of('sky', sky);
+    }
 
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2);
@@ -1751,13 +1774,15 @@ class IslandGame extends FlameGame {
     final air = SceneLight(l.r * l.grade.gainR, l.g * l.grade.gainG, l.b * l.grade.gainB, l.night, l.filter, (l.r, l.g, l.b, l.sat, l.grade),
             shade: l.tone.shadow, shadeStrength: 1 - 0.3 * l.night, hazed: l.hazed, snow: snowy ? creamed(l) : null),
         rich = !saver && !lowDetail;
-    scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: saver ? null : shaders.fall, shaders: _shaders);
+    scenery.behind(canvas, view, cam, air, time, rich: rich, calm: calm, water: saver ? null : shaders.fall, shaders: _shaders, inland: inland);
     _drawGround(canvas, vis, l);
     _chooseSpots();
     _drawPathOrnaments(canvas, vis, l);
-    _drawBuildingShadows(canvas, vis, l);
+    // sorted once, for the shadows and for what stands on them
+    final standing = _inDepth(vis);
+    _drawBuildingShadows(canvas, standing, l);
     if (!buildMode && !photoMode) _drawAuraRange(canvas);
-    _drawEntities(canvas, vis, l);
+    _drawEntities(canvas, standing, l);
     _drawDistricts(canvas, vis, l);
     if (!saver && !buildMode) {
       _cloudShadows.paint(canvas, coast: _coast, view: view, time: _t, color: l.tone.shadow, alpha: l.mood.cloudShadow);
@@ -2012,6 +2037,26 @@ class IslandGame extends FlameGame {
   final CloudShadows _cloudShadows = CloudShadows();
   late final Path _coast = Path()..addPolygon(Scenery.shore.line, true);
 
+  /// Off only where a test paints the hidden layers to compare.
+  @visibleForTesting
+  bool skipHidden = true;
+
+  /// How often words were laid out.
+  @visibleForTesting
+  int get textLayouts => _words.layouts;
+
+  /// Whether land fills all of [view] (world): its middle is on the island and
+  /// no piece of the coast comes near it.
+  @visibleForTesting
+  bool coversView(Rect view) {
+    final near = view.inflate(8), line = Scenery.shore.line;
+    if (!_coast.contains(view.center)) return false;
+    for (var i = 0; i < line.length; i++) {
+      if (near.overlaps(Rect.fromPoints(line[i], line[(i + 1) % line.length]))) return false;
+    }
+    return true;
+  }
+
   /// [clip] null: the open sky below the island. Otherwise the cloud that lies on
   /// the island and hides what is under it.
   void _drawCloudSea(Canvas canvas, Rect screenRect, Path? clip, double opacity, {double dissolve = 0, Object? key}) {
@@ -2132,15 +2177,17 @@ class IslandGame extends FlameGame {
     }
   }
 
+  final TextCache _words = TextCache();
+
   void _label(Canvas canvas, Offset c, String text, Color color, {bool big = false}) {
-    final tp = TextPainter(
-      text: TextSpan(
-          text: text,
-          style: TextStyle(color: color, fontSize: big ? 26 : 22, fontWeight: FontWeight.w800, height: 1.25)),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-      textScaler: TextScaler.linear(textScale),
-    )..layout();
+    final tp = _words.of((text, color, big, textScale), () => TextPainter(
+          text: TextSpan(
+              text: text,
+              style: TextStyle(color: color, fontSize: big ? 26 : 22, fontWeight: FontWeight.w800, height: 1.25)),
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          textScaler: TextScaler.linear(textScale),
+        )..layout());
     final r = Rect.fromCenter(center: c, width: tp.width + 36, height: tp.height + 18);
     canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(22)),
         Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.82));
@@ -2203,8 +2250,8 @@ class IslandGame extends FlameGame {
   @visibleForTesting
   List<Object> get paintedForTest => [for (final b in _inDepth(_everywhere)) b.item];
 
-  void _drawEntities(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
-    final all = _inDepth(v), g = grid.ground;
+  void _drawEntities(Canvas canvas, List<DepthBox> all, Lighting l) {
+    final g = grid.ground;
     // edges of terraces are only drawn again where somebody lower stands right behind
     final low = <int>{};
     for (final b in all) {
@@ -2255,8 +2302,8 @@ class IslandGame extends FlameGame {
     ContactShadow.building(canvas, _middleOf(p, d), d.w * kTileW, d.h * kTileH, l, alpha: alpha);
   }
 
-  void _drawBuildingShadows(Canvas canvas, ({int x0, int x1, int y0, int y1}) v, Lighting l) {
-    for (final b in _inDepth(v)) {
+  void _drawBuildingShadows(Canvas canvas, List<DepthBox> standing, Lighting l) {
+    for (final b in standing) {
       final p = b.item;
       if (p is Placement && grid.ground.heightAt(p.x, p.y) == 0) _buildingShadow(canvas, p, l);
     }
@@ -3023,13 +3070,14 @@ class IslandGame extends FlameGame {
       }
       final b = a.bubble;
       if (b == null) continue;
-      final tp = TextPainter(
-        text: TextSpan(text: b, style: const TextStyle(color: Lumi.ink, fontSize: 13, height: 1.3)),
-        textDirection: TextDirection.ltr,
-        textScaler: TextScaler.linear(textScale),
-        maxLines: 2,
-        ellipsis: '…',
-      )..layout(maxWidth: math.min(170 * textScale, size.x - 36));
+      final widest = math.min(170 * textScale, size.x - 36);
+      final tp = _words.of((b, widest, textScale), () => TextPainter(
+            text: TextSpan(text: b, style: const TextStyle(color: Lumi.ink, fontSize: 13, height: 1.3)),
+            textDirection: TextDirection.ltr,
+            textScaler: TextScaler.linear(textScale),
+            maxLines: 2,
+            ellipsis: '…',
+          )..layout(maxWidth: widest));
       final top = feetScreen - Offset(0, 76 * zoom + 16 + tp.height);
       // the whole bubble stays on the screen, the tail points at the friend
       final wide = tp.width + 20;
@@ -3052,6 +3100,7 @@ class IslandGame extends FlameGame {
   @override
   void onRemove() {
     _shaders.clear();
+    _words.dispose();
     _bloom.clear();
     snowFall.dispose();
     _strings.dispose();
