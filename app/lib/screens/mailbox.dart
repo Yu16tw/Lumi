@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/bonds.dart';
+import '../core/cozy/thanks.dart';
 import '../core/cues.dart';
 import '../core/economy/live.dart';
 import '../core/economy/repo.dart';
@@ -78,6 +79,10 @@ class _MailboxScreenState extends State<MailboxScreen> {
     if (l.kind == MailKind.bond) {
       final b = _book?.letter(l.letter);
       return b == null ? null : LetterText(0, b.from, b.title, b.text);
+    }
+    if (l.kind == MailKind.thanks) {
+      final c = thanksAt(l.letter);
+      return c == null ? null : LetterText(0, c.from, c.title, c.text);
     }
     final all = _lore?.letters;
     return l.kind != MailKind.story || l.letter == null || all == null ? null : all[l.letter! % all.length];
@@ -194,6 +199,7 @@ class _MailboxScreenState extends State<MailboxScreen> {
           MailKind.urgent => ('特別急件訂單', '蓋著亮晶晶的星星郵戳', const Color(0xFFF2B27C)),
           MailKind.bond => (t?.title ?? '一封長信', '${friendSpecs[t?.from]?.nameZh ?? '朋友'}寫的長信', friendColors[t?.from] ?? Lumi.pink),
           MailKind.note => ('${_noteName(l)}的小紙條', '摺得小小的一張', friendColors[noteOf(l.letter ?? 0).friend] ?? Lumi.pink),
+          MailKind.thanks => (t?.title ?? '一張明信片', '${friendSpecs[t?.from]?.nameZh ?? '朋友'}寄來的明信片', friendColors[t?.from] ?? Lumi.pink),
         };
         return NoteCard(
           key: Key('letter-${l.id}'),
@@ -341,6 +347,7 @@ class _LetterDialog extends StatelessWidget {
       MailKind.urgent => '有人很想要你做的小禮物，報酬比平常更高。訂單已經貼到訂單板上了，想做再做就好。',
       MailKind.note => noteOf(item.letter ?? 0).text,
       MailKind.bond => t?.text ?? '信紙上印著一朵小小的雲。',
+      MailKind.thanks => t?.text ?? '明信片上印著一朵小小的雲。',
     };
     final noteFrom = item.kind == MailKind.note ? noteOf(item.letter ?? 0).friend : null;
     return AlertDialog(
@@ -349,9 +356,9 @@ class _LetterDialog extends StatelessWidget {
       shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
       scrollable: true,
       title: Column(children: [
-        if (t != null || noteFrom != null) FriendFace(t?.from ?? noteFrom!, size: 64) else Icon(item.kind == MailKind.parcel ? Icons.card_giftcard_rounded : Icons.local_shipping_rounded, size: 48, color: const Color(0xFFB0705F)),
+        if (t != null || noteFrom != null) FriendFace(t?.from ?? noteFrom!, size: 64) else Icon(item.kind == MailKind.parcel ? Icons.card_giftcard_rounded : item.kind == MailKind.thanks ? Icons.mail_rounded : Icons.local_shipping_rounded, size: 48, color: const Color(0xFFB0705F)),
         const SizedBox(height: 8),
-        Text(t?.title ?? (noteFrom != null ? '${friendSpecs[noteFrom]?.nameZh ?? '朋友'}的小紙條' : item.kind == MailKind.parcel ? '驚喜包裹' : '特別急件訂單'),
+        Text(t?.title ?? (noteFrom != null ? '${friendSpecs[noteFrom]?.nameZh ?? '朋友'}的小紙條' : item.kind == MailKind.parcel ? '驚喜包裹' : item.kind == MailKind.thanks ? '一張明信片' : '特別急件訂單'),
             textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19, color: Lumi.ink)),
       ]),
       content: Column(mainAxisSize: MainAxisSize.min, children: [

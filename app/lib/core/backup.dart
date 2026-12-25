@@ -52,6 +52,12 @@ const backupTables = [
   'share_profile',
   'visited_islands',
   'visit_hearts',
+  'shop_keepers',
+  'cozy_trinkets',
+  'cozy_unlocks',
+  'room_items',
+  'friend_outfits',
+  'visitor_wishes',
 ];
 
 /// The data is in, but something after it did not work.

@@ -114,7 +114,8 @@ List<Gift> rollGifts(math.Random rng, {Crew crew = Crew.nobody, int hour = 12, i
 }
 
 /// [note]: a friend's few lines; see core/theatre.dart.
-enum MailKind { story, parcel, urgent, note, bond }
+/// [thanks]: a postcard from core/cozy/thanks.dart, stored already opened.
+enum MailKind { story, parcel, urgent, note, bond, thanks }
 
 class Mail {
   final MailKind kind;

@@ -81,6 +81,8 @@ void main() {
 
       db = await env.open(10);
       expect(await db.getVersion(), 10);
+      // v10 is no longer the newest, so this open leaves the hand-over to the test
+      if (from == 3) await db.transaction(adoptFriends);
       final after = await everything(db, tables);
       // from v3 the steps in between add columns and island rows of their own
       for (final t in before.keys) {
@@ -165,7 +167,7 @@ void main() {
     await db.close();
   });
 
-  test('the new tables travel in a backup; v9 and v11 backups are handled', () async {
+  test('the new tables travel in a backup; v9 and newer backups are handled', () async {
     final db = await env.open(10);
     await db.insert('bond_rewards', {'creature_id': 'lumia', 'milestone': 20, 'unlocked_at': 5});
     await db.insert('friend_keepsakes', {'item_id': 'k', 'creature_id': 'lumia', 'obtained_at': 5, 'grid_x': 3, 'grid_y': 4});
@@ -186,7 +188,7 @@ void main() {
     for (final t in newTables) {
       expect(await db.query(t), isEmpty, reason: t);
     }
-    await expectLater(importData(db, prefs, {...data, 'db_schema': 11}), throwsA(isA<BackupError>()));
+    await expectLater(importData(db, prefs, {...data, 'db_schema': kDbVersion + 1}), throwsA(isA<BackupError>()));
     await db.close();
   });
 
@@ -205,7 +207,7 @@ void main() {
       expect(code.toUpperCase(), isNot(contains('DO UPDATE SET')), reason: f.path);
     }
     final src = File('lib/core/db.dart').readAsStringSync();
-    final v10 = src.substring(src.indexOf('Future<void> _v10('), src.indexOf('Future<void> runMigrations('));
+    final v10 = src.substring(src.indexOf('Future<void> _v10('), src.indexOf('Future<void> _v11('));
     for (final word in ['DROP', 'DELETE FROM', 'ALTER', '.delete(', '.update(', '.insert(']) {
       expect(v10, isNot(contains(word)));
     }

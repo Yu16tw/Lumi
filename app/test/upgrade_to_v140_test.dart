@@ -66,7 +66,7 @@ void main() {
     expect(File(r.backupPath!).existsSync(), isTrue, reason: 'a copy was kept before the upgrade');
     db = r.db!;
     expect(await db.getVersion(), kDbVersion);
-    expect(kDbVersion, 10);
+    expect(kDbVersion, 11);
     // the island of an existing player: plain grass, nothing laid out for them
     expect(await db.query('island_terrain'), isEmpty);
     expect(await db.query('island_paths'), isEmpty);
@@ -135,7 +135,7 @@ void main() {
     await again.db!.close();
   });
 
-  for (final failing in [4, 5, 6, 7, 8, 9, 10]) {
+  for (final failing in [4, 5, 6, 7, 8, 9, 10, 11]) {
     test('if step v$failing breaks, the phone keeps its complete 1.2.0 data', () async {
       var db = await phoneWith120(env);
       final before = await snapshot(db, ['reminders', 'medications', 'reminder_logs', 'med_intakes', 'creature_bonds']);
