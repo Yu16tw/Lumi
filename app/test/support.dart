@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:lumi/core/db.dart';
@@ -15,8 +16,26 @@ class FakeBackend implements NotifBackend {
   @override
   Future<List<PendingNotif>> pending() async => [for (final s in scheduled.values) PendingNotif(s.id, s.payload)];
 
+  /// The time now, when set: repeating alarms then start where the real
+  /// plugin would start them, not on the date they were given.
+  Clock? clock;
+
   @override
-  Future<void> schedule(NotifSpec s) async => scheduled[s.id] = s;
+  Future<void> schedule(NotifSpec s) async => scheduled[s.id] = clock == null || s.match == 'none'
+      ? s
+      : NotifSpec(
+          id: s.id,
+          at: ReminderScheduler.systemFirst(s.match, s.at, clock!.now),
+          match: s.match,
+          title: s.title,
+          body: s.body,
+          channel: s.channel,
+          largeIcon: s.largeIcon,
+          payload: s.payload,
+          actions: s.actions);
+
+  @override
+  Future<void> cancelAll() async => scheduled.clear();
 
   @override
   Future<void> cancel(int id) async {
@@ -65,4 +84,12 @@ class Clock {
 }
 
 AppStore makeStore(Database db, Prefs prefs, FakeBackend backend, Clock clock) =>
-    AppStore(db: db, prefs: prefs, scheduler: ReminderScheduler(backend), clock: clock.call);
+    AppStore(db: db, prefs: prefs, scheduler: ReminderScheduler(backend..clock = clock), clock: clock.call);
+
+/// Cells 12-35 in both directions. Most tests were written when every island began
+/// there; [openAround24] gives them that piece of land instead of the south coast.
+const testZones = ['zone_1_1', 'zone_1_2', 'zone_2_1', 'zone_2_2'];
+Future<void> openAround24(Database db) async {
+  await db.update('island_state', {'unlocked_zones_json': jsonEncode(testZones), 'camera_x': 24.0, 'camera_y': 24.0, 'camera_zoom': 1.0});
+  await db.execute('UPDATE creature_states SET grid_x = grid_x - 12, grid_y = grid_y - 40');
+}

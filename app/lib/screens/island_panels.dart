@@ -7,6 +7,7 @@ import '../core/island.dart';
 import '../data.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/res_ui.dart';
+import '../widgets/study.dart';
 
 /// Frame 0 of a building at thumbnail size; a soft silhouette if it is missing.
 class BuildingThumb extends StatelessWidget {
@@ -51,8 +52,8 @@ class ResourceBar extends StatelessWidget {
               margin: EdgeInsets.only(right: r == Res.shard ? 0 : 6),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.88),
-                borderRadius: BorderRadius.circular(18),
+                color: Wood.paper.withValues(alpha: 0.88),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: Color.lerp(resColors[r], Colors.white, 0.45)!, width: 1.5),
               ),
               child: Tooltip(
@@ -77,7 +78,7 @@ class LevelCard extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 5, 12, 7),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(18)),
+          decoration: studyPaper(color: Wood.paper.withValues(alpha: 0.9), inner: false),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Flexible(
@@ -92,7 +93,7 @@ class LevelCard extends StatelessWidget {
                 flex: 2,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('$zones/16 區', style: const TextStyle(fontSize: 11, color: Lumi.inkSoft, fontWeight: FontWeight.w700)),
+                  child: Text('$zones/${kLand.length} 區', style: const TextStyle(fontSize: 11, color: Lumi.inkSoft, fontWeight: FontWeight.w700)),
                 ),
               ),
             ]),
@@ -123,14 +124,10 @@ class IslandButton extends StatelessWidget {
             Container(
               width: 58,
               height: 58,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: locked ? 0.66 : 0.92),
-                shape: BoxShape.circle,
-                border: Border.all(color: locked ? const Color(0xFFD8CFE4) : Color.lerp(color, Colors.white, 0.35)!, width: 2),
-                boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 10, offset: Offset(0, 4))],
-              ),
+              decoration: studyPaper(
+                  color: Wood.paper.withValues(alpha: locked ? 0.7 : 0.94), edge: locked ? Wood.line : Color.lerp(color, Wood.walnut, 0.4)!, cut: 10),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(locked ? Icons.lock_rounded : icon, size: 22, color: locked ? const Color(0xFFA79BB8) : color),
+                Icon(locked ? Icons.lock_rounded : icon, size: 22, color: locked ? const Color(0xFFA8937A) : color),
                 Text(label,
                     maxLines: 1, style: const TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w800, color: Lumi.inkSoft)),
               ]),
@@ -143,9 +140,9 @@ class IslandButton extends StatelessWidget {
                   constraints: const BoxConstraints(minWidth: 20),
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   decoration: BoxDecoration(
-                      color: const Color(0xFFF08DB0),
+                      color: const Color(0xFFC0746A),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white, width: 1.5)),
+                      border: Border.all(color: Wood.line, width: 1.5)),
                   child: Text(badge > 99 ? '99+' : '$badge',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
@@ -206,7 +203,7 @@ class BuildingDrawer extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Lumi.deepLavender)),
               const SizedBox(width: 6),
               for (var i = 0; i < kMaxLevel; i++)
-                Icon(Icons.star_rounded, size: 15, color: i < p.level ? const Color(0xFFF2C14E) : const Color(0xFFE3DAEE)),
+                Icon(Icons.star_rounded, size: 15, color: i < p.level ? const Color(0xFFF2C14E) : const Color(0xFFD9C49C)),
               const SizedBox(width: 6),
               Flexible(child: Text(def.categoryZh, maxLines: 1, overflow: TextOverflow.ellipsis, style: _soft)),
             ]),
@@ -243,7 +240,7 @@ class BuildingDrawer extends StatelessWidget {
   Widget _box({required Widget child, Color color = Lumi.cream, Key? key}) => Container(
         key: key,
         padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
         child: child,
       );
 
@@ -286,13 +283,13 @@ class BuildingDrawer extends StatelessWidget {
         ]),
         const SizedBox(height: 6),
         Row(children: [
-          Expanded(child: SoftBar(ready ? 1 : t, color: ready ? const Color(0xFF6CC3A0) : Lumi.deepLavender)),
+          Expanded(child: SoftBar(ready ? 1 : t, color: ready ? const Color(0xFF6F8F6A) : Lumi.deepLavender)),
           const SizedBox(width: 10),
           if (ready)
             FilledButton(
               key: const Key('harvest-one'),
               style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF6CC3A0),
+                  backgroundColor: const Color(0xFF6F8F6A),
                   minimumSize: const Size(0, 34),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap),
@@ -309,9 +306,9 @@ class BuildingDrawer extends StatelessWidget {
   Widget _game() {
     final star = def.category == 'observatory';
     return _box(
-      color: star ? const Color(0xFFECE7FA) : const Color(0xFFE6F4EA),
+      color: star ? const Color(0xFFF1E3C6) : const Color(0xFFE6F4EA),
       child: Row(children: [
-        Icon(star ? Icons.auto_awesome_rounded : Icons.local_florist_rounded, color: star ? const Color(0xFF9C84D6) : const Color(0xFF6CB394)),
+        Icon(star ? Icons.auto_awesome_rounded : Icons.local_florist_rounded, color: star ? const Color(0xFF8A6242) : const Color(0xFF6CB394)),
         const SizedBox(width: 8),
         Expanded(child: Text(star ? '玩一分鐘「接流星・連星座」' : '玩一分鐘「晨露澆水趣」', style: _head)),
         TextButton(key: const Key('building-play'), onPressed: onPlay, child: const Text('去玩', style: TextStyle(fontWeight: FontWeight.w900))),
@@ -431,7 +428,7 @@ class GiftCard extends StatelessWidget {
           FilledButton(
             key: Key('gift-${gift.id}'),
             style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFE59BBE),
+                backgroundColor: const Color(0xFFB0705F),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 minimumSize: const Size(0, 38)),
             onPressed: onOpen,
@@ -462,17 +459,17 @@ class MoreSheet extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFE3DAEE), borderRadius: BorderRadius.circular(3))),
+              Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFD9C49C), borderRadius: BorderRadius.circular(3))),
               const SizedBox(height: 14),
               for (final e in entries)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
+                    color: Wood.paperDeep,
+                    borderRadius: BorderRadius.circular(6),
                     child: InkWell(
                       key: Key(e.id),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(6),
                       onTap: () => Navigator.pop(context, e.onTap),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),

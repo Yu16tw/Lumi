@@ -1,4 +1,4 @@
-// What a player of 1.2.0 (database v3) gets when 1.4.0 (database v8) is
+// What a player of 1.2.0 (database v3) gets when 1.4.0 (database v9) is
 // installed over it: v1 -> v2 -> v3, a year of use, then straight to the newest.
 // Everything they wrote stays, the first friends' friendship goes to the new
 // ten, the medicine stock keeps counting, and no alarm is doubled or lost.
@@ -41,7 +41,7 @@ void main() {
   setUp(() async => env = await TestEnv.create());
   tearDown(() => env.dispose());
 
-  test('v1 -> v2 -> v3 (1.2.0) -> v8 (1.4.0): nothing is lost', () async {
+  test('v1 -> v2 -> v3 (1.2.0) -> v9 (1.4.0): nothing is lost', () async {
     SharedPreferences.setMockInitialValues({});
     final sp = await SharedPreferences.getInstance();
     await Prefs(sp).migrate();
@@ -66,7 +66,7 @@ void main() {
     expect(File(r.backupPath!).existsSync(), isTrue, reason: 'a copy was kept before the upgrade');
     db = r.db!;
     expect(await db.getVersion(), kDbVersion);
-    expect(kDbVersion, 8);
+    expect(kDbVersion, 9);
     // the island of an existing player: plain grass, nothing laid out for them
     expect(await db.query('island_terrain'), isEmpty);
     expect(await db.query('island_paths'), isEmpty);
@@ -135,7 +135,7 @@ void main() {
     await again.db!.close();
   });
 
-  for (final failing in [4, 5, 6, 7, 8]) {
+  for (final failing in [4, 5, 6, 7, 8, 9]) {
     test('if step v$failing breaks, the phone keeps its complete 1.2.0 data', () async {
       var db = await phoneWith120(env);
       final before = await snapshot(db, ['reminders', 'medications', 'reminder_logs', 'med_intakes', 'creature_bonds']);

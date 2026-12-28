@@ -22,10 +22,15 @@ class StarterLayout {
     ('star_lantern', 24, 25, true),
   ];
 
-  static Map<int, GroundCell> get ground {
+  /// All numbers here belong to the first, small island. Where the square is laid
+  /// today: at the south coast, or in the middle of an island from before.
+  static (int, int) originOf(Set<String> unlocked) =>
+      unlocked.containsAll(kFirstZones) && !unlocked.contains('zone_2_2') ? (kGrownBy, kGrownBy + kFirstSouth) : (kGrownBy, kGrownBy);
+
+  static Map<int, GroundCell> groundAt((int, int) o) {
     final out = <int, GroundCell>{};
     void put(int x, int y, {Terrain? terrain, int? height, PathStyle? path}) {
-      final k = IslandGround.index(x, y), was = out[k] ?? GroundCell.plain;
+      final k = IslandGround.index(x + o.$1, y + o.$2), was = out[k] ?? GroundCell.plain;
       out[k] = GroundCell(terrain ?? was.terrain, height ?? was.elevation, path ?? was.path);
     }
 
@@ -77,14 +82,15 @@ class StarterLayout {
         if (!await canOffer(t)) throw IslandError('島上已經有你的擺設了，小廣場不會去動它');
         final now = repo.clock().millisecondsSinceEpoch;
         final grid = await repo.gridIn(t);
+        final o = originOf(grid.unlocked), ground = groundAt(o);
         for (final e in ground.entries) {
           final x = e.key % kGrid, y = e.key ~/ kGrid;
           // whatever somebody has painted already stays
           if (grid.ground.at(x, y) == GroundCell.plain && grid.isOpen(x, y)) grid.ground.set(x, y, e.value);
         }
         await grid.ground.save(t, now, only: ground.keys);
-        for (final (id, x, y, flip) in buildings) {
-          final d = repo.catalog[id]!;
+        for (final (id, x0, y0, flip) in buildings) {
+          final d = repo.catalog[id]!, x = x0 + o.$1, y = y0 + o.$2;
           final pb = grid.check(d, x, y);
           if (pb != PlaceProblem.none) throw IslandError(placeProblemText[pb]!);
           await t.execute('INSERT OR IGNORE INTO island_inventory(building_def_id, owned_count, unlocked_at) VALUES(?, 0, ?)', [id, now]);

@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -17,9 +18,9 @@ import java.util.Locale
 
 /**
  * Home screen widget: how many notices are left today, the companion with a gentle line,
- * and shortcuts to the app and the notes. The app writes ready-made texts for the coming
+ * a button that completes the next one (through the app), and shortcuts. The app writes ready-made texts for the coming
  * days (see lib/core/home_widget.dart), so the widget is right after midnight without
- * starting the app. It never shows titles or medicine names: a home screen is seen by others.
+ * starting the app. Titles only appear when the user switched that on: a home screen is seen by others.
  */
 class LumiWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -64,11 +65,22 @@ class LumiWidget : AppWidgetProvider() {
             val day = data.optJSONObject("days")?.optJSONObject(today)
             val title = day?.optString("title").orEmpty().ifEmpty { context.getString(R.string.widget_title) }
             val line = day?.optString("line").orEmpty().ifEmpty { context.getString(R.string.widget_line) }
+            // a friend for the day; older saved texts only know one for all days
+            val who = day?.optString("friend").orEmpty().ifEmpty { data.optString("friend") }
+            val whoName = day?.optString("friendName").orEmpty().ifEmpty { data.optString("friendName") }
+            val next = day?.optString("next").orEmpty()
             return RemoteViews(context.packageName, R.layout.lumi_widget).apply {
                 setTextViewText(R.id.widget_title, title)
                 setTextViewText(R.id.widget_line, line)
-                setImageViewResource(R.id.widget_friend, friend(context, data.optString("friend")))
-                setContentDescription(R.id.widget_friend, data.optString("friendName"))
+                setImageViewResource(R.id.widget_friend, friend(context, who))
+                setContentDescription(R.id.widget_friend, whoName)
+                // with something open the first button completes it, else the second shortcut shows
+                setViewVisibility(R.id.widget_done, if (next.isEmpty()) View.GONE else View.VISIBLE)
+                setViewVisibility(R.id.widget_notes, if (next.isEmpty()) View.VISIBLE else View.GONE)
+                if (next.isNotEmpty()) {
+                    setTextViewText(R.id.widget_done, day?.optString("button"))
+                    setOnClickPendingIntent(R.id.widget_done, open(context, 5, next))
+                }
                 setOnClickPendingIntent(R.id.widget_root, open(context, 1, "home"))
                 setOnClickPendingIntent(R.id.widget_notice, open(context, 2, "notice"))
                 setOnClickPendingIntent(R.id.widget_notes, open(context, 3, "notes"))

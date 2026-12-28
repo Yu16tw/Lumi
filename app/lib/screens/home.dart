@@ -8,6 +8,7 @@ import '../core/cues.dart';
 import '../core/models.dart';
 import '../core/services.dart';
 import '../data.dart';
+import '../widgets/book_button.dart';
 import '../widgets/fx.dart';
 import '../widgets/sprite.dart';
 import '../widgets/ui.dart';
@@ -17,6 +18,7 @@ import 'island.dart';
 import 'notes.dart';
 import 'notice.dart';
 import 'settings.dart';
+import '../widgets/study.dart';
 
 /// Home: the floating academy island with the ten friends living on it.
 class HomeScreen extends StatefulWidget {
@@ -46,6 +48,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final still = MediaQuery.disableAnimationsOf(context);
     if (still == !_float.isAnimating) return;
     still ? _float.stop() : _float.repeat(reverse: true);
+  }
+
+  /// The pointer at the handbook, shown on the very first visit only.
+  late bool _bookHint = !Services.store.prefs.bookTourSeen;
+
+  void _closeBookHint() {
+    Services.store.prefs.setBookTourSeen();
+    setState(() => _bookHint = false);
   }
 
   String _hint = '點一點毛球們，牠們會開心地跳起來！長按可以看介紹';
@@ -151,6 +161,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               Transform.translate(offset: Offset(0, dy), child: Stack(children: placed)),
               FxLayer(key: _fx),
               child!,
+              if (_bookHint)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 52, 10, 0),
+                      child: BookHint(
+                        onLater: _closeBookHint,
+                        onRead: () {
+                          _closeBookHint();
+                          BookButton.open(context);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
             ]);
           },
           child: SafeArea(
@@ -159,12 +186,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 alignment: Alignment.centerRight,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(0, 8, 14, 0),
-                  child: IconButton.filledTonal(
-                    tooltip: '設定與收藏',
-                    style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.75)),
-                    icon: const Icon(Icons.settings_rounded, color: Lumi.inkSoft),
-                    onPressed: () => Navigator.of(context).push(fadeRoute(const SettingsScreen())),
-                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton.filledTonal(
+                      tooltip: '設定與收藏',
+                      style: IconButton.styleFrom(backgroundColor: Wood.paper.withValues(alpha: 0.75)),
+                      icon: const Icon(Icons.settings_rounded, color: Lumi.inkSoft),
+                      onPressed: () => Navigator.of(context).push(fadeRoute(const SettingsScreen())),
+                    ),
+                    const SizedBox(width: 6),
+                    BookButton(onOpen: () {
+                      if (_bookHint) _closeBookHint();
+                    }),
+                  ]),
                 ),
               ),
               const LumiTitle(),
@@ -178,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     child: PuffyButton(
                       label: '星光委託所',
                       icon: Icons.mail_rounded,
-                      color: const Color(0xFFE59BBE),
+                      color: const Color(0xFFB0705F),
                       onTap: () => Navigator.of(context).push(fadeRoute(const StarryNoticeScreen())),
                     ),
                   ),
@@ -188,7 +221,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       key: const Key('home-notes'),
                       label: '星光手札',
                       icon: Icons.edit_note_rounded,
-                      color: const Color(0xFFE8B070),
+                      color: const Color(0xFFA9833F),
                       onTap: () => Navigator.of(context).push(fadeRoute(const NotesScreen())),
                     ),
                   ),
@@ -202,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       key: const Key('home-island'),
                       label: '前往空島',
                       icon: Icons.cloud_rounded,
-                      color: const Color(0xFF7FB8E0),
+                      color: const Color(0xFF6F869C),
                       onTap: () => Navigator.of(context).push(fadeRoute(const IslandScreen())),
                     ),
                   ),

@@ -10,6 +10,7 @@ import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'editor.dart';
+import '../widgets/study.dart';
 
 Color noteColor(String tag) => Color(noteColors[tag] ?? noteColors['cream']!);
 
@@ -62,7 +63,7 @@ class _NotesScreenState extends State<NotesScreen> {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'new-note',
-        backgroundColor: const Color(0xFFE59BBE),
+        backgroundColor: const Color(0xFFB0705F),
         foregroundColor: Colors.white,
         onPressed: () => _open(),
         icon: const Icon(Icons.edit_rounded),
@@ -104,9 +105,9 @@ class _NotesScreenState extends State<NotesScreen> {
                   hintText: '搜尋標題或內容',
                   prefixIcon: const Icon(Icons.search_rounded),
                   filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.9),
+                  fillColor: Wood.paper.withValues(alpha: 0.9),
                   isDense: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
                 ),
               ),
             ),
@@ -206,7 +207,7 @@ class NoteTile extends StatelessWidget {
               if (note.isPinned)
                 const Padding(
                   padding: EdgeInsets.only(right: 4),
-                  child: Icon(Icons.push_pin_rounded, size: 16, color: Color(0xFFE59BBE)),
+                  child: Icon(Icons.push_pin_rounded, size: 16, color: Color(0xFFB0705F)),
                 ),
               Expanded(
                 child: Text(note.displayTitle,
@@ -226,7 +227,7 @@ class NoteTile extends StatelessWidget {
             const SizedBox(height: 6),
             Wrap(spacing: 6, runSpacing: 4, children: [
               _tag(noteCategories[note.category] ?? '靈感', deepen(c, 0.08)),
-              if (linked != null) _tag('提醒：${linked.title}', const Color(0xFFEDE6F6), icon: Icons.mail_rounded),
+              if (linked != null) _tag('提醒：${linked.title}', const Color(0xFFF1E3C6), icon: Icons.mail_rounded),
               _tag(_when(note.updatedAt), Colors.white, icon: Icons.schedule_rounded),
             ]),
           ]),
@@ -365,7 +366,7 @@ class _NoteEditorState extends State<NoteEditor> {
                   IconButton(
                     tooltip: n.isPinned ? '取消置頂' : '置頂',
                     icon: Icon(n.isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                        color: n.isPinned ? const Color(0xFFE59BBE) : Lumi.inkSoft),
+                        color: n.isPinned ? const Color(0xFFB0705F) : Lumi.inkSoft),
                     onPressed: () => setState(() => n = n.copyWith(isPinned: !n.isPinned)),
                   ),
                   if (n.id != null)
@@ -453,7 +454,7 @@ class _NoteEditorState extends State<NoteEditor> {
                     const SectionTitle('提醒'),
                     if (linked != null)
                       NoteCard(
-                        tint: const Color(0xFFEDE6F6),
+                        tint: const Color(0xFFF1E3C6),
                         onTap: () => Navigator.of(context).push(fadeRoute(ReminderEditor(reminder: linked))),
                         child: Row(children: [
                           const Icon(Icons.mail_rounded, color: Lumi.deepLavender),
@@ -480,7 +481,7 @@ class _NoteEditorState extends State<NoteEditor> {
                         style: FilledButton.styleFrom(
                           backgroundColor: Lumi.deepLavender,
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                          shape: const StudyBorder(cut: 8, side: BorderSide(color: Wood.line)),
                         ),
                         onPressed: _toReminder,
                         icon: const Icon(Icons.alarm_add_rounded),

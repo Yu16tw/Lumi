@@ -178,4 +178,16 @@ void _shrunkTests() {
     shrunk(given, 2);
     expect(given.debugDisposed, isTrue);
   });
+
+  test('pictures held elsewhere count against the same budget', () async {
+    final h = Harness();
+    h.cache.get('a');
+    h.cache.get('b');
+    await pumpEventQueue();
+    h.cache.beginFrame();
+    h.cache.reserved = 40;
+    h.cache.sweep();
+    expect(h.cache.bytes, 40);
+  });
+
 }

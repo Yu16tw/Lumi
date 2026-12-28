@@ -26,7 +26,7 @@ class StargazeState extends MinigameState<StargazeScreen> {
   @override
   IconData get icon => Icons.auto_awesome_rounded;
   @override
-  Color get accent => const Color(0xFF9C84D6);
+  Color get accent => const Color(0xFF8A6242);
   @override
   String get how => '流星會慢慢飄過夜空，點一下就能接住，每一顆都會點亮星座的一個角落。沒接到也沒關係，下一顆馬上就來。';
   @override

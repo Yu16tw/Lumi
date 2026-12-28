@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:sqflite/sqflite.dart';
 
+import '../../island/day_phase.dart';
 import '../island.dart';
+import '../theatre.dart';
 import 'drops.dart';
 import 'rules.dart';
 import 'surprises.dart';
@@ -425,7 +427,7 @@ class EconomyRepo {
     // --- floating mailbox
     final m = await beats(Beat.mail);
     if (m.n > 0) {
-      var unopened = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM letters WHERE opened_at IS NULL')) ?? 0;
+      var unopened = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM letters WHERE opened_at IS NULL AND kind != \'note\'')) ?? 0;
       for (var i = 0; i < m.n && unopened < kMaxLetters; i++) {
         final next = await _get(t, 'next_letter');
         final mail = rollMail(
@@ -463,6 +465,9 @@ class EconomyRepo {
         letters++;
       }
     }
+
+    // --- a friend's note: rare, and never a pile of them
+    await _dropNote(t, now, seed, hour);
 
     // --- order board: swaps what was not delivered, never charges for it
     final due = await _get(t, 'board_due');
@@ -587,6 +592,24 @@ class EconomyRepo {
     await _add(t, g.bundle);
     return g.bundle;
   });
+
+  Future<void> _dropNote(DatabaseExecutor t, int now, int seed, int hour) async {
+    var last = await _get(t, 'note_at');
+    // the first one comes a little after moving in; a clock set back starts anew
+    if (last == 0 || last > now) {
+      last = now - kNoteGapMs + 3600000;
+      await _set(t, 'note_at', last);
+    }
+    if (now - last < kNoteGapMs) return;
+    if ((Sqflite.firstIntValue(await t.rawQuery("SELECT COUNT(*) FROM letters WHERE kind = 'note' AND opened_at IS NULL")) ?? 0) > 0) return;
+    final rng = math.Random((seed ^ (now ~/ 1000)) & 0x3fffffff);
+    final code = noteCode(noteFriends[rng.nextInt(noteFriends.length)], phaseForHour(hour), rng.nextInt(2));
+    await t.insert('letters', {'kind': MailKind.note.name, 'letter': code, 'bundle_json': '{}', 'arrived_at': now});
+    await _set(t, 'note_at', now);
+  }
+
+  /// Throws one note away; nothing but a note can be removed like this.
+  Future<void> deleteNote(int letterId) => db.delete('letters', where: 'id = ? AND kind = ?', whereArgs: [letterId, MailKind.note.name]);
 
   /// Opens a letter (once); opened letters stay in the collection.
   Future<Bundle> openLetter(int letterId) => db.transaction((t) async {

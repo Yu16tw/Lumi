@@ -26,6 +26,7 @@ void main() {
   setUp(() async {
     env = await TestEnv.create();
     db = await env.open(kDbVersion);
+    await openAround24(db);
     snap = await IslandRepo(db, catalog).load();
   });
   tearDown(() async {

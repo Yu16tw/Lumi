@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/models.dart';
 import '../data.dart';
+import 'study.dart';
 
 /// Small icons a reminder can wear. Keys are stored in the database.
 const iconChoices = <String, IconData>{
@@ -77,7 +78,7 @@ class CompanionFace extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: c.light,
-        border: Border.all(color: Colors.white, width: size * 0.05),
+        border: Border.all(color: Wood.line, width: size * 0.05),
         boxShadow: [BoxShadow(color: c.main.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))],
       ),
       clipBehavior: Clip.antiAlias,
@@ -87,7 +88,7 @@ class CompanionFace extends StatelessWidget {
 }
 
 const statusColors = <OccStatus, Color>{
-  OccStatus.pending: Color(0xFFEDE6F6),
+  OccStatus.pending: Color(0xFFF1E3C6),
   OccStatus.done: Color(0xFFD5EBD9),
   OccStatus.snoozed: Color(0xFFF8E7B4),
   OccStatus.skipped: Color(0xFFE8E4EC),
@@ -112,7 +113,7 @@ class StatusChip extends StatelessWidget {
     final c = statusColors[status]!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(20)),
+      decoration: ShapeDecoration(color: c, shape: StudyBorder(cut: 4, inner: false, side: BorderSide(color: deepen(c, 0.3), width: 0.8))),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(statusIcons[status], size: 14, color: deepen(c, 0.6)),
         const SizedBox(width: 4),
@@ -137,30 +138,24 @@ class PillTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [BoxShadow(color: Lumi.deepLavender.withValues(alpha: 0.12), blurRadius: 12)],
-      ),
-      child: Row(children: [
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Wood.walnut, width: 1.6))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         for (var i = 0; i < labels.length; i++)
           Expanded(
             child: GestureDetector(
               onTap: () => onChanged(i),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: i == index ? Lumi.deepLavender : Colors.transparent,
-                  borderRadius: BorderRadius.circular(26),
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                padding: EdgeInsets.symmetric(vertical: i == index ? 11 : 8),
+                decoration: ShapeDecoration(
+                  color: i == index ? Wood.walnut : Wood.paperDeep,
+                  shape: const BeveledRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(8)), side: BorderSide(color: Wood.walnut)),
                 ),
                 alignment: Alignment.center,
                 child: Text(labels[i],
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: i == index ? Colors.white : Lumi.inkSoft)),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: i == index ? Wood.paper : Lumi.inkSoft)),
               ),
             ),
           ),
@@ -186,11 +181,8 @@ class SoftChoice extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: EdgeInsets.fromLTRB(leading == null ? 14 : 8, 8, 14, 8),
-        decoration: BoxDecoration(
-          color: selected ? c : Colors.white.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: selected ? deepen(c, 0.25) : const Color(0xFFE9E1F1), width: 1.5),
-        ),
+        decoration: studyPaper(
+            color: selected ? c : Wood.paper, edge: selected ? deepen(c, 0.4) : Wood.line, cut: 5, inner: false, lift: selected ? 0.5 : 0),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (leading != null) ...[leading!, const SizedBox(width: 6)],
           Flexible(
@@ -218,22 +210,11 @@ class NoteCard extends StatelessWidget {
       opacity: faded ? 0.72 : 1,
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Colors.white, Color.lerp(tint, Colors.white, 0.7)!],
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: [
-            BoxShadow(color: deepen(tint, 0.1).withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6)),
-          ],
-        ),
+        decoration: studyPaper(color: Color.lerp(tint, Wood.paper, 0.72)!),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(22),
+            customBorder: const StudyBorder(),
             onTap: onTap,
             child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 12, 12), child: child),
           ),
@@ -252,7 +233,7 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
         child: Row(children: [
-          const Icon(Icons.auto_awesome_rounded, size: 16, color: Lumi.deepLavender),
+          const Icon(Icons.bookmark_rounded, size: 17, color: Wood.walnut),
           const SizedBox(width: 6),
           Expanded(
               child: Text(text,
@@ -270,16 +251,7 @@ class SpeechBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(18),
-            topRight: Radius.circular(18),
-            bottomRight: Radius.circular(18),
-            bottomLeft: Radius.circular(4),
-          ),
-          boxShadow: [BoxShadow(color: Lumi.deepLavender.withValues(alpha: 0.15), blurRadius: 10)],
-        ),
+        decoration: studyPaper(color: Wood.paper.withValues(alpha: 0.94), edge: Wood.line, inner: false, lift: 0.6),
         child: Text(text, style: const TextStyle(fontSize: 14.5, height: 1.4, color: Lumi.ink)),
       );
 }

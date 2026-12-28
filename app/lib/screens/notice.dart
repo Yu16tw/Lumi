@@ -13,6 +13,7 @@ import '../widgets/ui.dart';
 import 'codex.dart' show RoundBack;
 import 'editor.dart';
 import 'records.dart';
+import '../widgets/study.dart';
 
 /// 星光委託所 Starry Notice — where all of the user's life reminders live.
 class StarryNoticeScreen extends StatefulWidget {
@@ -176,7 +177,7 @@ class _StarryNoticeScreenState extends State<StarryNoticeScreen> {
                   child: PuffyButton(
                     label: '寫一封新委託',
                     icon: Icons.edit_note_rounded,
-                    color: const Color(0xFFE59BBE),
+                    color: const Color(0xFFB0705F),
                     onTap: () => _openEditor(),
                   ),
                 ),
@@ -483,16 +484,16 @@ class _SmallButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: filled ? Lumi.deepLavender : Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      color: filled ? Lumi.deepLavender : Wood.paper,
+      borderRadius: BorderRadius.circular(6),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(6),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: filled ? null : Border.all(color: const Color(0xFFE3D9EE), width: 1.5),
+            borderRadius: BorderRadius.circular(6),
+            border: filled ? null : Border.all(color: const Color(0xFFCBB083), width: 1.5),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 16, color: filled ? Colors.white : Lumi.inkSoft),
@@ -523,7 +524,7 @@ Future<void> showReminderMoment(BuildContext context, Occurrence o,
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
       decoration: BoxDecoration(
         color: Lumi.cream,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(6),
         boxShadow: [BoxShadow(color: Lumi.deepLavender.withValues(alpha: 0.3), blurRadius: 24)],
       ),
       child: SafeArea(

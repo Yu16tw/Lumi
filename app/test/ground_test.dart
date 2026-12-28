@@ -62,23 +62,23 @@ void main() {
   group('water and bridges', () {
     test('houses stay dry, fountains and bridges may stand in water', () {
       final g = gridWith((g) {
-        for (var x = 10; x < 14; x++) {
-          for (var y = 10; y < 14; y++) {
+        for (var x = 20; x < 24; x++) {
+          for (var y = 20; y < 24; y++) {
             g.set(x, y, water);
           }
         }
       });
-      expect(g.check(catalog['cream_cloud_house']!, 10, 10), PlaceProblem.water);
-      expect(g.check(catalog['starry_fountain']!, 10, 10), PlaceProblem.none);
-      expect(g.check(catalog['cloud_bridge']!, 10, 10), PlaceProblem.none);
-      expect(g.standable(11, 11), isFalse);
-      expect(g.standable(11, 11, floating: true), isTrue);
+      expect(g.check(catalog['cream_cloud_house']!, 20, 20), PlaceProblem.water);
+      expect(g.check(catalog['starry_fountain']!, 20, 20), PlaceProblem.none);
+      expect(g.check(catalog['cloud_bridge']!, 20, 20), PlaceProblem.none);
+      expect(g.standable(21, 21), isFalse);
+      expect(g.standable(21, 21, floating: true), isTrue);
       for (final p in PathStyle.values) {
-        expect(g.checkGround(11, 11, path(p, t: Terrain.water)), p.bridge ? GroundProblem.none : GroundProblem.waterPath, reason: p.nameZh);
+        expect(g.checkGround(21, 21, path(p, t: Terrain.water)), p.bridge ? GroundProblem.none : GroundProblem.waterPath, reason: p.nameZh);
       }
-      g.ground.set(11, 11, path(PathStyle.boardwalk, t: Terrain.water));
-      expect(g.standable(11, 11), isTrue);
-      expect(g.checkGround(12, 12, const GroundCell(Terrain.water, 1, null)), GroundProblem.waterHigh);
+      g.ground.set(21, 21, path(PathStyle.boardwalk, t: Terrain.water));
+      expect(g.standable(21, 21), isTrue);
+      expect(g.checkGround(22, 22, const GroundCell(Terrain.water, 1, null)), GroundProblem.waterHigh);
     });
 
     test('friends take the bridge, floating friends fly straight', () {
@@ -163,11 +163,11 @@ void main() {
 
     test('friends like to stay on a path', () {
       final g = gridWith((g) {
-        for (var x = 10; x <= 20; x++) {
-          g.set(x, 12, path(PathStyle.stone));
+        for (var x = 14; x <= 24; x++) {
+          g.set(x, 16, path(PathStyle.stone));
         }
       });
-      final way = g.path(const math.Point(10, 10), const math.Point(20, 10));
+      final way = g.path(const math.Point(14, 14), const math.Point(24, 14));
       expect(way.where((c) => g.ground.pathAt(c.x, c.y) != null).length, greaterThan(8));
     });
   });
@@ -180,6 +180,7 @@ void main() {
       env = await TestEnv.create();
       db = await env.open(kDbVersion);
       repo = IslandRepo(db, catalog);
+      await openAround24(db);
     });
     tearDown(() async {
       await db.close();
@@ -279,7 +280,7 @@ void main() {
         expect(g.standable(c.x, c.y), isTrue, reason: c.id);
       }
       expect({for (final c in s.creatures.values) (c.x, c.y)}, hasLength(s.creatures.length));
-      final way = g.path(const math.Point(23, 28), const math.Point(23, 21));
+      final way = g.path(const math.Point(35, 68), const math.Point(35, 61));
       expect(way, isNotEmpty);
       expect(way.every((c) => g.ground.pathAt(c.x, c.y) != null || g.occupantAt(c.x, c.y) != null), isTrue, reason: 'the stone path leads up the steps');
       final placed = <String, int>{};

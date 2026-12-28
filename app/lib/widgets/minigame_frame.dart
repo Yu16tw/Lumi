@@ -9,6 +9,7 @@ import '../core/economy/live.dart';
 import '../core/economy/rules.dart';
 import '../data.dart';
 import 'res_ui.dart';
+import 'study.dart';
 
 /// Base of the one-minute games: a card that explains, one calm minute, a card
 /// that says thank you. There is nothing to lose: leaving early ends the round
@@ -154,11 +155,11 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: Row(children: [
           Material(
-            color: Colors.white.withValues(alpha: 0.85),
-            shape: const CircleBorder(),
+            color: Wood.paper.withValues(alpha: 0.85),
+            shape: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
             child: InkWell(
               key: const Key('minigame-back'),
-              customBorder: const CircleBorder(),
+              customBorder: const StudyBorder(cut: 8, inner: false, side: BorderSide(color: Wood.line)),
               onTap: () => Navigator.of(context).maybePop(),
               child: const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.arrow_back_rounded, color: Lumi.inkSoft)),
             ),
@@ -167,7 +168,7 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
           Expanded(
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 7, 14, 9),
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.86), borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: Wood.paper.withValues(alpha: 0.86), borderRadius: BorderRadius.circular(6)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   Expanded(
@@ -191,7 +192,7 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
         padding: const EdgeInsets.only(bottom: 14),
         child: TextButton(
           key: const Key('minigame-leave'),
-          style: TextButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.7), foregroundColor: Lumi.inkSoft),
+          style: TextButton.styleFrom(backgroundColor: Wood.paper.withValues(alpha: 0.7), foregroundColor: Lumi.inkSoft),
           onPressed: finish,
           child: const Text('先到這裡就好', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
@@ -207,7 +208,7 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
       constraints: BoxConstraints(maxHeight: height * 0.78, maxWidth: 420),
       decoration: BoxDecoration(
         color: Lumi.cream.withValues(alpha: 0.97),
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(6),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 26, offset: Offset(0, 10))],
       ),
       child: SingleChildScrollView(
@@ -228,7 +229,7 @@ abstract class MinigameState<W extends MinigameScreen> extends State<W> with Sin
               Container(
                 key: const Key('minigame-reward'),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                decoration: BoxDecoration(color: Wood.paper, borderRadius: BorderRadius.circular(6)),
                 child: Column(children: [
                   BundleRow(r.bundle, size: 16),
                   if (r.petals > 0) ...[const SizedBox(height: 6), PetalAmount(r.petals)],

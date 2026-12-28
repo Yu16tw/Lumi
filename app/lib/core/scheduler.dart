@@ -47,22 +47,33 @@ abstract class NotifBackend {
   Future<List<PendingNotif>> pending();
   Future<void> schedule(NotifSpec spec);
   Future<void> cancel(int id);
+
+  /// Takes away everything, also what is already showing. After an import the
+  /// old alerts would point at other reminders.
+  Future<void> cancelAll();
 }
 
 /// Where a notification tap / action points to.
 class NotifTarget {
   final int reminderId;
   final DateTime occurrence;
-  const NotifTarget(this.reminderId, this.occurrence);
+
+  /// The reminder's own identity; numbers repeat from device to device.
+  /// Null for alerts made before 1.4.0.
+  final String? uid;
+  const NotifTarget(this.reminderId, this.occurrence, {this.uid});
 }
 
 /// Notification ids are `reminderId * 1000 + slot`, so ids never collide
 /// between reminders and every reminder owns a fixed id block:
-///   0..199   repeating alarms (time index, x7 weekday for weekly)
+///   0..23    daily / monthly repeating alarms (time index)
+///   0..167   weekly repeating alarms (time index x7 + weekday)
+///   30..197  a daily reminder split into weekdays while one day is left out
 ///   200..998 one-shot alarms inside the scheduling horizon
 ///   999      the snoozed alert
 const kSlots = 1000;
 const kOneShotBase = 200;
+const kSplitBase = 30;
 const kSnoozeSlot = 999;
 
 /// Ids from here on belong to the island notices, not to reminders.
@@ -95,6 +106,24 @@ class ReminderScheduler {
           r.repeat == Repeat.weekdays ||
           (r.repeat == Repeat.monthly && r.monthDay <= 28));
 
+  /// When the system will really ring a repeating alarm that is set now. The
+  /// plugin ignores the date it is given and takes the next time from now that
+  /// matches: the time of day ('time'), also the weekday ('dow') or the day of
+  /// the month ('dom') of [at].
+  static DateTime systemFirst(String match, DateTime at, DateTime now) {
+    for (var i = 0;; i++) {
+      final c = DateTime(now.year, now.month, now.day + i, at.hour, at.minute);
+      if (c.isBefore(now)) continue;
+      if (match == 'dow' && c.weekday != at.weekday) continue;
+      if (match == 'dom' && c.day != at.day) continue;
+      return c;
+    }
+  }
+
+  /// One-shot alarms that stand in for a repeating one while its next time has
+  /// to be left out: this many weeks / months ahead.
+  static const kStandInWeeks = 8, kStandInMonths = 6;
+
   List<NotifSpec> specsFor(Reminder r, List<LogEntry> logs, DateTime now, NotifText text) {
     if (!r.active || r.id == null || r.times.isEmpty) return const [];
     final base = r.id! * kSlots;
@@ -114,7 +143,7 @@ class ReminderScheduler {
           body: t.body,
           channel: channel,
           largeIcon: icon,
-          payload: jsonEncode({'r': r.id, ...extra}),
+          payload: jsonEncode({'r': r.id, 'u': r.uid, ...extra}),
         );
 
     final out = <NotifSpec>[];
@@ -133,21 +162,54 @@ class ReminderScheduler {
         return null;
       }
 
+      // A repeating alarm can only be used when the system would start it on
+      // the very time wanted. If that time is already answered (done early) or
+      // the start date is still ahead, the system would ring anyway, so that
+      // part is laid out as single alarms until the next sync after it passed.
+      final standIns = <DateTime>{};
+      bool repeating(int slot, int minute, String match, bool Function(DateTime) dayOk) {
+        final at = first(minute, dayOk);
+        if (at == null) return true;
+        if (systemFirst(match, at, now) != at) return false;
+        out.add(spec(slot, at, match, {'m': minute}));
+        return true;
+      }
+
+      void standIn(int minute, int count, DateTime Function(DateTime, int) step, bool Function(DateTime) dayOk) {
+        final from = first(minute, dayOk);
+        if (from == null) return;
+        for (var i = 0; i < count; i++) {
+          final at = atMinute(step(from, i), minute);
+          if (r.occursOn(at) && !answered.contains(occKey(at))) standIns.add(at);
+        }
+      }
+
+      DateTime weeks(DateTime d, int i) => DateTime(d.year, d.month, d.day + 7 * i);
+      // day 1..28 only, so adding months never spills over
+      DateTime months(DateTime d, int i) => DateTime(d.year, d.month + i, d.day);
+
       for (var ti = 0; ti < r.times.length && ti < 24; ti++) {
         final m = r.times[ti];
+        bool any(DateTime _) => true;
         if (r.repeat == Repeat.daily) {
-          final at = first(m, (_) => true);
-          if (at != null) out.add(spec(ti, at, 'time', {'m': m}));
+          if (repeating(ti, m, 'time', any)) continue;
+          // the other six weekdays can still repeat by themselves
+          for (var w = 1; w <= 7; w++) {
+            bool on(DateTime d) => d.weekday == w;
+            if (!repeating(kSplitBase + ti * 7 + (w - 1), m, 'dow', on)) standIn(m, kStandInWeeks, weeks, on);
+          }
         } else if (r.repeat == Repeat.monthly) {
-          final at = first(m, (_) => true);
-          if (at != null) out.add(spec(ti, at, 'dom', {'m': m}));
+          if (!repeating(ti, m, 'dom', any)) standIn(m, kStandInMonths, months, any);
         } else {
           final days = r.repeat == Repeat.weekly ? {r.startDate.weekday} : {for (var w = 1; w <= 7; w++) if (r.weekdays & (1 << (w - 1)) != 0) w};
           for (final w in days) {
-            final at = first(m, (d) => d.weekday == w);
-            if (at != null) out.add(spec(ti * 7 + (w - 1), at, 'dow', {'m': m}));
+            bool on(DateTime d) => d.weekday == w;
+            if (!repeating(ti * 7 + (w - 1), m, 'dow', on)) standIn(m, kStandInWeeks, weeks, on);
           }
         }
+      }
+      for (final (k, at) in (standIns.toList()..sort()).take(maxPerReminder).indexed) {
+        out.add(spec(kOneShotBase + k, at, 'none', {'o': occKey(at)}));
       }
     } else {
       final today = dateOnly(now);
@@ -219,12 +281,13 @@ class ReminderScheduler {
     try {
       final m = jsonDecode(payload) as Map<String, dynamic>;
       final rid = m['r'] as int;
-      if (m['o'] is String) return NotifTarget(rid, parseOcc(m['o'] as String));
+      final uid = m['u'] as String?;
+      if (m['o'] is String) return NotifTarget(rid, parseOcc(m['o'] as String), uid: uid);
       final minute = m['m'] as int;
       var at = atMinute(now, minute);
       // A repeating alert opened after midnight belongs to yesterday.
       if (at.isAfter(now.add(const Duration(minutes: 2)))) at = at.subtract(const Duration(days: 1));
-      return NotifTarget(rid, at);
+      return NotifTarget(rid, at, uid: uid);
     } catch (_) {
       return null;
     }

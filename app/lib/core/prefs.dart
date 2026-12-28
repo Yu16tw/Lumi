@@ -28,7 +28,14 @@ class Prefs {
     'high_contrast',
     'minimap_open',
     'tour_step',
+    'book_tour_seen',
     'med_notice_seen',
+  };
+
+  static const _numbers = {'default_snooze', 'audio_bgm', 'audio_ambience', 'audio_sfx', 'particles', 'tour_step'};
+  static const _switches = {
+    'onboarded', 'audio_muted', 'island_notices', 'far_low_fps', 'haptics', 'reduced_motion', 'high_contrast', //
+    'minimap_open', 'book_tour_seen', 'med_notice_seen',
   };
 
   final SharedPreferences sp;
@@ -114,6 +121,13 @@ class Prefs {
   bool get islandNotices => sp.getBool('island_notices') ?? false;
   Future<void> setIslandNotices(bool v) => sp.setBool('island_notices', v);
 
+  /// Show the next reminder's title on the Android home screen widget. Off until
+  /// asked for, and never carried to another device with a backup.
+  bool get nightSoft => sp.getBool('night_soft') ?? true;
+  Future<void> setNightSoft(bool v) => sp.setBool('night_soft', v);
+  bool get widgetTitles => sp.getBool('widget_titles') ?? false;
+  Future<void> setWidgetTitles(bool v) => sp.setBool('widget_titles', v);
+
   /// 'standard' (30 m / 1 h / 2 h) or 'relaxed' (1 h / 2 h / 4 h).
   String get islandRhythm => sp.getString('island_rhythm') ?? 'standard';
   Future<void> setIslandRhythm(String v) => sp.setString('island_rhythm', v);
@@ -142,6 +156,10 @@ class Prefs {
   /// Step of the island guide, 0..3; [tourDone] when finished or skipped.
   static const tourDone = 4;
   int get tourStep => sp.getInt('tour_step') ?? 0;
+
+  /// The one card that points at the handbook button has been shown.
+  bool get bookTourSeen => sp.getBool('book_tour_seen') ?? false;
+  Future<void> setBookTourSeen() => sp.setBool('book_tour_seen', true);
   Future<void> setTourStep(int v) => sp.setInt('tour_step', v);
 
   /// "Only a personal record, no medical advice" has been read.
@@ -163,9 +181,14 @@ class Prefs {
     for (final e in m.entries) {
       if (!_exportable.contains(e.key)) continue;
       final v = e.value;
-      if (v is String) await sp.setString(e.key, v);
-      if (v is int) await sp.setInt(e.key, v);
-      if (v is bool) await sp.setBool(e.key, v);
+      // a value of the wrong kind would break every later read, so it is left out
+      if (_switches.contains(e.key)) {
+        if (v is bool) await sp.setBool(e.key, v);
+      } else if (_numbers.contains(e.key)) {
+        if (v is num) await sp.setInt(e.key, v.toInt());
+      } else if (v is String) {
+        await sp.setString(e.key, v);
+      }
     }
   }
 }

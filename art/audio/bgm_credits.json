@@ -1,0 +1,20 @@
+{
+ "bgm_dawn": {
+  "source": "LUMI 原創：art/audio/compose_bgm.py 以程式合成（無取樣、無外部素材），Claude 於 2026-12-22 撰寫",
+  "license": "專案自有原創，可公開散布",
+  "seconds": 80.0,
+  "lufs": -18.0
+ },
+ "bgm_dusk": {
+  "source": "LUMI 原創：art/audio/compose_bgm.py 以程式合成（無取樣、無外部素材），Claude 於 2026-12-22 撰寫",
+  "license": "專案自有原創，可公開散布",
+  "seconds": 90.0,
+  "lufs": -18.0
+ },
+ "bgm_night": {
+  "source": "LUMI 原創：art/audio/compose_bgm.py 以程式合成（無取樣、無外部素材），Claude 於 2026-12-22 撰寫",
+  "license": "專案自有原創，可公開散布",
+  "seconds": 110.8,
+  "lufs": -18.0
+ }
+}

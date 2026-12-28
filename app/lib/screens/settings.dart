@@ -1,8 +1,13 @@
+import 'dart:io' show File, FileSystemException;
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
+import '../core/perf.dart';
 import '../core/audio_service.dart';
 import '../core/backup.dart';
+import '../core/backup_code.dart';
+import '../widgets/backup_dialogs.dart';
 import '../core/host.dart' show kWebApp;
 import '../core/db.dart';
 import '../core/models.dart';
@@ -10,6 +15,7 @@ import '../core/services.dart';
 import '../core/store.dart';
 import '../core/version.dart';
 import '../data.dart';
+import '../widgets/book_button.dart';
 import '../widgets/med_notice.dart';
 import '../widgets/notice_ui.dart';
 import '../widgets/ui.dart';
@@ -29,6 +35,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   bool _exact = false;
   int _schema = 0;
   String _busy = '';
+
+  /// The data as it was before the last import.
+  String? _undo;
 
   @override
   void initState() {
@@ -56,11 +65,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       await Services.notif.refreshPermissions();
     } catch (_) {}
     final v = await store.schemaVersion;
+    String? undo;
+    try {
+      undo = await Services.undo?.read();
+    } catch (_) {}
     if (mounted) {
       setState(() {
         _notifOn = on;
         _exact = Services.notif.exact;
         _schema = v;
+        _undo = undo;
       });
     }
   }
@@ -72,6 +86,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     setState(() => _busy = label);
     try {
       await f();
+    } on BackupPartly catch (e) {
+      _toast(e.message);
     } catch (e) {
       _toast('$label沒有成功：$e');
     } finally {
@@ -95,6 +111,18 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   const SizedBox(width: 12),
                   const Text('設定與收藏', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                 ]),
+                const SizedBox(height: 10),
+                NoteCard(
+                  key: const Key('settings-handbook'),
+                  tint: Lumi.lavender,
+                  onTap: () => BookButton.open(context),
+                  child: const Row(children: [
+                    Icon(Icons.menu_book_rounded, color: Lumi.inkSoft),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('學院手冊：玩法、夥伴、工坊與建築', style: TextStyle(fontWeight: FontWeight.w800, color: Lumi.ink))),
+                    Icon(Icons.chevron_right_rounded, color: Lumi.inkSoft),
+                  ]),
+                ),
                 const SectionTitle('我的星光收藏'),
                 _collection(),
                 const SectionTitle('個人設定'),
@@ -194,12 +222,15 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     ),
                   ]),
                   const Text(
+                    '有結束日期、每隔幾天、每月 29～31 日的提醒，一次只能排好前面一段（最多 45 天）；'
+                    '偶爾打開 LUMI 就會自動補上。\n'
                     '重新開機或更新 App 後，提醒會自動恢復。若在系統設定裡「強制停止」LUMI，'
                     'Android 會暫停所有提醒，直到你再次打開 App。部分手機的省電模式也可能延遲通知，'
                     '可以在系統設定中把 LUMI 設為「不限制」。',
                     style: TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.5),
                   ),
                 ]),
+                if (!kWebApp) ..._widgetSection(),
                 ..._soundSection(),
                 ..._islandSection(),
                 ..._comfortSection(),
@@ -215,6 +246,14 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                             '請每週匯出一次備份存到「檔案」；換手機或改裝 App 時可以匯入。',
                     style: const TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5),
                   ),
+                  if (kWebApp) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      '網頁版沒有桌面小工具。想一點就打開 LUMI，可以在 Safari 按「分享」再選「加入主畫面」。',
+                      key: Key('web-widget-note'),
+                      style: TextStyle(fontSize: 13, color: Lumi.inkSoft, height: 1.5),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(children: [
                     Expanded(
@@ -239,6 +278,45 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     ),
                   ]),
                   const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('backup-copy'),
+                        icon: const Icon(Icons.copy_rounded),
+                        label: const Text('備份碼'),
+                        onPressed: _busy.isNotEmpty ? null : _copyCode,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('backup-paste'),
+                        icon: const Icon(Icons.content_paste_rounded),
+                        label: const Text('貼上碼'),
+                        onPressed: _busy.isNotEmpty ? null : _pasteCode,
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  const Text('換裝置（Android 和 iPhone 網頁版都可以）：舊裝置按「備份碼」複製，到新裝置按「貼上碼」。',
+                      style: TextStyle(fontSize: 12, color: Lumi.inkSoft, height: 1.5)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 4, children: [
+                    if (_undo != null)
+                      TextButton.icon(
+                        key: const Key('backup-undo'),
+                        icon: const Icon(Icons.undo_rounded, size: 18),
+                        label: const Text('復原上一次匯入'),
+                        onPressed: _busy.isNotEmpty ? null : () => _offer(_undo!),
+                      ),
+                    if (snapshotsPossible)
+                      TextButton.icon(
+                        key: const Key('backup-restore-auto'),
+                        icon: const Icon(Icons.history_rounded, size: 18),
+                        label: const Text('從自動備份還原'),
+                        onPressed: _busy.isNotEmpty ? null : _fromSnapshot,
+                      ),
+                  ]),
                   if (snapshotsPossible)
                     Text('自動備份 ${listSnapshots(Services.backupDir).length} 份・最近一次 ${store.prefs.lastAutoBackup ?? '尚未'}',
                       style: const TextStyle(fontSize: 12, color: Lumi.inkSoft)),
@@ -255,6 +333,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   Text('提醒 ${store.reminders.length} 封・分類 ${store.categories.length} 個',
                       style: const TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
                   const Text('藥物提醒$kMedNotice。', style: TextStyle(fontSize: 12.5, color: Lumi.inkSoft)),
+                  ValueListenableBuilder(
+                    valueListenable: Perf.on,
+                    builder: (_, on, _) => _switch('流暢度量測', '畫面左下角顯示 FPS 與掉幀，回報卡頓時用。點一下重算，長按複製。', on,
+                        (v) async => Perf.on.value = v,
+                        key: const Key('perf-switch')),
+                  ),
                 ]),
               ],
             ),
@@ -296,6 +380,15 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         for (final e in all.entries)
           SoftChoice(label: e.value, selected: now == e.key, onTap: () => set(e.key).then((_) => store.touch())),
       ]);
+
+  List<Widget> _widgetSection() => [
+        const SectionTitle('桌面小工具'),
+        _card([
+          _switch('顯示提醒標題', '打開後，看得到手機桌面的人也看得到下一件提醒的標題（包含藥名）。關著時只顯示件數。', store.prefs.widgetTitles,
+              store.prefs.setWidgetTitles,
+              key: const Key('widget-titles')),
+        ]),
+      ];
 
   List<Widget> _soundSection() {
     final p = store.prefs;
@@ -348,6 +441,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       const SectionTitle('舒適與無障礙'),
       _card([
         _switch('減少動態', '飄浮的光點、循環動畫和鏡頭滑動會停下來，按了才動的動作照常', p.reducedMotion, p.setReducedMotion, key: const Key('reduced-motion')),
+        _switch('夜間護眼', '晚上 7 點到早上 6 點，整個畫面柔和一點、少一些藍光', p.nightSoft, p.setNightSoft, key: const Key('night-soft')),
         _switch('高對比柔和模式', '文字和圖示更深、更清楚，仍然是柔和的色調', p.highContrast, p.setHighContrast, key: const Key('high-contrast')),
         _switch('震動回饋', '抱起朋友、擺放建築、升級時輕輕震一下', p.haptics, p.setHaptics, key: const Key('haptics')),
         const SizedBox(height: 4),
@@ -373,25 +467,67 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   Future<void> _import() async {
     final text = await BackupFiles.open();
     if (text == null || !mounted) return;
-    final ok = await showDialog<bool>(
+    await _offer(text);
+  }
+
+  /// Shows what is inside and what is here now; only 匯入 changes anything.
+  Future<void> _offer(String text) async {
+    final BackupSummary theirs, mine;
+    try {
+      theirs = BackupSummary.of(readBackup(text));
+      mine = BackupSummary.of(readBackup(await exportJson()));
+    } on BackupError catch (e) {
+      _toast(e.message);
+      return;
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(context: context, builder: (_) => BackupPreviewDialog(theirs: theirs, mine: mine));
+    if (ok != true) return;
+    await _run('匯入備份', () async {
+      try {
+        await importJson(text);
+        _toast('匯入完成，提醒已重新排定');
+      } finally {
+        _nick.text = store.prefs.nickname;
+      }
+    });
+    await _refresh();
+  }
+
+  /// The phone's daily copies, newest first.
+  Future<void> _fromSnapshot() async {
+    final files = [for (final f in listSnapshots(Services.backupDir)) if (!f.path.contains('before-import-')) f];
+    final picked = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('匯入這份備份？'),
-        content: Text(snapshotsPossible
-            ? '目前的資料會先自動另存一份，接著換成備份檔裡的提醒、紀錄與收藏。'
-            : '現在的提醒、紀錄與收藏會換成備份檔裡的。如果還想保留現在的，請先按「取消」，匯出一份再回來。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('匯入')),
+      builder: (context) => SimpleDialog(
+        title: const Text('從自動備份還原'),
+        children: [
+          if (files.isEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: Text('還沒有自動備份。')),
+          for (final f in files)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, f.path),
+              child: Text(f.uri.pathSegments.last.replaceAll('auto-', '').replaceAll('.json', '')),
+            ),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context), child: const Text('取消')),
         ],
       ),
     );
-    if (ok != true) return;
-    await _run('匯入備份', () async {
-      await importJson(text);
-      _nick.text = store.prefs.nickname;
-      _toast('匯入完成，提醒已重新排定');
-    });
+    if (picked == null || !mounted) return;
+    try {
+      await _offer(await File(picked).readAsString());
+    } on FileSystemException {
+      _toast('這份備份讀不出來');
+    }
+  }
+
+  Future<void> _copyCode() => _run('產生備份碼', () async {
+        final code = encodeCode(await exportJson());
+        if (mounted) await showDialog<void>(context: context, builder: (_) => BackupCodeDialog(code: code));
+      });
+
+  Future<void> _pasteCode() async {
+    final text = await showDialog<String>(context: context, builder: (_) => const BackupPasteDialog());
+    if (text != null && mounted) await _offer(text);
   }
 
   Widget _permRow(String title, String sub, bool ok, VoidCallback onFix) => Row(children: [
@@ -452,6 +588,36 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   Widget _card(List<Widget> children) => SoftCard(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      );
+}
+
+/// The web version is open twice: nothing is read or written here.
+class AnotherTabScreen extends StatelessWidget {
+  final VoidCallback onRetry;
+  const AnotherTabScreen({super.key, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SkyBackdrop(
+          tint: Lumi.lavender,
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const CompanionFace(creature: 'doris', expression: 'shy', size: 120),
+                  const SizedBox(height: 16),
+                  const Text('LUMI 已在另一個分頁開著', key: Key('another-tab'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  const Text('兩個分頁同時寫資料會弄壞它。請回到原本那個分頁，或把它關掉後再按下面的按鈕。',
+                      textAlign: TextAlign.center, style: TextStyle(color: Lumi.inkSoft, height: 1.5)),
+                  const SizedBox(height: 20),
+                  FilledButton(onPressed: onRetry, child: const Text('再試一次')),
+                ]),
+              ),
+            ),
+          ),
+        ),
       );
 }
 

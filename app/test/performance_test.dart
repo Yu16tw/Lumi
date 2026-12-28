@@ -1,4 +1,4 @@
-// The heaviest island there can be: 48 x 48 cells, terraces, water, paths everywhere,
+// The heaviest island there can be: 26 squares of land, terraces, water, paths everywhere,
 // 60 buildings, districts, ten strolling friends. Counts the work of one frame on the
 // processor (moving everything and recording the picture), not the graphics chip.
 
@@ -27,7 +27,7 @@ final catalog = BuildingCatalog.parse(File('assets/world/buildings_catalog.json'
       ground.set(x, y, GroundCell(water ? Terrain.water : Terrain.values[(x ~/ 6 + y ~/ 6 * 2) % Terrain.values.length] == Terrain.water ? Terrain.moss : Terrain.values[(x ~/ 6 + y ~/ 6 * 2) % Terrain.values.length], high ? 1 : 0, path ? PathStyle.values[(x + y) ~/ 9 % PathStyle.values.length] : null));
     }
   }
-  final grid = IslandGrid(catalog: catalog, unlocked: {for (var x = 0; x < kZonesPerSide; x++) for (var y = 0; y < kZonesPerSide; y++) zoneId(x, y)}, placements: const [], ground: ground);
+  final grid = IslandGrid(catalog: catalog, unlocked: allZones().toSet(), placements: const [], ground: ground);
   final placed = <Placement>[];
   final defs = [...catalog.defs]..sort((a, b) => a.series.compareTo(b.series));
   for (var tries = 0; placed.length < 60 && tries < 20000; tries++) {
@@ -39,7 +39,7 @@ final catalog = BuildingCatalog.parse(File('assets/world/buildings_catalog.json'
   }
   final g = IslandGame(
     catalog: catalog,
-    snapshot: IslandSnapshot(grid.unlocked, 'doris', 24, 24, 1, const {}, placed, const {}, 0, ground: ground),
+    snapshot: IslandSnapshot(grid.unlocked, 'doris', 36, 36, 1, const {}, placed, const {}, 0, ground: ground),
     onPersistCamera: (_, _, _) {},
     onCreatureMoved: (_, _, _) {},
     onInteract: (_, _) async => false,
@@ -50,7 +50,7 @@ final catalog = BuildingCatalog.parse(File('assets/world/buildings_catalog.json'
   )..onGameResize(Vector2(412, 915));
   g.finds = [for (var i = 0; i < 12; i++) FoundItem(i, Res.values[i % Res.values.length], 1, rng.nextInt(kGrid), rng.nextInt(kGrid), false)];
   for (final a in g.actors) {
-    final c = g.grid.nearestFree(18 + rng.nextInt(12), 18 + rng.nextInt(12), floating: a.floats)!;
+    final c = g.grid.nearestFree(30 + rng.nextInt(12), 30 + rng.nextInt(12), floating: a.floats)!;
     (a..x = c.x + 0.5).y = c.y + 0.5;
     a.nextWander = rng.nextDouble();
   }
@@ -66,12 +66,19 @@ void main() {
       Canvas(r).drawRect(const Rect.fromLTWH(0, 0, 8, 8), Paint());
       return r.endRecording().toImage(8, 8);
     }();
-    for (final (name, saver, zoom) in [('flagship, close', false, 1.0), ('flagship, everything in view', false, 0.42), ('power saving, close', true, 1.0), ('power saving, everything in view', true, 0.42)]) {
+    for (final (name, saver, zoom, at) in const [
+      ('flagship, close', false, 1.0, (36.0, 36.0)),
+      ('flagship, many buildings', false, 0.42, (36.0, 36.0)),
+      ('flagship, the whole island', false, 0.10, (36.0, 36.0)),
+      ('flagship, at the falls', false, 0.8, (37.0, 72.0)),
+      ('power saving, close', true, 1.0, (36.0, 36.0)),
+      ('power saving, the whole island', true, 0.10, (36.0, 36.0)),
+    ]) {
       final (g, houses, cells) = heaviest(dot);
       g
         ..saver = saver
         ..zoom = zoom
-        ..cam = gridToWorld(24, 24)
+        ..cam = gridToWorld(at.$1, at.$2)
         ..forcedPhase = DayPhase.night;
       await g.onLoad();
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -93,7 +100,10 @@ void main() {
       expect(houses, 60);
       // debug mode on a busy build machine; a phone runs compiled code
       expect(mean, lessThan(16));
+      // taps need to know the shape of what was drawn
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(catalog.defs.any((d) => g.hasMask(d.id)), isTrue);
       g.onRemove();
     }
-  }, timeout: const Timeout(Duration(seconds: 100)));
+  }, timeout: const Timeout(Duration(seconds: 200)));
 }

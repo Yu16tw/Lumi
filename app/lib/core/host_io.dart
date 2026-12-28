@@ -5,7 +5,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'backup.dart';
 import 'db.dart';
+import 'undo_store.dart';
 
 /// Phone: SQLite file in the app's private storage.
 const bool kWebApp = false;
@@ -33,6 +35,11 @@ Future<String?> hostOpenText() => _backup.invokeMethod<String>('import');
 const _photo = MethodChannel('lumi/photo');
 Future<bool> hostSavePhoto(Uint8List png, String name) async => await _photo.invokeMethod<bool>('save', {'name': name, 'bytes': png}) ?? false;
 Future<bool> hostSharePhoto(Uint8List png, String name) async => await _photo.invokeMethod<bool>('share', {'name': name, 'bytes': png}) ?? false;
+
+UndoStore hostUndoStore(String snapshots) => FileUndoStore(snapshots);
+
+/// A phone runs one copy of the app.
+Future<bool> hostLock() async => true;
 
 /// Only browsers have to ask for this.
 Future<bool> hostKeepStorage() async => true;

@@ -289,13 +289,16 @@ THEMES = {
 
 # zone rewards: outer ring grants one theme building, corner secret zones a rare one
 ZONE_GRANTS = {
-    "zone_0_1": "tea_gazebo", "zone_0_2": "lily_pond", "zone_1_0": "bell_tower",
-    "zone_2_0": "blossom_tree", "zone_3_1": "telescope_deck", "zone_3_2": "hot_spring",
-    "zone_1_3": "music_pavilion", "zone_2_3": "clockwork_windmill",
-    "zone_0_0": "treehouse_nest",        # 晨霧林間
-    "zone_0_3": "misty_dew_shrine",      # 晨露秘境
-    "zone_3_0": "star_observatory",      # 星願高台
-    "zone_3_3": "aurora_tower",          # 極光花園
+    "zone_1_2": "tea_gazebo", "zone_1_3": "lily_pond", "zone_2_1": "bell_tower",
+    "zone_3_1": "blossom_tree", "zone_4_2": "telescope_deck", "zone_4_3": "hot_spring",
+    "zone_2_4": "music_pavilion", "zone_3_4": "clockwork_windmill",
+    # new games begin at the south coast, where these two places are open already;
+    # they receive the same buildings in the middle of the island
+    "zone_2_3": "music_pavilion", "zone_3_3": "clockwork_windmill",
+    "zone_1_1": "treehouse_nest",        # 晨霧林間
+    "zone_1_4": "misty_dew_shrine",      # 晨露秘境
+    "zone_4_1": "star_observatory",      # 星願高台
+    "zone_4_4": "aurora_tower",          # 極光花園
 }
 
 

@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 /// LUMI brand palette (art bible §04).
 class Lumi {
   static const cream = Color(0xFFFFF4E8);
-  static const lavender = Color(0xFFD9C9F2);
+  static const lavender = Color(0xFFE8D5AE); // 暖木書齋: light brass parchment
   static const pink = Color(0xFFF4D7E5);
   static const blue = Color(0xFFD8E7F5);
   static const vanilla = Color(0xFFF8E4A8);
   static const mint = Color(0xFFD9EBDD);
   static const peach = Color(0xFFF4CDBB);
-  static const ink = Color(0xFF3A2B3F);
-  static const inkSoft = Color(0xFF6E5C78);
-  static const deepLavender = Color(0xFF9C84D6);
+  static const ink = Color(0xFF3B2A1F);
+  static const inkSoft = Color(0xFF675140);
+  static const deepLavender = Color(0xFF8A6242); // 暖木書齋: the walnut accent
 }
 
 class AnimClip {
@@ -56,7 +56,7 @@ const expressionLabels = <String, String>{
 
 /// Friends whose complete picture set has been rendered and exported. Written by
 /// `art/pipeline/sync_assets.py`; the others use their portrait.
-const animatedFriends = <String>{};
+const animatedFriends = <String>{'lumia', 'puffy', 'fiona', 'noah', 'milulu', 'yulian', 'vera', 'chichiro'};
 
 class Creature {
   final String id;

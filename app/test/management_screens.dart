@@ -73,6 +73,7 @@ class World {
     );
     Services.audio = audio;
     final db = store.db;
+    if (!empty) await openAround24(db);
     final repo = IslandRepo(db, catalog, clock: clock.call);
     await repo.load();
     eco = EconomyRepo(db, catalog, clock: clock.call);

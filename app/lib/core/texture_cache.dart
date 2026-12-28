@@ -45,6 +45,10 @@ class TextureCache<T extends Object> {
   final Set<String> _inFlight = {};
   final Queue<String> _queue = Queue();
   int _bytes = 0;
+
+  /// Bytes of pictures held elsewhere (the ground's textures), which count
+  /// against the same budget.
+  int reserved = 0;
   int _frame = 0;
   bool _disposed = false;
 
@@ -130,15 +134,15 @@ class TextureCache<T extends Object> {
   }
 
   void _trim() {
-    if (_bytes <= budgetBytes) return;
+    if (_bytes + reserved <= budgetBytes) return;
     // 1) least recently seen images that are not on screen this frame
     for (final k in _map.keys.toList()) {
-      if (_bytes <= budgetBytes) return;
+      if (_bytes + reserved <= budgetBytes) return;
       if (_map[k]!.frame != _frame) _evict(k);
     }
     // 2) hard cap: even on-screen images go (the game falls back to silhouettes)
     for (final k in _map.keys.toList()) {
-      if (_bytes <= maxBytes) return;
+      if (_bytes + reserved <= maxBytes) return;
       _evict(k);
     }
   }
